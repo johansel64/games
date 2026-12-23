@@ -149,19 +149,21 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | Prueba | Resultado |
 |---|---|
 | `GET /api/health` | `200` · `status: ok`, `database: ok` |
-| `GET /api/games` | `200` · 9 juegos (5 disponibles, 4 próximos, sin Bingo) |
+| `GET /api/games` | `200` · 9 juegos, todos disponibles (sin Bingo) |
 | `GET /` | `200` · título “Game Hub · Juegos para compartir en familia” |
 | `GET /sala/CODIGO` (ruta SPA directa) | `200` |
 | `GET /gamehub-config.php` | `200` pero devuelve la SPA (`<!doctype html>`), no el archivo PHP de configuración |
 | `GET /.git/config` y `/.git/HEAD` | `403` |
-| `tests/api.ts` con `API_URL=https://cuddly-ghostwhite-deer-47.hostingersite.com/api` | **11/11 aprobadas** |
+| `bun run test:api` con `API_URL=https://cuddly-ghostwhite-deer-47.hostingersite.com/api` | **11/11 + 4/4 pruebas de API y 18/18 comprobaciones unitarias de Damas** |
 | `tests/e2e-home-join.ts` contra la URL pública | Aprobado |
 | `tests/e2e-tictactoe.ts` contra la URL pública | Aprobado (host escritorio + invitado móvil, revancha, reacciones, cierre) |
-| `tests/e2e-social.ts` contra la URL pública | Aprobado |
 | `tests/e2e-other-games.ts` contra la URL pública | Aprobado (Cuatro en línea, RPS 3 jugadores, Trivia personalizada, Memoria completa) |
-| Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `cd58727`, estado `completed`) |
-| GitHub Actions CI en `main` | Aprobado (`conclusion: success`) |
-| Limpieza de datos de prueba | Salas, invitados, sesiones, movimientos, resultados y rate limits en 0; 9 juegos intactos |
+| `tests/e2e-new-games.ts` contra la URL pública | Aprobado (Damas, Adivina quién, Dibuja y adivina y Palabras encadenadas en escritorio + móvil) |
+| `tests/e2e-social.ts` contra la URL pública | Aprobado |
+| Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `944602a`, estado `completed`) |
+| GitHub Actions CI en `main` | Aprobado (`conclusion: success` para `2e3e265`) |
+| Catálogo en producción actualizado | 9 juegos `available`, 0 `coming_soon` (esquema reimportado con upsert) |
+| Limpieza de datos de prueba | Salas, invitados, sesiones, movimientos, resultados y rate limits en 0; 9 juegos disponibles intactos |
 
 ---
 
@@ -182,12 +184,13 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | Comprobación | Resultado |
 |---|---|
 | `bun run check` (lint PHP + TypeScript + build Vite) | Aprobado |
-| `bun run test:api` contra `gamehub_test` | **11/11** |
+| `bun run test:api` contra `gamehub_test` | **15/15 API + 18/18 unitarias de Damas** |
 | `tests/e2e-home-join.ts` | Aprobado |
 | `tests/e2e-tictactoe.ts` | Aprobado |
 | `tests/e2e-other-games.ts` (4 juegos) | Aprobado |
+| `tests/e2e-new-games.ts` (Damas, Adivina quién, Dibuja y adivina, Palabras encadenadas) | Aprobado |
 | `tests/e2e-social.ts` | Aprobado |
-| E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado |
-| Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, modal y lobby) |
+| E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado (versión anterior; el artefacto actual se validó en el sitio real) |
+| Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, canvas compacto, modal y lobby) |
 | Publicación en Hostinger real (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado** — https://cuddly-ghostwhite-deer-47.hostingersite.com |
-| API + E2E contra el sitio real de Hostinger | **Aprobado** (11/11 API y 4/4 suites E2E) |
+| API + E2E contra el sitio real de Hostinger (versión con 9 juegos) | **Aprobado** (15/15 API, 18/18 unitarias y 5/5 suites E2E) |
