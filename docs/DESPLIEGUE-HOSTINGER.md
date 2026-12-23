@@ -154,7 +154,7 @@ Orden de búsqueda de la configuración en la API:
 | Comprobación | Resultado esperado |
 |---|---|
 | `GET https://cuddly-ghostwhite-deer-47.hostingersite.com/api/health` | `200` con `{"ok":true,...,"status":"ok","database":"ok"}` |
-| `GET https://.../api/games` | `200` con 9 juegos (5 disponibles, 4 próximos, sin Bingo) |
+| `GET https://.../api/games` | `200` con 9 juegos disponibles (sin Bingo) |
 | `GET https://.../` | `200` con el título “Game Hub · Juegos para compartir en familia” |
 | `GET https://.../sala/CODIGO` | `200` (lo sirve `index.html` para React Router) |
 | `GET https://.../gamehub-config.php` | `200` pero devuelve la SPA (`<!doctype html>`), **no** el PHP de configuración |
@@ -166,7 +166,7 @@ Prueba manual recomendada:
 2. Crear una sala desde el celular y compartir el enlace por WhatsApp.
 3. Entrar desde otro dispositivo con el enlace y con el código manual.
 4. Jugar una partida completa, pedir revancha y volver a la sala.
-5. Probar los 5 juegos y las reacciones.
+5. Probar los 9 juegos (incluidos Damas, Adivina quién, Dibuja y adivina y Palabras encadenadas) y las reacciones.
 
 ---
 

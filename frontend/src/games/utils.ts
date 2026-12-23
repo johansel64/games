@@ -3,7 +3,8 @@ import type { Player, Snapshot } from '../types';
 export interface GameComponentProps {
   snapshot: Snapshot;
   clockOffset: number;
-  onAction: (type: string, payload: Record<string, unknown>) => Promise<boolean>;
+  /** Devuelve el snapshot actualizado si la acción se aceptó, o null si falló. */
+  onAction: (type: string, payload: Record<string, unknown>) => Promise<Snapshot | null>;
 }
 
 const FALLBACK_PLAYER: Player = {

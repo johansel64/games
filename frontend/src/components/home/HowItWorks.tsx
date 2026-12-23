@@ -3,7 +3,7 @@ import { Gamepad2, MessageCircle, MousePointerClick, PartyPopper } from 'lucide-
 const STEPS = [
   {
     title: 'Elige tu juego',
-    text: 'Tres en raya, cuatro en línea, trivia, memoria o piedra, papel o tijera.',
+    text: 'Tres en raya, damas, trivia, dibuja y adivina, memoria y más.',
     icon: MousePointerClick,
     card: 'bg-coral-soft',
     iconBox: 'bg-white text-coral',

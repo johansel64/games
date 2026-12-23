@@ -121,7 +121,7 @@ async function state(code: string, token: string, after: number | null = null): 
 console.log(`\nGame Hub · Pruebas de API contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
-await test('Salud y catálogo de juegos (sin bingo, 5 disponibles y 4 próximos)', async () => {
+await test('Salud y catálogo de juegos (9 disponibles, sin bingo)', async () => {
   const health = expectOk(await api('GET', '/health'), 'health');
   eq(health.status, 'ok', 'health.status');
   eq(health.database, 'ok', 'health.database');
@@ -129,8 +129,22 @@ await test('Salud y catálogo de juegos (sin bingo, 5 disponibles y 4 próximos)
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
   eq(games.length, 9, 'cantidad de juegos');
   const available = games.filter((g) => g.status === 'available').map((g) => g.slug);
-  eq(JSON.stringify(available), JSON.stringify(['tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar']), 'disponibles');
-  eq(games.filter((g) => g.status === 'coming_soon').length, 4, 'próximamente');
+  eq(
+    JSON.stringify(available),
+    JSON.stringify([
+      'tres-en-raya',
+      'cuatro-en-linea',
+      'memoria',
+      'piedra-papel-tijera',
+      'trivia-familiar',
+      'dibuja-y-adivina',
+      'adivina-quien',
+      'damas',
+      'palabras',
+    ]),
+    'disponibles',
+  );
+  eq(games.filter((g) => g.status === 'coming_soon').length, 0, 'próximamente');
   assert(!games.some((g) => /bingo/i.test(g.slug) || /bingo/i.test(g.name)), 'Bingo no debe aparecer en el catálogo');
   assert(games.every((g) => Number.isInteger(g.min_players) && Number.isInteger(g.max_players)), 'números como enteros');
 });
@@ -139,7 +153,6 @@ await test('Salud y catálogo de juegos (sin bingo, 5 disponibles y 4 próximos)
 await test('Validaciones de creación y autenticación de invitados', async () => {
   expectError(await api('POST', '/rooms', { body: { game_slug: 'tres-en-raya', nickname: 'A', avatar: 'zorro' } }), 422, 'VALIDATION_ERROR', 'apodo corto');
   expectError(await api('POST', '/rooms', { body: { game_slug: 'tres-en-raya', nickname: 'Ana', avatar: 'dragon' } }), 422, 'VALIDATION_ERROR', 'avatar inválido');
-  expectError(await api('POST', '/rooms', { body: { game_slug: 'damas', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_UNAVAILABLE', 'juego próximamente');
   expectError(await api('POST', '/rooms', { body: { game_slug: 'no-existe', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_FOUND', 'juego inexistente');
   expectError(await api('GET', '/rooms/ABC234/state'), 401, 'GUEST_REQUIRED', 'estado sin token');
   expectError(await api('GET', '/rooms/ZZZZZZ/preview'), 404, 'ROOM_NOT_FOUND', 'preview inexistente');

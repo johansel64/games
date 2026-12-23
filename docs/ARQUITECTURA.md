@@ -78,7 +78,7 @@ backend/
 - Un jugador se considera en línea si `last_seen_at` tiene 25 segundos o menos.
 - Si alguien se desconecta, su lugar y turno se conservan; los demás ven “(desconectado)”.
 - En juegos con tiempo (Trivia, RPS) los plazos siguen corriendo y los jugadores sin elección/respuesta no suman.
-- En juegos por turnos (Tres en raya, Cuatro en línea, Memoria) el turno espera al jugador; el anfitrión puede reiniciar o volver a la sala.
+- En juegos por turnos (Tres en raya, Cuatro en línea, Memoria, Damas, Adivina quién) el turno espera al jugador; el anfitrión puede reiniciar o volver a la sala.
 - Al recargar la página, el token permite recuperar la sala, el asiento y el estado. Si la partida sigue en curso y el invitado sigue activo, puede reconectarse.
 
 ## 4. Salas y ciclo de vida
@@ -174,12 +174,20 @@ results(array $state): array
 | Piedra, papel o tijera | 2–6 | `choosing` 30 s → `reveal` 3 s → … → `finished` (5 rondas) | Elecciones durante `choosing` | +1 por cada rival vencido |
 | Trivia familiar | 2–8 | `question` 15 s → `reveal` 4 s → … → `finished` (10 preguntas) | Respuesta correcta y respuestas ajenas durante `question` | +100 por acierto |
 | Memoria | 2–4 | `playing ↔ resolve` (1,4 s) → `finished` | Iconos de cartas no volteadas | 1 punto por pareja |
+| Damas | 2 | `playing → finished` (sin temporizador; tablas a las 80 jugadas sin captura) | Ninguna (las jugadas legales se calculan en el servidor) | 1/0; empate sin puntos |
+| Adivina quién | 2 | `asking ↔ deciding → finished` | Secretos, descartes propios y respuestas aún no hechas | 1/0 |
+| Dibuja y adivina | 2–8 | `choosing` 20 s → `drawing` 60 s → `reveal` 5 s → … → `finished` (mín. jugadores, máx. 5 rondas) | Palabra y opciones para adivinadores; solo el dibujante ve la palabra | +100 al que acierta, +50 al dibujante |
+| Palabras encadenadas | 2–6 | `playing` (25 s por turno) → `finished` | Ninguna (diccionario de 438 palabras incluido) | 2 puntos por letra; 3 vidas |
 
 Detalles importantes:
 
 - **RPS**: `sanitizeState` elimina `choices`; durante `choosing` solo expone quién ya eligió (`submitted_player_ids`, `you_chose`). Con 3+ jugadores, cada uno suma un punto por cada oponente al que vence; si nadie vence a nadie, la ronda no da puntos.
 - **Trivia**: el estado guarda las preguntas con su respuesta correcta en el servidor; el saneo entrega solo la pregunta actual y, si el espectador ya respondió, su propia elección. Al revelar se muestran la correcta, la elección de cada jugador y los puntos ganados. Las preguntas personalizadas se combinan con el banco integrado y se mezclan.
 - **Memoria**: el mazo real (`deck`) nunca sale del servidor. El cliente recibe `cards[]` con `icon: null` para las cartas ocultas. Un fallo deja las cartas visibles 1,4 s (`resolve`) y pasa el turno; un acierto mantiene el turno.
+- **Damas**: tablero 8×8, 12 fichas por jugador. Las capturas son obligatorias; si tras comer se puede seguir capturando con la misma ficha, `forced_piece_index` obliga a continuar. Al llegar a la última fila la ficha se corona (incluso durante una cadena) y se mueve y come como reina en las cuatro diagonales. Gana quien deje al rival sin fichas o sin movimientos legales; a las 80 jugadas sin captura es tablas. `sanitizeState` añade `legal_moves` para resaltar fichas y destinos.
+- **Adivina quién**: 24 personajes definidos en el motor con tres atributos (piel, pelo, accesorio) y 16 preguntas de sí/no. Cada jugador recibe un secreto distinto; el servidor responde automáticamente las preguntas según el secreto rival. Los descartes (`eliminated`) son privados por jugador; el historial de preguntas y acusaciones es público. Acusar mal cede el turno; acertar gana. Los secretos solo se revelan al terminar.
+- **Dibuja y adivina**: el estado guarda `word_options`, `word` y los trazos vectoriales (`color`, `size`, `points` normalizados 0–1000, máximo 240 trazos). `sanitizeState` oculta opciones/palabra a los adivinadores y solo entrega un patrón de guiones; el dibujante ve la palabra y las opciones. Un acierto pasa a `reveal` (5 s), suma 100/50 y la palabra se hace pública. Si el dibujante abandona durante `choosing`/`drawing`, la ronda se reinicia con el siguiente jugador; si queda uno solo, termina la partida.
+- **Palabras encadenadas**: diccionario público de 438 palabras normalizadas (sin acentos, ñ→n). Cada palabra debe empezar por la última letra de la anterior, existir en el diccionario y no repetirse. Cada acierto suma 2 puntos por letra. Al vencer los 25 s se pierde una vida (3 iniciales) y pasa el turno; al quedarse sin vidas el jugador queda eliminado y gana el último con vidas. El estado incluye `chain` para mostrar la cadena y `dictionary` para las ideas clicables.
 - **Temporizadores**: los plazos son marcas UTC en milisegundos; el cliente calcula la cuenta atrás con el desfase `server_time - Date.now()` del snapshot. Cuando un plazo vence, el siguiente sondeo (de cualquier miembro) ejecuta `advanceTimersIfNeeded` dentro de una transacción y persiste el nuevo estado; si termina la partida, guarda resultados.
 - **Resultados**: al finalizar se insertan filas en `game_results` con posición, puntaje, resultado (`win/draw/loss`) y detalles; el snapshot los devuelve ordenados.
 
@@ -194,7 +202,7 @@ Detalles importantes:
 
 No se necesita tocar salas, autenticación, polling, reacciones ni permisos.
 
-> **Bingo**: no existe motor, tabla, endpoint ni dato de catálogo de Bingo en este repositorio/despliegue. Si en el futuro se despliega en un alojamiento que lo autorice, podría añadirse como un motor más siguiendo los pasos anteriores, sin modificar el núcleo.
+> **Bingo**: no existe motor, tabla, endpoint ni dato de catálogo de Bingo en este repositorio/despliegue. La política de Hostinger prohíbe el bingo y los juegos tipo casino en todos sus planes (incluso sin apuestas), por lo que se excluye del sitio publicado. La arquitectura sigue siendo modular para añadirlo solo en un alojamiento autorizado, sin modificar el núcleo.
 
 ## 7. Base de datos
 

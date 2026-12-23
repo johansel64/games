@@ -22,7 +22,7 @@ Resultado de la entrega: **sintaxis PHP correcta, TypeScript sin errores y build
 
 Cubren la API real contra PHP + MySQL, sin mocks:
 
-- Salud y catálogo (9 juegos, 5 disponibles, 4 próximos, sin Bingo).
+- Salud y catálogo (9 juegos, todos disponibles, sin Bingo).
 - Validaciones de apodos/avatares/juegos y autenticación de invitados.
 - Creación de sala, preview público, unión, sala llena, apodo duplicado.
 - Permisos del anfitrión (iniciar, expulsar, cerrar, revancha, preguntas).
@@ -34,6 +34,12 @@ Cubren la API real contra PHP + MySQL, sin mocks:
 - Memoria: cartas ocultas (sin iconos ni mazo en el estado público), validaciones de turno, fase `resolve` (1,4 s), emparejamiento completo de las 8 parejas por dos jugadores, resultados y revancha.
 - Abandono en partida de 2: el rival gana por forfeit.
 - Reacciones (emojis, mensajes rápidos, deduplicación por cursor e intervalo mínimo), expulsión, reingreso bloqueado del expulsado, cierre de sala y respuestas `410`.
+- **`tests/api-new-games.ts`** (4 pruebas adicionales):
+  - **Damas**: 12 fichas por jugador, 7 movimientos iniciales, captura obligatoria, captura real, turno tras comer y abandono.
+  - **Adivina quién**: 24 personajes, secretos ocultos, descartes privados, pregunta automática, fallo que cede el turno, acierto, revelado y revancha.
+  - **Dibuja y adivina**: opciones ocultas, palabra oculta y patrón de guiones, validación de trazos, deshacer, intento fallido, acierto 100/50, paso de ronda por tiempo y salida del dibujante.
+  - **Palabras encadenadas**: turnos, validaciones (letra, diccionario, repetidas), cadena, tiempo agotado real (25 s), pérdida de vida, puntajes y abandono.
+- **`tests/checkers-engine.php`** (18 comprobaciones unitarias del motor de Damas): captura múltiple, cadena obligatoria con la misma ficha, coronación durante la cadena, captura obligatoria, reina en cuatro diagonales, victoria por bloqueo, tablas a las 80 jugadas sin captura y abandono.
 
 ### Preparar el entorno de pruebas
 
@@ -75,9 +81,9 @@ Cubren la API real contra PHP + MySQL, sin mocks:
    bun run test:api
    ```
 
-Duración aproximada: ~50 s (incluye esperas reales de temporizadores de trivia y memoria).
+Duración aproximada: ~90 s (incluye esperas reales de temporizadores de trivia, palabras encadenadas y memoria).
 
-**Resultado de la entrega: 11/11 pruebas aprobadas.**
+**Resultado de la entrega: 15/15 pruebas de API aprobadas + 18/18 comprobaciones unitarias del motor de Damas.** (`bun run test:api` ejecuta las 11 pruebas base, las 4 de juegos nuevos y las comprobaciones del motor).
 
 ---
 
@@ -108,9 +114,10 @@ Archivos:
 | `tests/e2e-home-join.ts` | Catálogo y filtros por categoría; modal de creación en dos pasos (elegir juego → apodo/avatar) en escritorio y móvil; modal “Cambiar”; pantalla `/unirse` con código manual, código inexistente y “Probar otro código”; ausencia de scroll horizontal en móvil. |
 | `tests/e2e-tictactoe.ts` | Flujo completo: crear sala, entrar por enlace desde móvil, iniciar, jugar una partida con turnos sincronizados por polling, ver la pantalla de resultados con confeti en ambos dispositivos, revancha, volver a la sala desde el menú, reacciones con emoji y mensaje rápido, y cierre de sala reflejado en el invitado. |
 | `tests/e2e-other-games.ts` | **Cuatro en línea** (victoria vertical y resultados); **Piedra, papel o tijera** con 3 jugadores (elección oculta, revelado simultáneo, paso a ronda 2, vuelta al lobby); **Trivia** con 3 jugadores (alta de pregunta personalizada desde el modal, visibilidad en otros dispositivos, respuesta, revelado con opción correcta, avance a la pregunta 2); **Memoria** (partida completa de 8 parejas entre dos jugadores usando la UI, resultados y cierre). |
-| `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla “Te quedaste fuera de la sala”, cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
+| `tests/e2e-new-games.ts` | **Damas** (captura real entre dos dispositivos, captura obligatoria y abandono); **Adivina quién** (tachar/destacar tarjetas, descartes privados, pregunta con respuesta automática, acusación fallida, pase de turno y acusación correcta); **Dibuja y adivina** (elegir palabra, dibujar un trazo real en el canvas con ratón, color y grosor, deshacer, intento fallido y acierto del invitado, revelado y paso de ronda); **Palabras encadenadas** (palabra inválida, cadena agua → avión → sugerencia, puntajes y cambio de turno). |
+| `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla "Te quedaste fuera de la sala", cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
 
-**Resultado de la entrega:** los 4 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
+**Resultado de la entrega:** los 5 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
 
 ### Prueba del artefacto de producción
 
@@ -126,7 +133,7 @@ hostinger-sim/
 
 Se sirvió con PHP en el puerto 8002 y se ejecutaron los 4 archivos E2E con `APP_URL=http://127.0.0.1:8002`: **todos pasaron**. También se verificó `/api/health`, la carga de una ruta SPA directa (`/sala/CODIGO`) y la descarga del bundle JS.
 
-GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y las 11 pruebas de API contra un servicio MySQL 8.4.
+GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (15 pruebas de API + 18 comprobaciones unitarias del motor de Damas) contra un servicio MySQL 8.4.
 
 > La prueba con `router-sim.php` reproduce el comportamiento de `.htaccess`; no sustituye una verificación final en el hosting real una vez publicado el dominio.
 

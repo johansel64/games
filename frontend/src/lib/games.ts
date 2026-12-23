@@ -126,6 +126,10 @@ export function scoreText(slug: string, score: number): string | null {
       return `${score} ${score === 1 ? 'pareja' : 'parejas'}`;
     case 'piedra-papel-tijera':
       return `${score} ${score === 1 ? 'punto' : 'puntos'}`;
+    case 'dibuja-y-adivina':
+      return `${score} ${score === 1 ? 'punto' : 'puntos'}`;
+    case 'palabras':
+      return `${score} ${score === 1 ? 'punto' : 'puntos'}`;
     default:
       return null;
   }

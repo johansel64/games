@@ -30,7 +30,7 @@ check((await page.getByRole('button', { name: /^Jugar / }).count()) === 2, 'Filt
 check((await page.getByRole('button', { name: 'Jugar Trivia familiar' }).count()) === 1, 'Trivia debe estar en En grupo');
 check((await page.getByRole('button', { name: 'Jugar Tres en raya' }).count()) === 0, 'Tres en raya no debe estar en En grupo');
 await page.getByRole('button', { name: 'Todos', exact: true }).click();
-check((await page.getByRole('button', { name: /^Jugar / }).count()) === 5, 'Todos debe mostrar 5 juegos');
+check((await page.getByRole('button', { name: /^Jugar / }).count()) === 9, 'Todos debe mostrar 9 juegos');
 
 await page.getByRole('button', { name: 'Crear sala', exact: true }).first().click();
 const dialog = page.getByRole('dialog');

@@ -174,10 +174,10 @@ INSERT INTO games (slug, name, description, category, min_players, max_players, 
   ('memoria', 'Memoria', 'Encuentra las parejas escondidas y suma más que nadie.', 'Ingenio', 2, 4, 'available', 'layout-grid', 'mint', 3),
   ('piedra-papel-tijera', 'Piedra, papel o tijera', 'Todos eligen a la vez. El que más rondas gane, celebra.', 'En grupo', 2, 6, 'available', 'hand', 'sky', 4),
   ('trivia-familiar', 'Trivia familiar', 'Preguntas divertidas, respuestas rápidas y puntos para compartir.', 'En grupo', 2, 8, 'available', 'brain', 'grape', 5),
-  ('dibuja-y-adivina', 'Dibuja y adivina', 'Un lienzo, un montón de risas. Muy pronto.', 'Creativos', 2, 8, 'coming_soon', 'pencil', 'rose', 6),
-  ('adivina-quien', 'Adivina quién', 'Haz preguntas ingeniosas y descubre el personaje secreto.', 'Deducción', 2, 2, 'coming_soon', 'search', 'sky', 7),
-  ('damas', 'Damas', 'Salta, come fichas y corona a tu reina.', 'Duelos', 2, 2, 'coming_soon', 'circle-dot', 'sun', 8),
-  ('palabras', 'Palabras encadenadas', 'Una palabra lleva a la otra. ¿Quién se queda sin ideas?', 'Creativos', 2, 6, 'coming_soon', 'spell-check', 'grape', 9)
+  ('dibuja-y-adivina', 'Dibuja y adivina', 'Dibuja una palabra y adivina las de los demás. Risas garantizadas.', 'Creativos', 2, 8, 'available', 'pencil', 'rose', 6),
+  ('adivina-quien', 'Adivina quién', 'Haz preguntas, descarta personajes y descubre el secreto.', 'Deducción', 2, 2, 'available', 'search', 'sky', 7),
+  ('damas', 'Damas', 'Mueve, salta, come fichas y corona a tu reina.', 'Duelos', 2, 2, 'available', 'circle-dot', 'sun', 8),
+  ('palabras', 'Palabras encadenadas', 'Una palabra lleva a la otra. ¿Quién se queda sin ideas?', 'Ingenio', 2, 6, 'available', 'spell-check', 'grape', 9)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),
   description = VALUES(description),

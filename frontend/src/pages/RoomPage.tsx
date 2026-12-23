@@ -8,7 +8,7 @@ import { getGameIcon, getGameTheme } from '../lib/games';
 import { useRoomState } from '../hooks/useRoomState';
 import { useToast } from '../contexts/ToastContext';
 import { useSound } from '../contexts/SoundContext';
-import type { CustomQuestion, Player, Reaction } from '../types';
+import type { CustomQuestion, Player, Reaction, Snapshot } from '../types';
 import { Logo } from '../components/Logo';
 import { SoundToggle } from '../components/SoundToggle';
 import { Spinner } from '../components/Spinner';
@@ -134,7 +134,7 @@ function RoomSession({ code }: { code: string }) {
   );
 
   const handleGameAction = useCallback(
-    async (type: string, payload: Record<string, unknown>): Promise<boolean> => {
+    async (type: string, payload: Record<string, unknown>): Promise<Snapshot | null> => {
       try {
         const data = await api.gameAction(code, {
           client_move_id: newClientMoveId(),
@@ -143,19 +143,19 @@ function RoomSession({ code }: { code: string }) {
         });
         setMutationError(null);
         applySnapshot(data);
-        return true;
+        return data;
       } catch (error) {
         if (error instanceof ApiError) {
           if (isTerminalRoomError(error)) {
             setMutationError(error);
-            return false;
+            return null;
           }
           toast(error.message, error.code === 'SLOW_DOWN' ? 'info' : 'error');
         } else {
           toast('No pudimos enviar la jugada. Revisa tu conexión e inténtalo de nuevo.', 'error');
         }
         refresh();
-        return false;
+        return null;
       }
     },
     [applySnapshot, code, refresh, toast],

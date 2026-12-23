@@ -11,8 +11,8 @@
     "build": "bun run scripts/build.ts",
     "build:deploy": "bun run scripts/build-deploy.ts",
     "deploy:git": "bun run scripts/publish.ts",
-    "test:api": "bun run tests/api.ts",
-    "test:e2e": "bun run tests/e2e-home-join.ts && bun run tests/e2e-tictactoe.ts && bun run tests/e2e-other-games.ts && bun run tests/e2e-social.ts",
+    "test:api": "bun run tests/api.ts && bun run tests/api-new-games.ts && bun run scripts/test-engines.ts",
+    "test:e2e": "bun run tests/e2e-home-join.ts && bun run tests/e2e-tictactoe.ts && bun run tests/e2e-other-games.ts && bun run tests/e2e-new-games.ts && bun run tests/e2e-social.ts",
     "check": "bun run scripts/check.ts"
   },
   "devDependencies": {

@@ -4,6 +4,10 @@ import { ConnectFourGame } from './connect4/ConnectFourGame';
 import { RockPaperScissorsGame } from './rps/RockPaperScissorsGame';
 import { TriviaGame } from './trivia/TriviaGame';
 import { MemoryGame } from './memory/MemoryGame';
+import { CheckersGame } from './checkers/CheckersGame';
+import { GuessWhoGame } from './guesswho/GuessWhoGame';
+import { DrawGuessGame } from './drawguess/DrawGuessGame';
+import { WordChainGame } from './wordchain/WordChainGame';
 
 export function GameStage(props: GameComponentProps) {
   switch (props.snapshot.room.game.slug) {
@@ -17,6 +21,14 @@ export function GameStage(props: GameComponentProps) {
       return <TriviaGame {...props} />;
     case 'memoria':
       return <MemoryGame {...props} />;
+    case 'damas':
+      return <CheckersGame {...props} />;
+    case 'adivina-quien':
+      return <GuessWhoGame {...props} />;
+    case 'dibuja-y-adivina':
+      return <DrawGuessGame {...props} />;
+    case 'palabras':
+      return <WordChainGame {...props} />;
     default:
       return (
         <div className="card mx-auto max-w-lg p-8 text-center">

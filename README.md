@@ -3,7 +3,7 @@
 **Juegos multijugador casuales para compartir en familia.**  
 Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen desde el celular o la computadora. Sin registros, sin pagos y sin rankings complicados.
 
-> Proyecto personal/familiar. Bingo **no** forma parte del despliegue en Hostinger por las restricciones del proveedor; la arquitectura es modular para añadir juegos (incluido Bingo) solo en alojamientos autorizados.
+> Proyecto personal/familiar. **Bingo no está incluido**: la política de Hostinger prohíbe el bingo y los juegos tipo casino en todos sus planes, incluso sin apuestas. La arquitectura es modular para añadir juegos solo en alojamientos autorizados.
 
 **Sitio publicado:** https://cuddly-ghostwhite-deer-47.hostingersite.com  
 **Repositorio:** https://github.com/johansel64/games (`main` = código fuente, `production` = build desplegado automáticamente en Hostinger).
@@ -14,7 +14,7 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 
 ### Etapa 1 · Base, identidad y salas
 - Página principal responsive con identidad visual propia (Fredoka + Nunito, paleta coral/sol/menta/cielo/uva, ilustraciones CSS/SVG, animaciones suaves).
-- Catálogo conectado a MySQL con filtros por categoría, juegos disponibles y próximamente.
+- Catálogo conectado a MySQL con filtros por categoría y 9 juegos disponibles.
 - Creación de sala con apodo + avatar (12 avatares), sin cuenta.
 - Ingreso por enlace `/unirse/CODIGO` o escribiendo el código de 6 caracteres.
 - Sala de espera con código, enlace para copiar, botón de WhatsApp, lista de jugadores, presencia en línea, expulsión y cierre.
@@ -26,6 +26,10 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - **Piedra, papel o tijera** · 2 a 6 jugadores. Elecciones ocultas, revelación simultánea, 5 rondas, puntaje por rival vencido y tiempo límite por ronda.
 - **Trivia familiar** · 2 a 8 jugadores. 40 preguntas integradas, 10 por partida, 4 opciones, 15 s por pregunta, revelado de 4 s, puntaje por acierto y **preguntas personalizadas** del anfitrión (hasta 10).
 - **Memoria** · 2 a 4 jugadores. Tablero 4×4, parejas ocultas en el servidor, turnos, resolución de fallos y puntaje por parejas.
+- **Damas** · 2 jugadores. Tablero 8×8, capturas obligatorias, cadenas de captura, coronación de reinas, victoria por bloqueo y tablas tras 80 jugadas sin captura.
+- **Adivina quién** · 2 jugadores. 24 personajes con 16 preguntas de sí/no respondidas automáticamente por el servidor, tablero privado de descartes, acusaciones (fallar cede el turno) y revelación al final.
+- **Dibuja y adivina** · 2 a 8 jugadores. Rondas por turnos con elección de palabra, lienzo vectorial sincronizado por polling (colores, grosores, borrador y deshacer), respuestas escritas, puntaje 100/50 y revelado.
+- **Palabras encadenadas** · 2 a 6 jugadores. Cadena por la última letra, diccionario integrado de 438 palabras, ideas clicables, 3 vidas por jugador, 25 s por turno, puntaje por longitud y eliminación.
 
 ### Funciones sociales
 - Reacciones con emojis flotantes y mensajes rápidos predefinidos (sin chat libre).
@@ -126,7 +130,7 @@ game-hub/
    ```bash
    php backend/bin/setup-database.php
    ```
-   El script crea la base si no existe e importa `backend/database/schema.sql` (9 juegos: 5 disponibles y 4 próximos).  
+   El script crea la base si no existe e importa `backend/database/schema.sql` (9 juegos disponibles).  
    Alternativa: crea la base desde tu gestor MySQL e importa `backend/database/schema.sql` (por ejemplo con phpMyAdmin).
 
 4. Arranca API y frontend juntos:
@@ -187,7 +191,7 @@ git push origin main
 bun run deploy:git
 ```
 
-`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build y las 11 pruebas de API contra MySQL.
+`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build, las pruebas de API (11 + 4 juegos nuevos) y las comprobaciones unitarias del motor de Damas.
 
 Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 

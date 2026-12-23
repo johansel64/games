@@ -48,7 +48,7 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 ### GET `/games`
 `data.games[]`: `id`, `slug`, `name`, `description`, `category`, `min_players`, `max_players`, `status` (`available` | `coming_soon`), `icon`, `theme`, `sort_order`.
 
-Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`. Próximamente: `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`. **Bingo no existe en el catálogo.**
+Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`. Los 9 están en estado `available` (no hay juegos `coming_soon`). **Bingo no existe en el catálogo** por la política de Hostinger.
 
 ### POST `/rooms`
 Crea una sala con el anfitrión como primer jugador.
@@ -159,13 +159,30 @@ Límite de reacciones: una cada 700 ms por jugador (`429 SLOW_DOWN`).
 - `client_move_id`: 8–64 caracteres `[A-Za-z0-9_-]`. Si ya se procesó en la sesión actual (o en la última sesión finalizada), la API responde `ok` con el snapshot actual sin volver a aplicar la acción (idempotencia).
 - `type` y `payload` según el juego:
 
-| Juego | `type` | `payload` | Errores de regla típicos (`409 INVALID_MOVE`) |
+| Juego | `type` | `payload` | Errores de regla típicos (`409 INVALID_MOVE` / `422`) |
 |---|---|---|---|
 | Tres en raya | `move` | `{ "index": 0..8 }` | No es tu turno, casilla ocupada, partida terminada |
 | Cuatro en línea | `move` | `{ "column": 0..6 }` | No es tu turno, columna llena, partida terminada |
 | Piedra, papel o tijera | `choose` | `{ "choice": "piedra"\|"papel"\|"tijera" }` | Ya elegiste, fase incorrecta, tiempo agotado |
 | Trivia familiar | `answer` | `{ "choice": 0..3 }` | Ya respondiste, pregunta cerrada, tiempo agotado |
 | Memoria | `flip` | `{ "index": 0..15 }` | No es tu turno, carta ya volteada/emparejada, fase `resolve` |
+| Damas | `move` | `{ "from": 0..63, "to": 0..63 }` (índice = fila×8 + columna) | Fuera de turno, movimiento ilegal, captura obligatoria, cadena pendiente con otra ficha |
+| Adivina quién | `ask` | `{ "question_id": "piel_verde" … }` | Fuera de turno, pregunta repetida, fase incorrecta |
+| Adivina quién | `set_eliminated` | `{ "ids": [1,2,3] }` (0–24 ids de personajes) | Personaje inválido; permitido en cualquier turno mientras la partida siga |
+| Adivina quién | `guess` | `{ "character_id": 1..24 }` | Fuera de turno, personaje inexistente; fallar cede el turno |
+| Adivina quién | `pass` | `{}` | Fuera de turno o partida terminada |
+| Dibuja y adivina | `choose_word` | `{ "word_index": 0..2 }` | Solo el dibujante, solo en fase `choosing` |
+| Dibuja y adivina | `stroke` | `{ "color": "#FF6B5E", "size": 8\|16\|28, "points": [[x,y], …] }` (`x`,`y` 0–1000, máx. 250 puntos; paleta y grosores permitidos) | Solo el dibujante en `drawing`; color/grosor/trazo inválido; lienzo lleno (240 trazos) |
+| Dibuja y adivina | `undo` | `{}` | Solo el dibujante en `drawing` |
+| Dibuja y adivina | `guess` | `{ "text": "palabra o frase" }` | Solo adivinadores en `drawing`; el dibujante no puede adivinar; intento fallido devuelve el estado sin cambiar de fase |
+| Palabras encadenadas | `word` | `{ "word": "agua" }` | Fuera de turno, sin vidas, tiempo agotado, letra inicial incorrecta, palabra fuera del diccionario, palabra repetida |
+
+Notas de estado para los juegos nuevos:
+
+- **Damas**: `sanitizeState` incluye `legal_moves` (`from`, `to`, `captured`, `promotes`, `capture`). El estado incluye `forced_piece_index` cuando hay una cadena de capturas pendiente y `last_move`.
+- **Adivina quién**: el estado saneado incluye `characters` (24), `questions` (16), `your_secret_id`, `eliminated` (solo los descartes del espectador), `history` (preguntas y acusaciones públicas) y `phase` (`asking`, `deciding`, `finished`). `opponent_secret_id` solo aparece al terminar.
+- **Dibuja y adivina**: durante `drawing`, el adivinador recibe `word: null` y `word_pattern` con guiones; el dibujante recibe `word`, `is_drawer: true` y `word_options` en `choosing`. `strokes` es público. En `reveal` se publica `word`, `guessed_player_id` y `scores`.
+- **Palabras encadenadas**: incluye `dictionary` (438 palabras), `chain` (palabras jugadas con autor y puntos), `lives`, `required_letter`, `last_word` y `turn_player_id`.
 
 Respuesta (`data`): snapshot actualizado. La acción puede finalizar la partida; en ese caso `room.status = "finished"`, `session.status = "finished"` y `results` viene poblado.
 

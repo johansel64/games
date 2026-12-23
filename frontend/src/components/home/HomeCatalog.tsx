@@ -55,8 +55,10 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
           </div>
           {!loading && !error && available.length > 0 && (
             <div className="flex shrink-0 items-center gap-2 text-sm font-extrabold text-muted">
-              <span className="pill bg-mint-soft text-mint-dark">{available.length} listos</span>
-              <span className="pill bg-sun-soft text-ink">{comingSoon.length} en camino</span>
+              <span className="pill bg-mint-soft text-mint-dark">{available.length} listos para jugar</span>
+              {comingSoon.length > 0 && (
+                <span className="pill bg-sun-soft text-ink">{comingSoon.length} en camino</span>
+              )}
             </div>
           )}
         </div>
