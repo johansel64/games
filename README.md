@@ -5,6 +5,9 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 
 > Proyecto personal/familiar. Bingo **no** forma parte del despliegue en Hostinger por las restricciones del proveedor; la arquitectura es modular para añadir juegos (incluido Bingo) solo en alojamientos autorizados.
 
+**Sitio publicado:** https://cuddly-ghostwhite-deer-47.hostingersite.com  
+**Repositorio:** https://github.com/johansel64/games (`main` = código fuente, `production` = build desplegado automáticamente en Hostinger).
+
 ---
 
 ## ¿Qué incluye?
@@ -85,8 +88,8 @@ game-hub/
 │   └── bin/setup-database.php
 ├── hostinger/
 │   ├── README.md             Instrucciones de la carpeta de despliegue
-│   └── public_html/          Build de producción versionado (Source directory en Hostinger)
-├── scripts/                  dev.ts, build.ts, check.ts, build-deploy.ts
+│   └── public_html/          Build de producción versionado
+├── scripts/                  dev.ts, build.ts, check.ts, build-deploy.ts, publish.ts
 ├── tests/                    api.ts + pruebas E2E Playwright
 ├── docs/                     Arquitectura, API, despliegue, pruebas
 ├── .github/workflows/ci.yml  CI: lint PHP, TypeScript, build y pruebas de API
@@ -152,39 +155,41 @@ game-hub/
 | `bun run build` | TypeScript + build de producción del frontend en `frontend/dist` |
 | `bun run check` | Lint de sintaxis PHP + TypeScript + build de producción |
 | `bun run build:deploy` | Regenera `hostinger/public_html` (versionado) y el ZIP de respaldo en `deploy/` |
+| `bun run deploy:git` | Publica el build actual en la rama `production`; Hostinger lo despliega automáticamente |
 | `bun run test:api` | Pruebas de integración de la API (requiere servidor de pruebas) |
 | `bun run test:e2e` | Pruebas E2E con Chrome (requiere entorno dev levantado) |
 
 ---
 
-## Subir a Git y desplegar en Hostinger
+## Despliegue en Hostinger (Git + rama `production`)
 
-El repositorio se entrega inicializado y con el commit inicial en la rama `main`, listo para añadir el remoto y hacer push. No contiene credenciales ni archivos locales.
+El sitio está publicado en **https://cuddly-ghostwhite-deer-47.hostingersite.com** y conectado al repositorio `johansel64/games`:
+
+- `main` contiene el código fuente (frontend, backend, docs, tests) y `hostinger/public_html/` con el build.
+- `production` contiene **solo el contenido de `hostinger/public_html/` en la raíz** (HTML, assets, API PHP y `.htaccess`). Es la rama que Hostinger despliega automáticamente en `public_html`.
+- La base de datos es `u690046906_gamehub` y `gamehub-config.php` vive fuera de `public_html` (no está en Git).
+
+### Flujo para publicar cambios
 
 ```bash
-# 1. Crea un repositorio vacío en GitHub (privado o público) y conecta el remoto:
-git remote add origin https://github.com/TU-USUARIO/game-hub.git
-git push -u origin main
-
-# 2. Cada vez que cambies el proyecto:
+# 1. Desarrollar y comprobar
+bun run dev
 bun run check
-bun run test:api        # opcional, con el servidor de pruebas indicado en docs/PRUEBAS.md
-bun run build:deploy    # regenera hostinger/public_html y el ZIP de respaldo
+bun run test:api        # opcional, ver docs/PRUEBAS.md
+
+# 2. Regenerar el build de producción y commitear en main
+bun run build:deploy    # actualiza hostinger/public_html y el ZIP de respaldo
 git add -A
 git commit -m "feat: descripción del cambio"
-git push
+git push origin main
+
+# 3. Publicar en Hostinger (actualiza y sube la rama production)
+bun run deploy:git
 ```
 
-En Hostinger:
+`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build y las 11 pruebas de API contra MySQL.
 
-1. **hPanel → tu web → Avanzado → Git → Conectar con GitHub** y autoriza el repositorio.
-2. Elige rama `main`, **Source directory** `hostinger/public_html` y **Deploy directory** `public_html`.
-3. Crea la base de datos MySQL, importa `backend/database/schema.sql` y coloca `gamehub-config.php` un nivel por encima de `public_html` (nunca dentro del repositorio).
-4. Pulsa **Deploy**. Desde ese momento, cada push a `main` que incluya `hostinger/public_html` actualizado se publica automáticamente.
-
-El workflow de `.github/workflows/ci.yml` ejecuta en cada push/PR la sintaxis PHP, TypeScript, el build y las 11 pruebas de API contra MySQL.
-
-Guía detallada paso a paso: [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
+Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 
 ---
 

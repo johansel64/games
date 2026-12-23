@@ -11,6 +11,9 @@ DirectoryIndex index.html
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+  # Bloquear metadatos de Git si Hostinger crea .git en public_html
+  RewriteRule ^[.]git(/.*)?$ - [F,L]
+
   # API REST -> public_html/api/index.php (sin bucles si ya es index.php)
   RewriteCond %{REQUEST_URI} !^/api/index\.php$
   RewriteRule ^api(/.*)?$ api/index.php [QSA,L]

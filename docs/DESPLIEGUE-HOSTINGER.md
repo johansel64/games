@@ -1,229 +1,211 @@
 # Despliegue en Hostinger Unlimited
 
-Game Hub se publica como **sitio estático + API PHP + MySQL** dentro de un dominio o subdominio de Hostinger. No necesita Node, Bun, Composer, WebSockets, Redis ni servicios de pago.
+Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdominio gratuito de Hostinger. No necesita Node, Bun, Composer, WebSockets, Redis ni servicios de pago en el servidor.
 
-La vía recomendada es la **integración Git de Hostinger** (hPanel → Avanzado → Git): Hostinger jala el repositorio de GitHub/GitLab y sirve los archivos tal cual, sin ejecutar build. Por eso el repositorio incluye una carpeta de producción ya compilada: `hostinger/public_html/`.
+## Estado actual publicado
 
-> **Estado:** el repositorio está inicializado y comprometido en la rama `main`, y el paquete de producción fue probado localmente simulando la estructura de Hostinger. **Aún no se ha publicado en ningún dominio real ni se ha creado un repositorio remoto**; falta crear el repositorio en GitHub/GitLab, hacer push y conectar la web en hPanel.
+| Dato | Valor |
+|---|---|
+| URL pública | **https://cuddly-ghostwhite-deer-47.hostingersite.com** |
+| Repositorio | `johansel64/games` (GitHub) |
+| Rama de código fuente | `main` |
+| Rama desplegada en Hostinger | `production` (build en la raíz: `index.html`, `assets/`, `api/`, `.htaccess`) |
+| Hosting | Hostinger Unlimited · orden `1010486187` · cuenta `u690046906` |
+| Base de datos | `u690046906_gamehub` (asignada al sitio) |
+| Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
+| SSL / HTTPS | Activo, con redirección HTTPS |
+| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` |
+| Metadatos locales | `.hostinger/site.json` |
+
+> Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).
 
 ---
 
-## 1. Cómo funciona el despliegue por Git
+## 1. Cómo funciona el despliegue
 
-Según la documentación de Hostinger:
+La integración Git de Hostinger **no ejecuta build**: sirve exactamente los archivos de la rama conectada. Por eso se usan dos ramas:
 
-- La integración Git jala el repositorio completo **o una carpeta de él** hacia un directorio del sitio (`public_html` por defecto).
-- En cada despliegue **reemplaza los archivos** de ese directorio.
-- **No ejecuta build**: lo que está en la rama es lo que se sirve.
-- Cada push a la rama conectada dispara un despliegue automático (o se puede pulsar *Redeploy*).
+- **`main`**: código fuente completo (`frontend/`, `backend/`, `docs/`, `tests/`) más `hostinger/public_html/`, que es el build de producción generado con `bun run build:deploy`.
+- **`production`**: contiene **solo el contenido de `hostinger/public_html/` en la raíz** (`index.html`, `assets/`, `api/`, `favicon.svg`, `.htaccess`). Hostinger está conectado a esta rama y despliega en `public_html` en cada push.
 
-Por eso:
+`bun run deploy:git` (`scripts/publish.ts`) crea un commit en `production` a partir del árbol de `hostinger/public_html` del último commit de `main` y lo empuja a GitHub. El push dispara el despliegue automático de Hostinger.
 
-| Ajuste en hPanel | Valor |
-|---|---|
-| Rama (Branch) | `main` |
-| Carpeta origen (Source directory) | `hostinger/public_html` |
-| Carpeta destino (Deploy directory) | `public_html` |
+La configuración con la contraseña de MySQL (`gamehub-config.php`) vive **un nivel por encima de `public_html`**. Hostinger no toca esa ubicación al desplegar, así que sobrevive a todas las actualizaciones y nunca entra en Git.
 
-`hostinger/public_html/` contiene:
+---
+
+## 2. Flujo para publicar cambios
+
+```bash
+# 1. Desarrollar y probar en local
+bun run dev
+bun run check
+bun run test:api          # opcional, ver docs/PRUEBAS.md
+bun run test:e2e          # opcional, requiere entorno dev + Chrome
+
+# 2. Regenerar el build y commitear en main
+bun run build:deploy      # actualiza hostinger/public_html y el ZIP de respaldo (deploy/, ignorado)
+git add -A
+git commit -m "feat: descripción del cambio"
+git push origin main
+
+# 3. Publicar en Hostinger
+bun run deploy:git
+```
+
+Después del `deploy:git`:
+
+- El script indica el commit de `production` publicado.
+- Hostinger despliega automáticamente en menos de un minuto (puede verificarse en **hPanel → tu web → Avanzado → Git → Historial de despliegues**).
+- Si hay caché/CDN, purga la caché de Hostinger o usa `hosting_cache_clear`.
+- Comprueba `https://cuddly-ghostwhite-deer-47.hostingersite.com/api/health`.
+
+> **No edites `hostinger/public_html/` a mano**: se borra y regenera en cada `bun run build:deploy`. Si cambias frontend, backend o el `.htaccess`, vuelve a ejecutar el comando y commitea el resultado.
+
+### Cambios de base de datos
+
+El despliegue Git solo reemplaza archivos. Si una versión futura modifica el esquema, importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo.
+
+---
+
+## 3. Qué contiene `hostinger/public_html/`
 
 ```text
 hostinger/public_html/
-├── .htaccess          Reglas de React Router, API, HTTPS, caché y seguridad
+├── .htaccess          Reglas de React Router, API, HTTPS, bloqueo de .git, caché y seguridad
 ├── index.html         SPA compilada
 ├── favicon.svg
 ├── assets/            JS, CSS y fuentes con hash
 └── api/
     ├── index.php      Front controller de la API
-    └── src/           Código PHP del backend
+    └── src/           Código PHP del backend (sin configuración ni credenciales)
 ```
 
-El código fuente sigue en `frontend/` y `backend/`; `hostinger/public_html/` se regenera con `bun run build:deploy`. **No contiene credenciales ni configuración local.**
-
-La configuración con la contraseña de MySQL (`gamehub-config.php`) se crea directamente en el servidor, **un nivel por encima de `public_html`**. Hostinger no toca esa ubicación al desplegar `public_html`, así que el archivo sobrevive a todos los despliegues.
-
----
-
-## 2. Crear el repositorio y subirlo a GitHub/GitLab
-
-El proyecto ya está inicializado en Git con la rama `main` y el commit inicial. Solo falta crear el repositorio vacío en GitHub (o GitLab) y empujar:
-
-```bash
-git remote add origin https://github.com/TU-USUARIO/game-hub.git
-git push -u origin main
-```
-
-- Se recomienda repositorio **privado** mientras se configura el dominio, aunque el repositorio no contiene secretos.
-- Si usas GitHub, el workflow `.github/workflows/ci.yml` se ejecutará en cada push/PR: lint PHP, TypeScript, build y las 11 pruebas de API contra MySQL.
-- Si usas GitLab, el workflow de GitHub Actions no se ejecuta, pero no afecta al despliegue.
-
-### Flujo de trabajo con cambios
-
-```bash
-# 1. Desarrollar y probar en local
-bun run dev
-
-# 2. Comprobaciones
-bun run check
-bun run test:api          # con el servidor de pruebas (ver docs/PRUEBAS.md)
-
-# 3. Regenerar la carpeta de producción
-bun run build:deploy      # actualiza hostinger/public_html y el ZIP de respaldo
-
-# 4. Commit y push (incluye fuente + carpeta de producción)
-git add -A
-git commit -m "feat: descripción del cambio"
-git push
-```
-
-Hostinger detectará el push y desplegará automáticamente el contenido actualizado de `hostinger/public_html` en `public_html`.
-
-> **No edites `hostinger/public_html/` a mano**: se borra y regenera en cada `bun run build:deploy`. Si cambias frontend, backend o `.htaccess`, vuelve a ejecutar el comando y commitea el resultado.
-
----
-
-## 3. Preparar Hostinger (hPanel)
-
-1. Entra a **hPanel → Sitios web** y crea o elige el dominio/subdominio donde vivirá Game Hub.
-2. **PHP**: en *Administrar → Configuración de PHP* selecciona **PHP 8.1 o superior** (recomendado 8.3 u 8.4). Verifica que estén activas las extensiones:
-   - `pdo_mysql`
-   - `mbstring`
-   - `json`
-   - `openssl`
-3. **SSL**: activa el certificado SSL gratuito y espera a que esté emitido. El `.htaccess` redirige a HTTPS.
-4. **Base de datos MySQL**:
-   - En *Bases de datos → MySQL* crea una base y un usuario.
-   - Anota: nombre de la base (normalmente `uXXXXXXXX_gamehub`), usuario, contraseña y host (`localhost` para PHP en Hostinger).
-   - Entra a **phpMyAdmin** de esa base e importa `backend/database/schema.sql` (pestaña *Importar* → archivo → Continuar). Debe crear 10 tablas y cargar 9 juegos en `games`.
-   - Alternativa por SSH: `mysql -u USUARIO -p BASE < backend/database/schema.sql`.
-5. **Configuración fuera de `public_html`**:
-   - Copia el contenido de `backend/config/config.example.php` a:
-     ```text
-     /home/uXXXXXXXX/domains/TUDOMINIO.com/gamehub-config.php
-     ```
-     (un nivel por encima de `public_html`, **no** dentro).
-   - Completa los datos reales:
-     ```php
-     <?php
-     return [
-         'db' => [
-             'host' => 'localhost',
-             'port' => 3306,
-             'name' => 'uXXXXXXXX_gamehub',
-             'user' => 'uXXXXXXXX_gamehub',
-             'pass' => 'CONTRASENA_REAL_DE_LA_BASE',
-             'charset' => 'utf8mb4',
-         ],
-         'app_secret' => 'CADENA_ALEATORIA_LARGA_DE_64_O_MAS_CARACTERES',
-         'debug' => false,
-         'rate_limits' => [
-             'create_room_per_hour' => 30,
-             'join_per_10_minutes' => 120,
-         ],
-     ];
-     ```
-   - Genera `app_secret` con `php -r "echo bin2hex(random_bytes(32));"` o un generador de contraseñas.
-   - Guarda el archivo como **UTF-8 sin BOM**. Un BOM antes de `<?php` se imprime al inicio del JSON y rompe la API.
-   - `debug` debe ser `false` en producción.
-   - No subas `backend/config/config.local.php` ni `config.test.php`.
-
-La API busca la configuración en este orden:
-1. Variable de entorno `GAMEHUB_CONFIG` (si existe).
-2. `api/config/config.local.php` (no se usa en producción).
-3. `gamehub-config.php` dos niveles arriba de `api/` → tu carpeta de dominio.
-4. `gamehub-config.php` un nivel arriba de `api/` (variante).
-
----
-
-## 4. Conectar el repositorio en hPanel
-
-1. Abre **hPanel → tu web → Avanzado → Git**.
-2. Pulsa **Connect with GitHub** (o GitLab) y autoriza la aplicación de Hostinger. Si es la primera vez, instala la app de Hostinger en tu cuenta de GitHub y dale acceso solo al repositorio de Game Hub.
-3. Selecciona el repositorio y pulsa siguiente.
-4. Configura:
-   - **Branch**: `main`
-   - **Source directory**: pulsa *Change* y elige `hostinger/public_html`
-   - **Deploy directory**: `public_html` (raíz del sitio)
-5. Pulsa **Deploy** y espera a que termine. El historial debe mostrar el commit y estado completado.
-6. A partir de ahora, cada push a `main` se despliega automáticamente. También puedes usar **Redeploy** para forzar una actualización manual.
-
-> Si Hostinger reemplaza el contenido de `public_html`, los archivos de `gamehub-config.php` no se tocan porque están fuera de esa carpeta. La base de datos y su contenido tampoco se tocan.
-
----
-
-## 5. Verificar el despliegue
-
-1. Abre `https://TUDOMINIO.com/api/health`. Debe responder:
-   ```json
-   {"ok":true,"data":{"status":"ok","database":"ok","server_time":...}}
-   ```
-2. Abre `https://TUDOMINIO.com`: carga la página principal con el catálogo desde MySQL.
-3. Prueba una sala real:
-   - Crea una sala desde el celular.
-   - Copia el enlace y ábrelo en otra ventana/incógnito.
-   - Únete con otro apodo y avatar.
-   - Inicia una partida, juega, prueba “Jugar revancha” y “Volver a la sala”.
-   - Prueba “Compartir por WhatsApp”.
-4. Comprueba que `https://TUDOMINIO.com/gamehub-config.php` **no** es accesible (debe dar 404).
-5. Recarga una ruta interna como `https://TUDOMINIO.com/unirse/CODIGO` para confirmar que el `.htaccess` de la SPA está activo.
-
----
-
-## 6. Rutas en producción (`hostinger/public_html/.htaccess`)
+`.htaccess` incluido:
 
 - Fuerza HTTPS.
-- Envía `^api(/.*)?$` a `api/index.php` (conservando `REQUEST_URI`, del que la API quita `/api`).
+- Bloquea `^[.]git(/.*)?$`.
+- Envía `^api(/.*)?$` a `api/index.php` (sin bucles si ya es `api/index.php`).
 - Deja pasar archivos y carpetas existentes (`assets/`, `favicon.svg`, fuentes).
 - Cualquier otra ruta carga `index.html` para que React Router maneje `/unirse/CODIGO` y `/sala/CODIGO`.
-- Añade cabeceras de seguridad, compresión y caché para assets con hash. `index.html` se sirve con `no-cache`.
-- Compatible con LiteSpeed y Apache (Hostinger).
+- Añade cabeceras de seguridad, compresión y caché para assets con hash; `index.html` se sirve con `no-cache`.
+- Compatible con LiteSpeed/Apache de Hostinger.
 
 La API envía además `Cache-Control: no-store`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` y `Permissions-Policy`.
 
 ---
 
-## 7. Respaldo manual por ZIP (alternativa)
+## 4. Configuración de Hostinger (referencia)
 
-Si no quieres usar la integración Git, `bun run build:deploy` también genera:
+### PHP y SSL
+- PHP 8.1 o superior con extensiones `pdo_mysql`, `mbstring`, `json` y `openssl`.
+- SSL activo y redirección HTTPS.
+
+### Base de datos
+- Base y usuario: `u690046906_gamehub`.
+- Host para PHP en Hostinger: `localhost` (el `srv1280.hstgr.io` que muestra hPanel es solo para conexiones externas).
+- Esquema importado: 10 tablas y 9 juegos en el catálogo.
+- Se puede importar `backend/database/schema.sql` desde phpMyAdmin.
+
+### `gamehub-config.php`
+
+Ubicación:
 
 ```text
-deploy/gamehub-hostinger.zip          (ignorado por Git)
+/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php
+```
+
+Contenido (sin credenciales reales en este documento):
+
+```php
+<?php
+return [
+    'db' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'name' => 'u690046906_gamehub',
+        'user' => 'u690046906_gamehub',
+        'pass' => 'CONTRASENA_GENERADA_EN_HOSTINGER',
+        'charset' => 'utf8mb4',
+    ],
+    'app_secret' => 'CADENA_ALEATORIA_DE_64_HEX',
+    'debug' => false,
+    'rate_limits' => [
+        'create_room_per_hour' => 30,
+        'join_per_10_minutes' => 120,
+    ],
+];
+```
+
+- Guardar como **UTF-8 sin BOM**.
+- `debug` debe ser `false` en producción.
+- Nunca subir este archivo al repositorio ni dentro de `public_html`.
+
+Orden de búsqueda de la configuración en la API:
+1. Variable de entorno `GAMEHUB_CONFIG`.
+2. `api/config/config.local.php` (no existe en producción).
+3. `gamehub-config.php` dos niveles arriba de `api/` → carpeta del dominio.
+4. `gamehub-config.php` un nivel arriba de `api/` (variante).
+
+---
+
+## 5. Verificación del sitio publicado
+
+| Comprobación | Resultado esperado |
+|---|---|
+| `GET https://cuddly-ghostwhite-deer-47.hostingersite.com/api/health` | `200` con `{"ok":true,...,"status":"ok","database":"ok"}` |
+| `GET https://.../api/games` | `200` con 9 juegos (5 disponibles, 4 próximos, sin Bingo) |
+| `GET https://.../` | `200` con el título “Game Hub · Juegos para compartir en familia” |
+| `GET https://.../sala/CODIGO` | `200` (lo sirve `index.html` para React Router) |
+| `GET https://.../gamehub-config.php` | `200` pero devuelve la SPA (`<!doctype html>`), **no** el PHP de configuración |
+| `GET https://.../.git/config` | `403` |
+| Pruebas E2E contra la URL pública | Crear sala, jugar, revancha, reacciones y cierre funcionando entre dispositivos |
+
+Prueba manual recomendada:
+1. Abrir la home en el celular y en la computadora.
+2. Crear una sala desde el celular y compartir el enlace por WhatsApp.
+3. Entrar desde otro dispositivo con el enlace y con el código manual.
+4. Jugar una partida completa, pedir revancha y volver a la sala.
+5. Probar los 5 juegos y las reacciones.
+
+---
+
+## 6. Respaldo manual por ZIP (alternativa)
+
+`bun run build:deploy` también genera un respaldo local ignorado por Git:
+
+```text
+deploy/gamehub-hostinger.zip
 deploy/hostinger/
-├── public_html/                      mismo contenido que hostinger/public_html
+├── public_html/
 ├── gamehub-config.example.php
 ├── schema.sql
 └── LEEME-DESPLEGUE.txt
 ```
 
-Pasos manuales:
-1. Sube **el contenido** de `deploy/hostinger/public_html/` a la carpeta `public_html` del dominio (incluido `.htaccess`).
-2. Crea `gamehub-config.php` un nivel arriba de `public_html` con los datos reales.
-3. Importa `schema.sql` en la base MySQL.
-4. Verifica `/api/health` y una sala.
+Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `public_html` (incluido `.htaccess`), colocar `gamehub-config.php` fuera de `public_html` e importar `schema.sql` en la base.
 
 ---
 
-## 8. Actualizaciones, copias de seguridad y rollback
+## 7. Copias de seguridad y rollback
 
-- **Antes de actualizar**: exporta la base desde phpMyAdmin y guarda una copia de `gamehub-config.php`.
-- **Actualización normal**: `bun run check` → `bun run build:deploy` → commit → push. Hostinger redeploy automáticamente.
-- **Cambios de esquema**: si una versión futura modifica la base, importa los cambios SQL manualmente; el despliegue Git solo reemplaza archivos.
-- **Rollback de código**: revierte el commit problemático o haz push de un commit anterior que incluya `hostinger/public_html`; Hostinger desplegará esa versión. Como alternativa, usa *Redeploy* tras revertir.
+- **Antes de actualizar**: exporta la base desde phpMyAdmin y guarda una copia de `gamehub-config.php`. Hostinger realiza copias de la cuenta, pero una exportación manual da control inmediato.
+- **Rollback de código**: revierte el commit problemático en `main`, ejecuta `bun run deploy:git` para publicar el árbol anterior de `hostinger/public_html` o revierte el commit de `production` y haz push.
 - **Rollback de datos**: restaura el volcado SQL correspondiente.
-- Purga la caché de Hostinger si notas que no aparecen los cambios (los assets llevan hash, así que normalmente basta con recargar).
+- **Caché**: si un cambio no aparece, limpia la caché de Hostinger y recarga con `Ctrl+F5`.
 
 ---
 
-## 9. Tareas programadas, limpieza y rendimiento
+## 8. Limpieza, tareas programadas y rendimiento
 
 - **No requiere cron.** La limpieza de salas expiradas, invitados huérfanos y ventanas de rate limit se ejecuta de forma oportunista al crear salas.
 - Expiración: lobby 3 h, partida 6 h, sala cerrada visible 15 min. Una sala expirada responde `410 ROOM_CLOSED` aunque aún no se haya borrado.
 - No hay WebSockets ni procesos persistentes: el sondeo AJAX llega a PHP y termina en cada petición.
-- En Hostinger Unlimited el límite de procesos PHP es compartido; el diseño ligero (≈5–8 consultas por sondeo, 1,7 s en lobby) está pensado para uso familiar. Si en el futuro hay muchas salas concurrentes, conviene migrar el transporte a WebSockets/SSE (ver `docs/ARQUITECTURA.md`).
+- El diseño ligero (≈5–8 consultas por sondeo, 1,7 s en lobby) está pensado para uso familiar en hosting compartido. Para muchas salas concurrentes convendría migrar el transporte a WebSockets/SSE (ver `docs/ARQUITECTURA.md`).
 
 ---
 
-## 10. Bingo y restricciones de Hostinger
+## 9. Bingo y restricciones de Hostinger
 
 - **Bingo no está incluido** en el código, catálogo, base de datos, carpeta de producción ni ZIP, en cumplimiento de las restricciones publicadas por Hostinger para este tipo de juegos.
 - La arquitectura es modular: los juegos son motores independientes registrados en `GameRegistry`. Si en el futuro se despliega en un alojamiento autorizado, podría añadirse un juego nuevo sin modificar salas, autenticación ni polling.
@@ -231,38 +213,36 @@ Pasos manuales:
 
 ---
 
-## 11. Solución de problemas
+## 10. Solución de problemas
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
-| `500` con `SERVER_ERROR` en todas las rutas | Falta `gamehub-config.php` o credenciales incorrectas | Revisa que el archivo esté un nivel arriba de `public_html`, sin BOM, y que `db.host` sea `localhost`. Mira el log de errores de PHP en hPanel. |
-| Caracteres raros (`\uFEFF` o `?`) antes del JSON | Archivo de configuración guardado con BOM | Vuelve a guardar `gamehub-config.php` como UTF-8 sin BOM. |
-| `/api/health` da 404 | `.htaccess` no se desplegó o `mod_rewrite` no está activo | Confirma que `hostinger/public_html/.htaccess` está versionado y que el *Source directory* es `hostinger/public_html`. |
-| `/sala/CODIGO` da 404 al recargar | Falta la regla SPA en `.htaccess` | Asegúrate de que `.htaccess` está en la raíz de `hostinger/public_html` y se desplegó. |
-| En Hostinger se ve una versión antigua | El push no incluyó `hostinger/public_html` actualizado o hay caché | Ejecuta `bun run build:deploy`, commitea y haz push. Purga la caché de Hostinger y recarga forzado. |
-| Bucle de redirección HTTPS | Proxy SSL mal detectado | En Hostinger normalmente no ocurre; si pasa, elimina temporalmente el bloque “Forzar HTTPS” de `.htaccess` (en `scripts/build-deploy.ts`), redespliega y usa la opción “Forzar HTTPS” de hPanel. |
-| Error de conexión a base de datos | Host incorrecto o usuario sin permisos | En Hostinger usa `localhost`; verifica que el usuario esté asignado a la base. |
-| La integración Git no aparece o no lista el repo | App de Hostinger sin permisos sobre el repositorio | En GitHub → Settings → Applications → Hostinger, concede acceso al repositorio; vuelve a *Refresh repositories*. |
-| No aparecen cambios tras actualizar | Caché o commit equivocado | Revisa el historial de despliegues en hPanel (rama y commit), purga caché y recarga. |
+| `500 SERVER_ERROR` en todas las rutas | Falta `gamehub-config.php` o credenciales incorrectas | Verifica que exista un nivel arriba de `public_html`, sin BOM, y que `db.host` sea `localhost`. Revisa el log de errores PHP en hPanel. |
+| Caracteres raros (`\uFEFF` o `?`) antes del JSON | Configuración guardada con BOM | Guarda `gamehub-config.php` como UTF-8 sin BOM. |
+| `/api/health` da 404 | `.htaccess` no se desplegó | Confirma que `production` incluye `.htaccess` en la raíz y que el último despliegue terminó completado. |
+| `/sala/CODIGO` da 404 al recargar | Falta la regla SPA en `.htaccess` | Revisa el `.htaccess` desplegado y vuelve a publicar. |
+| El sitio muestra una versión antigua | `production` no se actualizó o hay caché | Ejecuta `bun run build:deploy`, commitea en `main`, `git push` y `bun run deploy:git`; purga la caché. |
+| `deploy:git` dice que hay cambios sin commitear | `hostinger/public_html` tiene cambios locales | Ejecuta `build:deploy`, commitea en `main`, `git push` y vuelve a lanzar `deploy:git`. |
+| `git push` falla por credenciales | Sesión de Git caducada | Vuelve a autenticarte con Git Credential Manager / `gh auth login` o usa un token de GitHub. |
+| Error de conexión a base de datos | Host incorrecto o usuario sin permisos | Usa `localhost`; confirma que la base `u690046906_gamehub` está asignada al sitio. |
 | “Tu sesión de invitado no es válida” | `localStorage` borrado o base recreada | Vuelve a entrar desde el enlace de invitación. |
-| No carga el catálogo | Base importada en otra base o `schema.sql` incompleto | Verifica que `games` tenga 9 filas y que `db.name` sea la base correcta. |
+| No carga el catálogo | Esquema no importado o base incorrecta | Verifica que `games` tenga 9 filas y que `db.name` sea `u690046906_gamehub`. |
 
-Para revisar errores PHP, en hPanel: *Avanzado → Registros de errores* o el archivo de log del dominio. La API no muestra trazas si `debug` es `false`.
+Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La API no muestra trazas si `debug` es `false`.
 
 ---
 
-## 12. Lista de verificación final
+## 11. Lista de verificación de producción
 
-- [ ] Repositorio creado en GitHub/GitLab y rama `main` subida.
-- [ ] CI en verde (si usas GitHub).
-- [ ] En hPanel → Avanzado → Git: rama `main`, Source directory `hostinger/public_html`, Deploy directory `public_html`.
-- [ ] Base MySQL creada y `backend/database/schema.sql` importado.
-- [ ] `gamehub-config.php` creado fuera de `public_html`, con `debug => false` y sin BOM.
-- [ ] `GET https://TUDOMINIO.com/api/health` responde `ok` y `database: ok`.
-- [ ] La página principal muestra 5 juegos disponibles y 4 próximos.
-- [ ] Se crea una sala desde el celular y se comparte el enlace.
-- [ ] Un segundo dispositivo entra con apodo/avatar y se ve en la lista.
-- [ ] Iniciar partida, jugar, finalizar, revancha y volver a la sala funcionan.
-- [ ] Las reacciones y mensajes rápidos aparecen en el otro dispositivo.
-- [ ] `https://TUDOMINIO.com/gamehub-config.php` no es accesible.
-- [ ] No hay archivos de prueba, `config.local.php`, `config.test.php` ni `node_modules` en `public_html`.
+- [x] Sitio creado en Hostinger con subdominio gratuito.
+- [x] SSL activo y redirección HTTPS.
+- [x] Base de datos `u690046906_gamehub` creada y asignada al sitio.
+- [x] Esquema importado (10 tablas, 9 juegos).
+- [x] `gamehub-config.php` creado fuera de `public_html`, con `debug => false`.
+- [x] Rama `production` con el build en la raíz, desplegada y con auto-deploy activo.
+- [x] `GET /api/health` responde `ok` y `database: ok`.
+- [x] `GET /api/games` devuelve el catálogo.
+- [x] La home y las rutas SPA cargan correctamente.
+- [x] `.git` bloqueado y configuración no expuesta.
+- [ ] Pruebas E2E ejecutadas contra la URL pública (ver `docs/PRUEBAS.md`).
+- [ ] Prueba manual en celular real y compartir por WhatsApp.
