@@ -19,6 +19,10 @@ final class GameRegistry
             new RockPaperScissorsEngine(),
             new TriviaEngine(),
             new MemoryEngine(),
+            new CheckersEngine(),
+            new GuessWhoEngine(),
+            new DrawGuessEngine(),
+            new WordChainEngine(),
         ] as $engine) {
             $this->engines[$engine->slug()] = $engine;
         }
