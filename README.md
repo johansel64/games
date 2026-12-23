@@ -213,3 +213,5 @@ Guía detallada paso a paso: [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOST
 - **Bingo** (restricción de Hostinger para este despliegue).
 - Chatt libre, videollamada, cuentas, recuperación de contraseña, pagos, rankings globales o notificaciones push.
 - WebSockets propios: el sondeo AJAX es suficiente para el alcance familiar y la arquitectura deja preparado el cambio (ver arquitectura).
+#   g a m e s  
+ 
