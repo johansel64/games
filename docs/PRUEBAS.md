@@ -132,7 +132,33 @@ GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones princip
 
 ---
 
-## 4. Verificación manual recomendada antes de publicar
+## 3.b Verificación en producción (Hostinger)
+
+Sitio: **https://cuddly-ghostwhite-deer-47.hostingersite.com**  
+Repositorio: `johansel64/games` · rama desplegada automáticamente: `production` · base: `u690046906_gamehub`.
+
+Comprobaciones ejecutadas directamente contra el sitio publicado:
+
+| Prueba | Resultado |
+|---|---|
+| `GET /api/health` | `200` · `status: ok`, `database: ok` |
+| `GET /api/games` | `200` · 9 juegos (5 disponibles, 4 próximos, sin Bingo) |
+| `GET /` | `200` · título “Game Hub · Juegos para compartir en familia” |
+| `GET /sala/CODIGO` (ruta SPA directa) | `200` |
+| `GET /gamehub-config.php` | `200` pero devuelve la SPA (`<!doctype html>`), no el archivo PHP de configuración |
+| `GET /.git/config` y `/.git/HEAD` | `403` |
+| `tests/api.ts` con `API_URL=https://cuddly-ghostwhite-deer-47.hostingersite.com/api` | **11/11 aprobadas** |
+| `tests/e2e-home-join.ts` contra la URL pública | Aprobado |
+| `tests/e2e-tictactoe.ts` contra la URL pública | Aprobado (host escritorio + invitado móvil, revancha, reacciones, cierre) |
+| `tests/e2e-social.ts` contra la URL pública | Aprobado |
+| `tests/e2e-other-games.ts` contra la URL pública | Aprobado (Cuatro en línea, RPS 3 jugadores, Trivia personalizada, Memoria completa) |
+| Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `cd58727`, estado `completed`) |
+| GitHub Actions CI en `main` | Aprobado (`conclusion: success`) |
+| Limpieza de datos de prueba | Salas, invitados, sesiones, movimientos, resultados y rate limits en 0; 9 juegos intactos |
+
+---
+
+## 4. Verificación manual recomendada
 
 - Abrir la home en un celular real y en una computadora.
 - Crear una sala desde el celular y compartir el enlace por WhatsApp.
@@ -156,4 +182,5 @@ GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones princip
 | `tests/e2e-social.ts` | Aprobado |
 | E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado |
 | Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, modal y lobby) |
-| Publicación en Hostinger real | **Pendiente**: requiere subir el repo a GitHub/GitLab y conectar la web en hPanel |
+| Publicación en Hostinger real (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado** — https://cuddly-ghostwhite-deer-47.hostingersite.com |
+| API + E2E contra el sitio real de Hostinger | **Aprobado** (11/11 API y 4/4 suites E2E) |

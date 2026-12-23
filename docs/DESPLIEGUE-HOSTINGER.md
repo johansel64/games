@@ -244,5 +244,5 @@ Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La A
 - [x] `GET /api/games` devuelve el catálogo.
 - [x] La home y las rutas SPA cargan correctamente.
 - [x] `.git` bloqueado y configuración no expuesta.
-- [ ] Pruebas E2E ejecutadas contra la URL pública (ver `docs/PRUEBAS.md`).
-- [ ] Prueba manual en celular real y compartir por WhatsApp.
+- [x] Pruebas E2E ejecutadas contra la URL pública (ver `docs/PRUEBAS.md`).
+- [ ] Prueba manual en celular real y compartir por WhatsApp (recomendada para el usuario).
