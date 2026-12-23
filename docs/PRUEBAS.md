@@ -1,0 +1,159 @@
+# Pruebas y verificación
+
+Este documento resume cómo ejecutar las pruebas y qué se verificó antes de entregar el proyecto.
+
+## 1. Comprobación estática y build
+
+```bash
+bun run check
+```
+
+Hace:
+- `php -l` sobre todos los archivos PHP de `backend/` (incluye `config.test.php` si existe).
+- `tsc -b` (TypeScript estricto) y `vite build` del frontend.
+
+Resultado de la entrega: **sintaxis PHP correcta, TypeScript sin errores y build de producción generado** (`frontend/dist`).
+
+> Si `php` no está en el PATH, define `PHP_BINARY` antes de ejecutar `bun run check`.
+
+---
+
+## 2. Pruebas de integración de la API (`tests/api.ts`)
+
+Cubren la API real contra PHP + MySQL, sin mocks:
+
+- Salud y catálogo (9 juegos, 5 disponibles, 4 próximos, sin Bingo).
+- Validaciones de apodos/avatares/juegos y autenticación de invitados.
+- Creación de sala, preview público, unión, sala llena, apodo duplicado.
+- Permisos del anfitrión (iniciar, expulsar, cerrar, revancha, preguntas).
+- Salir y volver a entrar desde el lobby.
+- Tres en raya: turnos, casilla ocupada, idempotencia de jugadas, victoria, resultados, revancha, reinicio y vuelta al lobby.
+- Cuatro en línea: victoria vertical, horizontal y diagonal; validaciones.
+- Piedra, papel o tijera: 3 jugadores, elecciones ocultas (no se filtran en el JSON), revelado simultáneo, puntajes, paso de ronda por tiempo, salidas y final.
+- Trivia: límite y permisos de preguntas personalizadas, respuesta correcta oculta, respuestas ajenas ocultas, revelado, avance por tiempo agotado (15 s reales), salida y resultados.
+- Memoria: cartas ocultas (sin iconos ni mazo en el estado público), validaciones de turno, fase `resolve` (1,4 s), emparejamiento completo de las 8 parejas por dos jugadores, resultados y revancha.
+- Abandono en partida de 2: el rival gana por forfeit.
+- Reacciones (emojis, mensajes rápidos, deduplicación por cursor e intervalo mínimo), expulsión, reingreso bloqueado del expulsado, cierre de sala y respuestas `410`.
+
+### Preparar el entorno de pruebas
+
+1. Copia la configuración de ejemplo:
+   ```bash
+   cp backend/config/config.test.example.php backend/config/config.test.php
+   ```
+   Ajusta usuario/contraseña de MySQL. La base debe llamarse `gamehub_test` (distinta de la de desarrollo/producción).
+2. (Opcional pero recomendado) Borra la base de pruebas para empezar limpio:
+   ```bash
+   mysql -u root -p -e "DROP DATABASE IF EXISTS gamehub_test;"
+   ```
+3. Crea el esquema usando la configuración de pruebas:
+   ```bash
+   # Linux / macOS / Git Bash
+   GAMEHUB_CONFIG="$(pwd)/backend/config/config.test.php" php backend/bin/setup-database.php
+   ```
+   ```powershell
+   # Windows PowerShell
+   $env:GAMEHUB_CONFIG = "C:\ruta\completa\backend\config\config.test.php"
+   php backend/bin/setup-database.php
+   ```
+4. Inicia un servidor PHP de pruebas en el puerto 8001:
+   ```powershell
+   # PowerShell (la variable debe estar definida en esta terminal)
+   $env:GAMEHUB_CONFIG = "C:\ruta\completa\backend\config\config.test.php"
+   php -S 127.0.0.1:8001 -t backend/public backend/public/router.php
+   ```
+   ```bash
+   # Bash
+   GAMEHUB_CONFIG="$(pwd)/backend/config/config.test.php" php -S 127.0.0.1:8001 -t backend/public backend/public/router.php
+   ```
+5. En otra terminal, ejecuta:
+   ```bash
+   API_URL=http://127.0.0.1:8001/api bun run test:api
+   ```
+   ```powershell
+   $env:API_URL = "http://127.0.0.1:8001/api"
+   bun run test:api
+   ```
+
+Duración aproximada: ~50 s (incluye esperas reales de temporizadores de trivia y memoria).
+
+**Resultado de la entrega: 11/11 pruebas aprobadas.**
+
+---
+
+## 3. Pruebas E2E con navegador real (Playwright + Chrome)
+
+Usan `playwright-core` con Chrome instalado en el sistema (no descargan navegadores). Simulan escritorio y celular (390×844, táctil, 2x) en contextos independientes con su propio `localStorage`.
+
+Requisitos:
+- Entorno de desarrollo levantado: `bun run dev` (o el artefacto de producción servido localmente).
+- Google Chrome instalado. Si no se detecta automáticamente, define `CHROME_PATH`.
+- `bun install` en la raíz (instala `playwright-core`).
+
+Comandos:
+
+```bash
+bun run test:e2e
+```
+
+Variables opcionales:
+- `APP_URL` (por defecto `http://127.0.0.1:5173`). Puede apuntar al artefacto de producción local (`http://127.0.0.1:8002`).
+- `CHROME_PATH` (ruta a `chrome.exe` / `google-chrome`).
+- `SHOTS_DIR` (carpeta de capturas; por defecto una carpeta temporal del sistema).
+
+Archivos:
+
+| Archivo | Qué prueba |
+|---|---|
+| `tests/e2e-home-join.ts` | Catálogo y filtros por categoría; modal de creación en dos pasos (elegir juego → apodo/avatar) en escritorio y móvil; modal “Cambiar”; pantalla `/unirse` con código manual, código inexistente y “Probar otro código”; ausencia de scroll horizontal en móvil. |
+| `tests/e2e-tictactoe.ts` | Flujo completo: crear sala, entrar por enlace desde móvil, iniciar, jugar una partida con turnos sincronizados por polling, ver la pantalla de resultados con confeti en ambos dispositivos, revancha, volver a la sala desde el menú, reacciones con emoji y mensaje rápido, y cierre de sala reflejado en el invitado. |
+| `tests/e2e-other-games.ts` | **Cuatro en línea** (victoria vertical y resultados); **Piedra, papel o tijera** con 3 jugadores (elección oculta, revelado simultáneo, paso a ronda 2, vuelta al lobby); **Trivia** con 3 jugadores (alta de pregunta personalizada desde el modal, visibilidad en otros dispositivos, respuesta, revelado con opción correcta, avance a la pregunta 2); **Memoria** (partida completa de 8 parejas entre dos jugadores usando la UI, resultados y cierre). |
+| `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla “Te quedaste fuera de la sala”, cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
+
+**Resultado de la entrega:** los 4 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
+
+### Prueba del artefacto de producción
+
+El paquete generado con `bun run build:deploy` en `hostinger/public_html` (la misma carpeta que se versiona para la integración Git de Hostinger) se probó copiándolo a una carpeta temporal con la misma disposición que Hostinger:
+
+```text
+hostinger-sim/
+├── gamehub-config.php          (fuera de public_html)
+├── router-sim.php              (simula las reglas de .htaccess)
+└── public_html/
+    ├── index.html, assets/, .htaccess, api/
+```
+
+Se sirvió con PHP en el puerto 8002 y se ejecutaron los 4 archivos E2E con `APP_URL=http://127.0.0.1:8002`: **todos pasaron**. También se verificó `/api/health`, la carga de una ruta SPA directa (`/sala/CODIGO`) y la descarga del bundle JS.
+
+GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y las 11 pruebas de API contra un servicio MySQL 8.4.
+
+> La prueba con `router-sim.php` reproduce el comportamiento de `.htaccess`; no sustituye una verificación final en el hosting real una vez publicado el dominio.
+
+---
+
+## 4. Verificación manual recomendada antes de publicar
+
+- Abrir la home en un celular real y en una computadora.
+- Crear una sala desde el celular y compartir el enlace por WhatsApp.
+- Entrar desde otro dispositivo con el enlace y con el código manual.
+- Probar sonido activado/desactivado y recargar para confirmar que se recuerda.
+- Probar cada juego al menos una vez con dos o más dispositivos.
+- Comprobar que cerrar la pestaña y volver a abrir el enlace permite reconectarse mientras la sala siga activa.
+- Confirmar en hPanel que `gamehub-config.php` no es accesible por URL y que `debug` está en `false`.
+
+---
+
+## 5. Resultados registrados en esta entrega
+
+| Comprobación | Resultado |
+|---|---|
+| `bun run check` (lint PHP + TypeScript + build Vite) | Aprobado |
+| `bun run test:api` contra `gamehub_test` | **11/11** |
+| `tests/e2e-home-join.ts` | Aprobado |
+| `tests/e2e-tictactoe.ts` | Aprobado |
+| `tests/e2e-other-games.ts` (4 juegos) | Aprobado |
+| `tests/e2e-social.ts` | Aprobado |
+| E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado |
+| Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, modal y lobby) |
+| Publicación en Hostinger real | **Pendiente**: requiere subir el repo a GitHub/GitLab y conectar la web en hPanel |

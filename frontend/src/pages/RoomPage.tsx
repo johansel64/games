@@ -1,0 +1,543 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import clsx from 'clsx';
+import { Home, KeyRound, RefreshCw, Trophy, Users } from 'lucide-react';
+import { api, ApiError, isTerminalRoomError } from '../lib/api';
+import { newClientMoveId } from '../lib/id';
+import { getGameIcon, getGameTheme } from '../lib/games';
+import { useRoomState } from '../hooks/useRoomState';
+import { useToast } from '../contexts/ToastContext';
+import { useSound } from '../contexts/SoundContext';
+import type { CustomQuestion, Player, Reaction } from '../types';
+import { Logo } from '../components/Logo';
+import { SoundToggle } from '../components/SoundToggle';
+import { Spinner } from '../components/Spinner';
+import { ReactionBar } from '../components/ReactionBar';
+import { ReactionLayer, type FloatingReaction } from '../components/ReactionLayer';
+import { GameResults } from '../components/GameResults';
+import { GameStage } from '../games/GameStage';
+import { LobbyView } from '../components/room/LobbyView';
+import { RoomTopBar, type RoomMenuAction } from '../components/room/RoomTopBar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { QuestionModal, type QuestionPayload } from '../components/QuestionModal';
+
+type ConfirmState =
+  | { type: 'kick'; player: Player }
+  | { type: 'restart' }
+  | { type: 'lobby' }
+  | { type: 'close' }
+  | { type: 'leave' };
+
+export function RoomPage() {
+  const { code: rawCode } = useParams<{ code: string }>();
+  const code = (rawCode ?? '').trim().toUpperCase();
+  if (code.length === 0) return <Navigate to="/" replace />;
+  return <RoomSession key={code} code={code} />;
+}
+
+function RoomSession({ code }: { code: string }) {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const { play } = useSound();
+
+  const [floating, setFloating] = useState<FloatingReaction[]>([]);
+  const reactionTimers = useRef<Set<number>>(new Set());
+
+  useEffect(
+    () => () => {
+      for (const timer of reactionTimers.current) window.clearTimeout(timer);
+      reactionTimers.current.clear();
+    },
+    [],
+  );
+
+  const pushReactions = useCallback((reactions: Reaction[]) => {
+    if (reactions.length === 0) return;
+    const stamp = Date.now();
+    const items: FloatingReaction[] = reactions.map((reaction, index) => ({
+      key: `${reaction.id}-${stamp}-${index}`,
+      reaction,
+      left: 8 + Math.round(Math.random() * 76),
+    }));
+    setFloating((current) => [...current.slice(-14), ...items]);
+    const keys = new Set(items.map((item) => item.key));
+    const timer = window.setTimeout(() => {
+      reactionTimers.current.delete(timer);
+      setFloating((current) => current.filter((item) => !keys.has(item.key)));
+    }, 3350);
+    reactionTimers.current.add(timer);
+  }, []);
+
+  const { snapshot, loading, terminalError, reconnecting, clockOffset, applySnapshot, emitReaction, refresh } =
+    useRoomState(code, pushReactions);
+
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const pendingRef = useRef<string | null>(null);
+  const [mutationError, setMutationError] = useState<ApiError | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [questionModalOpen, setQuestionModalOpen] = useState(false);
+  const [resultsVisible, setResultsVisible] = useState(true);
+
+  const sessionKey = snapshot?.session
+    ? `${snapshot.session.round_number}-${snapshot.session.started_at ?? ''}-${snapshot.session.status}`
+    : 'none';
+  const previousSessionKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    if (previousSessionKey.current !== sessionKey) {
+      previousSessionKey.current = sessionKey;
+      setResultsVisible(true);
+    }
+  }, [sessionKey, snapshot]);
+
+  const terminal = terminalError ?? mutationError;
+
+  const handleMutationError = useCallback(
+    (error: unknown) => {
+      if (error instanceof ApiError) {
+        if (isTerminalRoomError(error)) {
+          setMutationError(error);
+          return;
+        }
+        toast(error.message, error.code === 'SLOW_DOWN' ? 'info' : 'error');
+        if (error.code !== 'RATE_LIMITED' && error.code !== 'SLOW_DOWN') refresh();
+      } else {
+        toast('No pudimos completar la acción. Revisa tu conexión e inténtalo de nuevo.', 'error');
+        refresh();
+      }
+    },
+    [refresh, toast],
+  );
+
+  const runMutation = useCallback(
+    async (key: string, action: () => Promise<any>): Promise<boolean> => {
+      if (pendingRef.current !== null) return false;
+      pendingRef.current = key;
+      setPendingAction(key);
+      try {
+        const data = await action();
+        if (data && typeof data === 'object' && 'room' in data) {
+          setMutationError(null);
+          applySnapshot(data);
+        }
+        return true;
+      } catch (error) {
+        handleMutationError(error);
+        return false;
+      } finally {
+        pendingRef.current = null;
+        setPendingAction(null);
+      }
+    },
+    [applySnapshot, handleMutationError],
+  );
+
+  const handleGameAction = useCallback(
+    async (type: string, payload: Record<string, unknown>): Promise<boolean> => {
+      try {
+        const data = await api.gameAction(code, {
+          client_move_id: newClientMoveId(),
+          type,
+          payload,
+        });
+        setMutationError(null);
+        applySnapshot(data);
+        return true;
+      } catch (error) {
+        if (error instanceof ApiError) {
+          if (isTerminalRoomError(error)) {
+            setMutationError(error);
+            return false;
+          }
+          toast(error.message, error.code === 'SLOW_DOWN' ? 'info' : 'error');
+        } else {
+          toast('No pudimos enviar la jugada. Revisa tu conexión e inténtalo de nuevo.', 'error');
+        }
+        refresh();
+        return false;
+      }
+    },
+    [applySnapshot, code, refresh, toast],
+  );
+
+  const handleReaction = useCallback(
+    async (kind: 'emoji' | 'quick', content: string) => {
+      try {
+        const response = await api.sendReaction(code, kind, content);
+        emitReaction(response.reaction);
+      } catch (error) {
+        if (error instanceof ApiError) {
+          if (isTerminalRoomError(error)) {
+            setMutationError(error);
+            return;
+          }
+          if (error.code === 'SLOW_DOWN') return;
+          toast(error.message, 'error');
+        } else {
+          toast('No pudimos enviar la reacción. Revisa tu conexión.', 'error');
+        }
+      }
+    },
+    [code, emitReaction, toast],
+  );
+
+  const handleStart = useCallback(async () => {
+    const ok = await runMutation('start', () => api.startGame(code));
+    if (ok) play('start');
+  }, [code, play, runMutation]);
+
+  const handleRematch = useCallback(async () => {
+    const ok = await runMutation('rematch', () => api.rematch(code));
+    if (ok) play('start');
+  }, [code, play, runMutation]);
+
+  const handleBackToLobby = useCallback(async () => {
+    await runMutation('lobby', () => api.backToLobby(code));
+  }, [code, runMutation]);
+
+  const handleDeleteQuestion = useCallback(
+    async (question: CustomQuestion) => {
+      await runMutation(`question-${question.id}`, () => api.deleteQuestion(code, question.id));
+    },
+    [code, runMutation],
+  );
+
+  const handleAddQuestion = useCallback(
+    async (payload: QuestionPayload): Promise<string | null> => {
+      if (pendingRef.current !== null) return 'Hay otra acción en curso. Espera un segundo e inténtalo de nuevo.';
+      pendingRef.current = 'add-question';
+      setPendingAction('add-question');
+      try {
+        const data = await api.addQuestion(code, payload);
+        setMutationError(null);
+        applySnapshot(data);
+        toast('Pregunta agregada a la trivia.', 'success');
+        return null;
+      } catch (error) {
+        if (error instanceof ApiError) {
+          if (isTerminalRoomError(error)) {
+            setMutationError(error);
+            return error.message;
+          }
+          return error.message;
+        }
+        return 'No pudimos agregar la pregunta. Revisa tu conexión e inténtalo de nuevo.';
+      } finally {
+        pendingRef.current = null;
+        setPendingAction(null);
+      }
+    },
+    [applySnapshot, code, toast],
+  );
+
+  const handleMenuAction = useCallback(
+    (action: RoomMenuAction) => {
+      if (pendingRef.current !== null) return;
+      const status = snapshot?.room.status;
+      if (action === 'restart') setConfirm({ type: 'restart' });
+      else if (action === 'lobby') {
+        if (status === 'playing') setConfirm({ type: 'lobby' });
+        else void handleBackToLobby();
+      } else if (action === 'close') setConfirm({ type: 'close' });
+      else if (action === 'leave') setConfirm({ type: 'leave' });
+    },
+    [handleBackToLobby, snapshot?.room.status],
+  );
+
+  const executeConfirm = useCallback(async () => {
+    if (!confirm || pendingRef.current !== null) return;
+    const current = confirm;
+    let ok = false;
+    let exitMessage: string | null = null;
+
+    if (current.type === 'kick') {
+      ok = await runMutation(`kick-${current.player.id}`, () => api.kickPlayer(code, current.player.id));
+      if (ok) toast(`${current.player.nickname} ya no está en la sala.`, 'info');
+    } else if (current.type === 'restart') {
+      ok = await runMutation('restart', () => api.restartGame(code));
+      if (ok) play('start');
+    } else if (current.type === 'lobby') {
+      ok = await runMutation('lobby', () => api.backToLobby(code));
+    } else if (current.type === 'close') {
+      ok = await runMutation('close', async () => {
+        await api.closeRoom(code);
+      });
+      if (ok) exitMessage = 'La sala se cerró para todos.';
+    } else if (current.type === 'leave') {
+      ok = await runMutation('leave', async () => {
+        await api.leaveRoom(code);
+      });
+      if (ok) exitMessage = 'Saliste de la sala.';
+    }
+
+    setConfirm(null);
+    if (ok && exitMessage) {
+      toast(exitMessage, 'info');
+      navigate('/', { replace: true });
+    }
+  }, [code, confirm, navigate, play, runMutation, toast]);
+
+  const confirmCopy = useMemo(() => {
+    if (!confirm) return null;
+    const status = snapshot?.room.status;
+    switch (confirm.type) {
+      case 'kick':
+        return {
+          title: `¿Expulsar a ${confirm.player.nickname}?`,
+          message:
+            'Ya no podrá volver a esta sala con su invitación. Su apodo quedará libre para otro jugador.',
+          confirmLabel: 'Expulsar',
+        };
+      case 'restart':
+        return {
+          title: '¿Reiniciar la partida?',
+          message:
+            'Se cancelará la partida actual y se empezará una nueva con los mismos jugadores. Los marcadores vuelven a cero.',
+          confirmLabel: 'Reiniciar partida',
+        };
+      case 'lobby':
+        return {
+          title: '¿Volver a la sala de espera?',
+          message:
+            status === 'playing'
+              ? 'Se cancelará la partida actual para todos. Podrán invitar a más jugadores y empezar de nuevo.'
+              : 'Volverán a la sala de espera. Podrán invitar a más jugadores y empezar otra partida.',
+          confirmLabel: 'Volver a la sala',
+        };
+      case 'close':
+        return {
+          title: '¿Cerrar la sala?',
+          message: 'La sala se cerrará para todos y nadie podrá volver a entrar con este enlace.',
+          confirmLabel: 'Cerrar sala',
+        };
+      case 'leave':
+        return {
+          title: '¿Salir de la sala?',
+          message:
+            status === 'playing'
+              ? 'Si estás en una partida, tu salida puede hacer que termine antes. Podrás volver a entrar con el mismo enlace mientras siga abierta.'
+              : 'Podrás volver a entrar con el mismo enlace mientras la sala siga abierta.',
+          confirmLabel: 'Salir de la sala',
+        };
+    }
+  }, [confirm, snapshot?.room.status]);
+
+  if (terminal) {
+    if (terminal.code === 'GUEST_REQUIRED' || terminal.code === 'NOT_IN_ROOM') {
+      return <Navigate to={`/unirse/${code}`} replace />;
+    }
+    return <TerminalScreen error={terminal} />;
+  }
+
+  if (loading && !snapshot) return <LoadingScreen />;
+
+  if (!snapshot) {
+    return (
+      <SimpleScreen>
+        <div className="card w-full max-w-md p-7 text-center">
+          <span className="mx-auto grid size-16 place-items-center rounded-[22px] bg-sky-soft text-3xl" aria-hidden>
+            📡
+          </span>
+          <h1 className="mt-4 text-2xl font-bold text-ink">No pudimos conectar con la sala</h1>
+          <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">
+            Revisa tu conexión. Lo estamos intentando de nuevo automáticamente.
+          </p>
+          <button type="button" onClick={refresh} className="btn btn-primary btn-md mt-5">
+            <RefreshCw className="size-4" aria-hidden />
+            Reintentar ahora
+          </button>
+        </div>
+      </SimpleScreen>
+    );
+  }
+
+  const isHost = snapshot.viewer.is_host;
+  const status = snapshot.room.status;
+  const isFinished = status === 'finished' && Boolean(snapshot.session) && Boolean(snapshot.results);
+  const showResults = isFinished && resultsVisible;
+  const game = snapshot.room.game;
+  const theme = getGameTheme(game.theme);
+  const GameIcon = getGameIcon(game.icon);
+  const session = snapshot.session;
+
+  return (
+    <div className="relative min-h-dvh overflow-x-hidden bg-cream">
+      <RoomTopBar code={snapshot.room.code} status={status} isHost={isHost} pendingAction={pendingAction} onAction={handleMenuAction} />
+
+      {reconnecting && (
+        <div className="pointer-events-none fixed inset-x-0 top-[72px] z-40 flex justify-center px-4">
+          <span className="animate-pop-in flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-extrabold text-white shadow-card">
+            <Spinner className="size-3.5" />
+            Reconectando…
+          </span>
+        </div>
+      )}
+
+      <main
+        className={clsx(
+          'relative z-10 mx-auto w-full px-4 pt-5 sm:px-6 sm:pt-7',
+          status === 'lobby' ? 'max-w-6xl' : 'max-w-5xl',
+          'pb-36',
+        )}
+      >
+        {status === 'lobby' ? (
+          <LobbyView
+            snapshot={snapshot}
+            actionPending={pendingAction}
+            onKick={(player) => setConfirm({ type: 'kick', player })}
+            onStart={() => void handleStart()}
+            onAddQuestion={() => setQuestionModalOpen(true)}
+            onDeleteQuestion={(question) => void handleDeleteQuestion(question)}
+          />
+        ) : (
+          <>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className={clsx('pill', theme.soft, theme.text)}>
+                    <GameIcon className="size-3.5" aria-hidden />
+                    {game.category}
+                  </span>
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                    Sala {snapshot.room.code}
+                  </span>
+                </div>
+                <h1 className="mt-2 text-[30px] font-bold leading-none text-ink sm:text-4xl">{game.name}</h1>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {session && session.round_number > 1 && (
+                  <span className="pill bg-white text-muted">Partida {session.round_number}</span>
+                )}
+                <span className="pill bg-white text-muted">
+                  <Users className="size-3.5" aria-hidden />
+                  {snapshot.players.length} {snapshot.players.length === 1 ? 'jugador' : 'jugadores'}
+                </span>
+              </div>
+            </div>
+
+            {isFinished && !resultsVisible && (
+              <div className="mb-5 flex justify-center">
+                <button type="button" onClick={() => setResultsVisible(true)} className="btn btn-sun btn-md">
+                  <Trophy className="size-4" aria-hidden />
+                  Ver resultados de la partida
+                </button>
+              </div>
+            )}
+
+            <GameStage snapshot={snapshot} clockOffset={clockOffset} onAction={handleGameAction} />
+          </>
+        )}
+      </main>
+
+      <ReactionBar onReact={(kind, content) => void handleReaction(kind, content)} />
+      <ReactionLayer items={floating} />
+
+      {showResults && (
+        <GameResults
+          snapshot={snapshot}
+          resultPending={pendingAction}
+          onHide={() => setResultsVisible(false)}
+          onRematch={() => void handleRematch()}
+          onBackToLobby={() => void handleBackToLobby()}
+          onLeave={() => setConfirm({ type: 'leave' })}
+          onCloseRoom={() => setConfirm({ type: 'close' })}
+        />
+      )}
+
+      <QuestionModal
+        open={questionModalOpen}
+        onClose={() => setQuestionModalOpen(false)}
+        onSubmit={handleAddQuestion}
+      />
+
+      <ConfirmDialog
+        open={confirm !== null && confirmCopy !== null}
+        title={confirmCopy?.title ?? ''}
+        message={confirmCopy?.message ?? ''}
+        confirmLabel={confirmCopy?.confirmLabel ?? 'Confirmar'}
+        loading={pendingAction !== null}
+        onConfirm={() => void executeConfirm()}
+        onClose={() => {
+          if (pendingAction === null) setConfirm(null);
+        }}
+      />
+    </div>
+  );
+}
+
+function LoadingScreen() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-cream px-4">
+      <div className="text-center">
+        <Logo size="lg" linked={false} />
+        <div className="mt-6 flex items-center justify-center gap-2 text-sm font-bold text-muted">
+          <Spinner className="size-5 text-coral" />
+          Abriendo la sala…
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SimpleScreen({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-cream">
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="absolute -left-24 top-16 size-72 rounded-full bg-coral-soft/70 blur-3xl" />
+        <div className="absolute -right-24 bottom-0 size-80 rounded-full bg-sun-soft/80 blur-3xl" />
+      </div>
+      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
+        <Logo />
+        <SoundToggle />
+      </header>
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-16">{children}</main>
+    </div>
+  );
+}
+
+function TerminalScreen({ error }: { error: ApiError }) {
+  let emoji = '🚪';
+  let title = 'No pudimos entrar a la sala';
+  let message = error.message;
+  let tone = 'bg-coral-soft';
+
+  if (error.code === 'ROOM_CLOSED') {
+    emoji = '🚪';
+    title = 'Esta sala ya cerró';
+    message = 'El anfitrión cerró la sala o expiró por inactividad. Puedes crear una nueva o unirte con otro código.';
+    tone = 'bg-sun-soft';
+  } else if (error.code === 'ROOM_NOT_FOUND') {
+    emoji = '🔍';
+    title = 'No encontramos esta sala';
+    message = 'Revisa que el enlace o el código estén completos. Puede que la sala ya haya expirado.';
+    tone = 'bg-sky-soft';
+  } else if (error.code === 'KICKED') {
+    emoji = '🥺';
+    title = 'Te quedaste fuera de la sala';
+    message = 'El anfitrión te sacó de esta sala. Puedes volver al inicio y buscar otra partida.';
+    tone = 'bg-coral-soft';
+  }
+
+  return (
+    <SimpleScreen>
+      <div className="card w-full max-w-md p-7 text-center sm:p-9">
+        <span className={clsx('mx-auto grid size-20 place-items-center rounded-[26px] text-4xl', tone)} aria-hidden>
+          {emoji}
+        </span>
+        <h1 className="mt-5 text-[28px] font-bold leading-tight text-ink sm:text-3xl">{title}</h1>
+        <p className="mt-2 text-[15px] font-semibold leading-relaxed text-muted">{message}</p>
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+          <Link to="/" className="btn btn-primary btn-lg flex-1">
+            <Home className="size-5" aria-hidden />
+            Volver al inicio
+          </Link>
+          <Link to="/unirse" className="btn btn-white btn-lg flex-1">
+            <KeyRound className="size-5" aria-hidden />
+            Otro código
+          </Link>
+        </div>
+      </div>
+    </SimpleScreen>
+  );
+}

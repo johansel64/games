@@ -1,0 +1,504 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka Variable", "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
+
+  --color-cream: #fff8ee;
+  --color-paper: #fffdf8;
+  --color-ink: #2b2440;
+  --color-muted: #716985;
+  --color-line: #efe4d3;
+
+  --color-coral: #ff6b5e;
+  --color-coral-dark: #d9483c;
+  --color-coral-soft: #ffe6e0;
+
+  --color-sun: #ffc93c;
+  --color-sun-dark: #d59a0c;
+  --color-sun-soft: #fff2c8;
+
+  --color-sky: #45c4ec;
+  --color-sky-dark: #198fb8;
+  --color-sky-soft: #ddf5fd;
+
+  --color-grape: #8b5cf6;
+  --color-grape-dark: #6238cc;
+  --color-grape-soft: #eee5ff;
+
+  --color-mint: #2ec4a6;
+  --color-mint-dark: #168c76;
+  --color-mint-soft: #d9f7f0;
+
+  --color-rose: #f472b6;
+  --color-rose-dark: #c24286;
+  --color-rose-soft: #ffe4f2;
+
+  --color-wa: #25d366;
+  --color-wa-dark: #168f45;
+
+  --shadow-card: 0 18px 45px -22px rgba(43, 36, 64, 0.28);
+  --shadow-pop: 0 6px 0 0 rgba(43, 36, 64, 0.12);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-cream font-sans text-ink antialiased;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: var(--color-sun);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-sky) 75%, white);
+    outline-offset: 2px;
+  }
+
+  input,
+  textarea {
+    font-family: inherit;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full font-extrabold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0;
+  }
+
+  .btn-sm {
+    @apply px-4 py-2 text-sm;
+  }
+
+  .btn-md {
+    @apply px-5 py-2.5 text-[15px];
+  }
+
+  .btn-lg {
+    @apply px-6 py-3.5 text-base sm:px-7 sm:py-4 sm:text-lg;
+  }
+
+  .btn-primary {
+    @apply bg-coral text-white shadow-[0_5px_0_0_var(--color-coral-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-coral-dark)] disabled:shadow-none;
+  }
+
+  .btn-mint {
+    @apply bg-mint text-white shadow-[0_5px_0_0_var(--color-mint-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-mint-dark)] disabled:shadow-none;
+  }
+
+  .btn-sun {
+    @apply bg-sun text-ink shadow-[0_5px_0_0_var(--color-sun-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-sun-dark)] disabled:shadow-none;
+  }
+
+  .btn-white {
+    @apply border-2 border-ink/10 bg-white text-ink shadow-[0_4px_0_0_rgba(43,36,64,0.12)] hover:bg-paper active:translate-y-[3px] active:shadow-[0_1px_0_0_rgba(43,36,64,0.12)] disabled:shadow-none;
+  }
+
+  .btn-outline {
+    @apply border-2 border-ink/15 bg-transparent text-ink hover:border-ink/25 hover:bg-white/70 active:translate-y-[2px];
+  }
+
+  .btn-whatsapp {
+    @apply bg-wa text-white shadow-[0_5px_0_0_var(--color-wa-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-wa-dark)] disabled:shadow-none;
+  }
+
+  .btn-ghost {
+    @apply text-ink hover:bg-ink/5 active:bg-ink/10;
+  }
+
+  .btn-danger-soft {
+    @apply bg-coral-soft text-coral-dark hover:bg-[#ffd7cf] active:translate-y-[2px];
+  }
+
+  .input-field {
+    @apply w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 text-base font-bold text-ink placeholder:font-medium placeholder:text-muted/45 transition focus:border-coral focus:outline-none focus:ring-4 focus:ring-coral/15;
+  }
+
+  .label {
+    @apply mb-2 block text-sm font-extrabold text-ink;
+  }
+
+  .card {
+    @apply rounded-[28px] border border-ink/[0.06] bg-white shadow-card;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.08em];
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+
+  .bg-dots {
+    background-image: radial-gradient(rgba(43, 36, 64, 0.09) 1.3px, transparent 1.3px);
+    background-size: 22px 22px;
+  }
+
+  .bg-dots-light {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.24) 1.5px, transparent 1.5px);
+    background-size: 20px 20px;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Animaciones                                                                */
+/* -------------------------------------------------------------------------- */
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--float-rotate, 0deg));
+  }
+  50% {
+    transform: translateY(-12px) rotate(var(--float-rotate, 0deg));
+  }
+}
+
+.animate-float {
+  animation: float-y 6s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: float-y 8.5s ease-in-out infinite;
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(12px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.25s ease-out both;
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+.animate-wiggle {
+  animation: wiggle 1.8s ease-in-out infinite;
+}
+
+@keyframes soft-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.animate-soft-bounce {
+  animation: soft-bounce 1.5s ease-in-out infinite;
+}
+
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.animate-shake {
+  animation: shake-x 0.38s ease-in-out;
+}
+
+@keyframes burst-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(46, 196, 166, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgba(46, 196, 166, 0);
+  }
+}
+
+.animate-burst {
+  animation: burst-ring 1.2s ease-out infinite;
+}
+
+@keyframes trophy-pop {
+  0% {
+    transform: scale(0.3) rotate(-18deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.16) rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-trophy {
+  animation: trophy-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes reaction-emoji {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.5) rotate(-10deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.15) rotate(5deg);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-58vh) scale(1.35) rotate(-12deg);
+  }
+}
+
+.animate-reaction-emoji {
+  animation: reaction-emoji 2.7s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+
+@keyframes quick-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  86% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+.animate-quick-bubble {
+  animation: quick-bubble 3.2s ease-in-out forwards;
+}
+
+@keyframes piece-drop {
+  0% {
+    opacity: 0.35;
+    transform: translateY(-280px);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.piece-drop {
+  animation: piece-drop 0.42s cubic-bezier(0.25, 0.9, 0.35, 1.15) both;
+}
+
+@keyframes win-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px var(--color-sun),
+      0 0 0 7px rgba(255, 201, 60, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px var(--color-sun),
+      0 0 22px 8px rgba(255, 201, 60, 0.55);
+    transform: scale(1.05);
+  }
+}
+
+.win-cell {
+  animation: win-pulse 1.25s ease-in-out infinite;
+  z-index: 2;
+}
+
+@keyframes match-celebrate {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  40% {
+    transform: scale(1.1) rotate(-3deg);
+  }
+  70% {
+    transform: scale(1.04) rotate(3deg);
+  }
+}
+
+.animate-match {
+  animation: match-celebrate 0.55s ease-in-out;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-10vh) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110vh) rotate(720deg);
+    opacity: 0.9;
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+  animation: confetti-fall linear forwards;
+}
+
+/* Tarjetas de memoria con giro 3D */
+.memory-card {
+  perspective: 900px;
+}
+
+.memory-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.memory-card.is-up .memory-card-inner {
+  transform: rotateY(180deg);
+}
+
+.memory-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 1.25rem;
+  overflow: hidden;
+}
+
+.memory-face-back {
+  transform: rotateY(0deg);
+}
+
+.memory-face-front {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

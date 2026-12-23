@@ -1,0 +1,215 @@
+# Game Hub 🎮
+
+**Juegos multijugador casuales para compartir en familia.**  
+Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen desde el celular o la computadora. Sin registros, sin pagos y sin rankings complicados.
+
+> Proyecto personal/familiar. Bingo **no** forma parte del despliegue en Hostinger por las restricciones del proveedor; la arquitectura es modular para añadir juegos (incluido Bingo) solo en alojamientos autorizados.
+
+---
+
+## ¿Qué incluye?
+
+### Etapa 1 · Base, identidad y salas
+- Página principal responsive con identidad visual propia (Fredoka + Nunito, paleta coral/sol/menta/cielo/uva, ilustraciones CSS/SVG, animaciones suaves).
+- Catálogo conectado a MySQL con filtros por categoría, juegos disponibles y próximamente.
+- Creación de sala con apodo + avatar (12 avatares), sin cuenta.
+- Ingreso por enlace `/unirse/CODIGO` o escribiendo el código de 6 caracteres.
+- Sala de espera con código, enlace para copiar, botón de WhatsApp, lista de jugadores, presencia en línea, expulsión y cierre.
+- Identidad de invitado con token secreto guardado en el navegador; el servidor solo guarda su hash.
+
+### Etapa 2 y 3 · Multijugador y juegos
+- **Tres en raya** · 2 jugadores. Turnos, validación de movimientos, victoria/empate y revancha.
+- **Cuatro en línea** · 2 jugadores. Gravedad, fichas amarillas/coral, detección de cuatro en línea (horizontal, vertical y diagonal) y revancha.
+- **Piedra, papel o tijera** · 2 a 6 jugadores. Elecciones ocultas, revelación simultánea, 5 rondas, puntaje por rival vencido y tiempo límite por ronda.
+- **Trivia familiar** · 2 a 8 jugadores. 40 preguntas integradas, 10 por partida, 4 opciones, 15 s por pregunta, revelado de 4 s, puntaje por acierto y **preguntas personalizadas** del anfitrión (hasta 10).
+- **Memoria** · 2 a 4 jugadores. Tablero 4×4, parejas ocultas en el servidor, turnos, resolución de fallos y puntaje por parejas.
+
+### Funciones sociales
+- Reacciones con emojis flotantes y mensajes rápidos predefinidos (sin chat libre).
+- Sonidos opcionales generados con Web Audio (se pueden silenciar; se recuerda la preferencia).
+- Celebración con confeti, animación de trofeo, clasificación final, revancha y vuelta a la sala.
+- Reconexión automática al recargar (mismo token), indicador de “Reconectando…” y aviso de jugadores desconectados.
+
+### Etapa 4 · Calidad y despliegue
+- Backend PHP autoritativo con PDO, transacciones, bloqueos y consultas preparadas.
+- Polling AJAX optimizado (1,7 s en lobby; ~1 s en juegos por turnos; 0,4–0,65 s en fases con tiempo).
+- Idempotencia de jugadas (`client_move_id`), prevención de dobles envíos, control de permisos y expiración de salas.
+- Pruebas de integración de API y pruebas E2E con navegador real (escritorio + móvil).
+- Paquete de despliegue para Hostinger Unlimited y guía paso a paso.
+
+---
+
+## Tecnologías y versiones comprobadas (diciembre 2026)
+
+| Capa | Tecnología | Versión probada |
+|---|---|---|
+| Frontend | React + TypeScript + Vite | React 19.3.1 · TypeScript 7.1.2 · Vite 8.4.5 |
+| Estilos | Tailwind CSS 4 + @tailwindcss/vite | 4.3.5 |
+| Routing / iconos | React Router · Lucide React | 7.18.8 · 1.96.0 |
+| Fuentes | Fredoka Variable · Nunito Variable (self-hosted) | 5.3.1 |
+| Backend | PHP 8.x (probado en 8.4.29; código compatible con 8.1+) | API REST, PDO, sin Composer |
+| Base de datos | MySQL (probado 9.3.0); compatible con MySQL 8 / MariaDB 10.6+ | InnoDB, utf8mb4, JSON |
+| Gestor / runtime de desarrollo | Bun | 1.5.0 |
+| Pruebas E2E | playwright-core + Chrome del sistema | 1.66.1 |
+
+Antes de instalar se consultaron las versiones publicadas y la compatibilidad de Vite 8 (`node ^20.19 || >=22.12`); Bun 1.5.0 se usó como gestor de paquetes y para ejecutar scripts y pruebas. **Hostinger no necesita Node, Bun, Composer ni WebSockets**: solo PHP y MySQL.
+
+> Se eligió TypeScript 7.1.2 y Vite 8.4.5, ambos vigentes y verificados con `tsc -b` y `vite build`. Si necesitas una versión LTS de Node para otra herramienta, el entorno local también funciona con Node 22.
+
+---
+
+## Estructura del repositorio
+
+```text
+game-hub/
+├── frontend/                 React + TypeScript + Vite + Tailwind
+│   ├── src/
+│   │   ├── pages/            HomePage, JoinPage, RoomPage
+│   │   ├── components/       UI, sala, resultados, reacciones, modales
+│   │   ├── games/            Un módulo por juego (tictactoe, connect4, rps, trivia, memory)
+│   │   ├── hooks/            useRoomState (polling), useCountdown
+│   │   ├── contexts/         SoundContext, ToastContext
+│   │   ├── lib/              api, avatares, temas, sonido, perfiles
+│   │   └── types.ts
+│   └── public/
+├── backend/                  API REST en PHP 8 sin dependencias externas
+│   ├── public/               index.php (front controller) y router.php (solo dev)
+│   ├── src/
+│   │   ├── Controllers/      Catálogo y salas
+│   │   ├── Services/         GuestService, RoomService, GameService
+│   │   ├── Games/            GameEngine + 5 motores + registro
+│   │   ├── Http/             Request, Router, Response
+│   │   └── Support/          Validator, RateLimiter, Constants, Dates
+│   ├── config/               config.example.php (local: config.local.php, ignorado)
+│   ├── database/schema.sql   Esquema + catálogo de juegos
+│   └── bin/setup-database.php
+├── hostinger/
+│   ├── README.md             Instrucciones de la carpeta de despliegue
+│   └── public_html/          Build de producción versionado (Source directory en Hostinger)
+├── scripts/                  dev.ts, build.ts, check.ts, build-deploy.ts
+├── tests/                    api.ts + pruebas E2E Playwright
+├── docs/                     Arquitectura, API, despliegue, pruebas
+├── .github/workflows/ci.yml  CI: lint PHP, TypeScript, build y pruebas de API
+├── deploy/                   Respaldo manual y ZIP (generado, ignorado por Git)
+├── package.json              Workspaces y scripts raíz
+└── README.md
+```
+
+> `hostinger/public_html/` se regenera con `bun run build:deploy` y **sí se versiona**, porque la integración Git de Hostinger no ejecuta build. Los detalles están en [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
+
+---
+
+## Puesta en marcha local
+
+### Requisitos
+- **Bun 1.5+** (también puedes usar npm, pero los scripts usan Bun).
+- **PHP 8.1+** con extensiones `pdo_mysql`, `mbstring`, `json` y `openssl`.
+- **MySQL 8+ o MariaDB 10.6+** en marcha.
+
+### Pasos
+
+1. Instala dependencias del frontend:
+   ```bash
+   bun install
+   ```
+
+2. Crea la configuración local (no se versiona):
+   ```bash
+   cp backend/config/config.example.php backend/config/config.local.php
+   ```
+   Edita `backend/config/config.local.php` con tus datos de MySQL y una cadena `app_secret` larga y aleatoria (mínimo 32 caracteres).
+
+3. Crea la base de datos e importa el esquema. La opción más cómoda:
+   ```bash
+   php backend/bin/setup-database.php
+   ```
+   El script crea la base si no existe e importa `backend/database/schema.sql` (9 juegos: 5 disponibles y 4 próximos).  
+   Alternativa: crea la base desde tu gestor MySQL e importa `backend/database/schema.sql` (por ejemplo con phpMyAdmin).
+
+4. Arranca API y frontend juntos:
+   ```bash
+   bun run dev
+   ```
+   Abre **http://127.0.0.1:5173**. La API queda en `http://127.0.0.1:8000/api` y Vite la proxea en `/api`.
+
+   Si `php` no está en el `PATH`, indica la ruta:
+   ```powershell
+   # PowerShell (Windows)
+   $env:PHP_BINARY="C:\ruta\a\php.exe"
+   bun run dev
+   ```
+   ```bash
+   # Bash / macOS / Linux
+   PHP_BINARY=/ruta/a/php bun run dev
+   ```
+   Si tu PHP usa un `php.ini` personalizado, añade `PHP_INI=/ruta/a/php.ini` junto a `PHP_BINARY`.
+
+### Scripts disponibles
+
+| Comando | Qué hace |
+|---|---|
+| `bun run dev` | Levanta PHP (`127.0.0.1:8000`) y Vite (`127.0.0.1:5173`) |
+| `bun run build` | TypeScript + build de producción del frontend en `frontend/dist` |
+| `bun run check` | Lint de sintaxis PHP + TypeScript + build de producción |
+| `bun run build:deploy` | Regenera `hostinger/public_html` (versionado) y el ZIP de respaldo en `deploy/` |
+| `bun run test:api` | Pruebas de integración de la API (requiere servidor de pruebas) |
+| `bun run test:e2e` | Pruebas E2E con Chrome (requiere entorno dev levantado) |
+
+---
+
+## Subir a Git y desplegar en Hostinger
+
+El repositorio se entrega inicializado y con el commit inicial en la rama `main`, listo para añadir el remoto y hacer push. No contiene credenciales ni archivos locales.
+
+```bash
+# 1. Crea un repositorio vacío en GitHub (privado o público) y conecta el remoto:
+git remote add origin https://github.com/TU-USUARIO/game-hub.git
+git push -u origin main
+
+# 2. Cada vez que cambies el proyecto:
+bun run check
+bun run test:api        # opcional, con el servidor de pruebas indicado en docs/PRUEBAS.md
+bun run build:deploy    # regenera hostinger/public_html y el ZIP de respaldo
+git add -A
+git commit -m "feat: descripción del cambio"
+git push
+```
+
+En Hostinger:
+
+1. **hPanel → tu web → Avanzado → Git → Conectar con GitHub** y autoriza el repositorio.
+2. Elige rama `main`, **Source directory** `hostinger/public_html` y **Deploy directory** `public_html`.
+3. Crea la base de datos MySQL, importa `backend/database/schema.sql` y coloca `gamehub-config.php` un nivel por encima de `public_html` (nunca dentro del repositorio).
+4. Pulsa **Deploy**. Desde ese momento, cada push a `main` que incluya `hostinger/public_html` actualizado se publica automáticamente.
+
+El workflow de `.github/workflows/ci.yml` ejecuta en cada push/PR la sintaxis PHP, TypeScript, el build y las 11 pruebas de API contra MySQL.
+
+Guía detallada paso a paso: [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
+
+---
+
+## Documentación
+
+- [Arquitectura y decisiones técnicas](docs/ARQUITECTURA.md)
+- [Referencia de la API REST](docs/API.md)
+- [Despliegue en Hostinger Unlimited](docs/DESPLIEGUE-HOSTINGER.md)
+- [Pruebas y verificación](docs/PRUEBAS.md)
+
+---
+
+## Privacidad y seguridad (resumen)
+
+- Sin registro: solo apodo, avatar y un **token aleatorio de 256 bits** guardado en `localStorage`. El servidor almacena únicamente `SHA-256(token)`.
+- No se guardan correos, teléfonos, nombres reales ni direcciones IP en claro. Los límites de frecuencia usan un hash de la IP con el secreto de la aplicación.
+- Todas las consultas usan **PDO con sentencias preparadas**; el estado real de cada partida vive en el servidor.
+- Las acciones se serializan bloqueando la fila de la sala (`SELECT … FOR UPDATE`) dentro de transacciones; cada jugada lleva un `client_move_id` único para evitar duplicados por reintentos.
+- Los permisos del anfitrión se validan en el servidor (iniciar, reiniciar, revancha, expulsar, cerrar, preguntas).
+- Los estados con información oculta (elecciones de piedra/papel/tijera, respuestas de trivia, cartas de memoria, respuestas correctas personalizadas) se **sanean por jugador** antes de enviarse.
+- Límites de frecuencia por IP cifrada para crear/unir salas y límite por jugador para reacciones.
+- Salas abandonadas: lobby 3 h, partida 6 h, sala cerrada visible 15 min; limpieza oportunista al crear salas.
+
+## Lo que no se incluyó (a propósito)
+
+- **Bingo** (restricción de Hostinger para este despliegue).
+- Chatt libre, videollamada, cuentas, recuperación de contraseña, pagos, rankings globales o notificaciones push.
+- WebSockets propios: el sondeo AJAX es suficiente para el alcance familiar y la arquitectura deja preparado el cambio (ver arquitectura).

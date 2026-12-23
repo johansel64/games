@@ -1,0 +1,21 @@
+# Dependencias
+node_modules/
+frontend/node_modules/
+
+# Configuración local y pruebas (nunca subir credenciales)
+.env
+.env.*
+!.env.example
+backend/config/config.local.php
+backend/config/config.test.php
+
+# Builds y artefactos locales
+frontend/dist/
+deploy/
+*.zip
+
+# Logs y temporales
+*.log
+.DS_Store
+Thumbs.db
+.phpunit.result.cache

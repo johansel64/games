@@ -1,0 +1,241 @@
+# Arquitectura de Game Hub
+
+## 1. Visión general
+
+Game Hub es una aplicación **cliente ligero + servidor autoritativo**:
+
+```text
+Navegador (React + TypeScript + Tailwind)
+   │  fetch JSON /api/...  (X-Guest-Token)
+   ▼
+PHP 8 · API REST (front controller)
+   ├── Controllers → Services → Games (motores puros)
+   ├── PDO + MySQL (transacciones, bloqueos, JSON)
+   └── Polling AJAX para sincronizar estado y reacciones
+```
+
+- El **frontend nunca decide** movimientos, turnos, ganadores, puntajes ni permisos. Solo presenta el estado que devuelve la API y envía intenciones.
+- El **backend** concentra las reglas en motores de juego independientes del transporte HTTP. Esto permite añadir juegos o cambiar el mecanismo de notificación (por ejemplo WebSockets) sin reescribir la lógica.
+- El despliegue de producción es un sitio estático (build de Vite) + carpeta `api/` con PHP y la base MySQL. No hay procesos persistentes, colas, Redis ni WebSockets propios.
+
+## 2. Estructura del backend
+
+```text
+backend/
+├── public/index.php        Único punto de entrada; también funciona como public_html/api/index.php
+├── public/router.php       Router solo para `php -S` en desarrollo
+├── src/
+│   ├── bootstrap.php       Autoload PSR-4 propio, zona horaria UTC, errores
+│   ├── App.php             Construye servicios y declara rutas
+│   ├── Config.php          Carga configuración local o gamehub-config.php
+│   ├── Database.php        PDO singleton + helper de transacciones
+│   ├── Clock.php           Tiempo UTC (segundos y milisegundos)
+│   ├── ApiException.php    Errores de negocio con status/código/mensaje
+│   ├── Controllers/
+│   │   ├── CatalogController.php  /health, /games
+│   │   └── RoomController.php     Todo lo relacionado con salas y juego
+│   ├── Services/
+│   │   ├── GuestService.php   Identificación de invitados y tokens
+│   │   ├── RoomService.php    Salas, lobby, snapshot, social, expulsión, cierre
+│   │   └── GameService.php    Sesiones, acciones, idempotencia, tiempos, resultados
+│   ├── Games/
+│   │   ├── GameEngine.php     Interfaz común
+│   │   ├── AbstractGame.php   Utilidades (ranking, participantes, tipos)
+│   │   ├── GameRegistry.php   slug → motor
+│   │   ├── TicTacToeEngine.php
+│   │   ├── ConnectFourEngine.php
+│   │   ├── RockPaperScissorsEngine.php
+│   │   ├── TriviaEngine.php + TriviaQuestionBank.php
+│   │   └── MemoryEngine.php
+│   ├── Http/               Request, Router, Response (JSON consistente)
+│   └── Support/            Constants, Validator, RateLimiter, Dates
+├── config/                 config.example.php, config.test.example.php (locales ignorados)
+└── database/schema.sql
+```
+
+### Flujo de una petición
+
+1. `.htaccess` (o `router.php` en desarrollo) envía `/api/*` a `api/index.php`.
+2. `Request::fromGlobals()` normaliza ruta, query, headers, IP y cuerpo JSON (límite 64 KB).
+3. `App` despacha al controlador correspondiente.
+4. El controlador autentica al invitado cuando aplica (`X-Guest-Token`) y delega en `RoomService` / `GameService`.
+5. Las respuestas tienen forma `{ "ok": true, "data": ... }` o `{ "ok": false, "error": { "code", "message" } }`.
+6. Excepciones no controladas se registran en el log y devuelven un 500 genérico (sin trazas en producción).
+
+## 3. Identidad de invitados
+
+- Al crear o unirse por primera vez, el servidor genera un token aleatorio de 32 bytes (`bin2hex` = 64 caracteres) y devuelve el token **una sola vez**.
+- En MySQL solo se guarda `SHA-256(token)` en `guest_players.token_hash`. No se puede recuperar el token desde la base.
+- El navegador lo guarda en `localStorage` (`gamehub.guest_token`) y lo envía en el header `X-Guest-Token`.
+- El apodo y el avatar se guardan también en `localStorage` (`gamehub.profile`) solo para prellenar formularios.
+- Si el token no existe o es inválido, las rutas protegidas responden `401 GUEST_REQUIRED`; las pantallas de entrar/crear generan una identidad nueva automáticamente.
+- `room_players` vincula `(room_id, guest_id)` con estado `active | left | kicked`. La pertenencia y el rol se validan siempre en el servidor.
+- No hay cuentas, correos, contraseñas ni datos personales.
+
+### Presencia y desconexiones
+
+- Cada sondeo actualiza `room_players.last_seen_at` como máximo una vez cada 7 segundos.
+- Un jugador se considera en línea si `last_seen_at` tiene 25 segundos o menos.
+- Si alguien se desconecta, su lugar y turno se conservan; los demás ven “(desconectado)”.
+- En juegos con tiempo (Trivia, RPS) los plazos siguen corriendo y los jugadores sin elección/respuesta no suman.
+- En juegos por turnos (Tres en raya, Cuatro en línea, Memoria) el turno espera al jugador; el anfitrión puede reiniciar o volver a la sala.
+- Al recargar la página, el token permite recuperar la sala, el asiento y el estado. Si la partida sigue en curso y el invitado sigue activo, puede reconectarse.
+
+## 4. Salas y ciclo de vida
+
+Estados de `rooms.status`: `lobby → playing → finished → (lobby | playing por revancha | closed)`.
+
+- **Código**: 6 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (sin caracteres ambiguos), único.
+- **TTL**: lobby 3 h, partida 6 h, sala cerrada 15 min para que los clientes reciban `410 ROOM_CLOSED`. Se renueva con actividad de sala (uniones, acciones, cambios de estado).
+- **Limpieza oportunista**: al crear una sala se eliminan hasta 100 salas expiradas, invitados sin salas con más de un día y ventanas antiguas de límites de frecuencia. No requiere cron.
+- **Capacidad y apodo**: se valida dentro de la transacción que bloquea la sala; el apodo es único entre jugadores activos de la sala (comparación sin distinguir mayúsculas según collation `utf8mb4_unicode_ci`).
+- **Anfitrión**: siempre es el creador. Puede iniciar, reiniciar, pedir revancha, volver al lobby, expulsar (solo en lobby o finalizada), cerrar y gestionar preguntas de trivia. Si el anfitrión sale, la sala se cierra.
+- **Salir**: un invitado puede abandonar en cualquier momento. En partida activa:
+  - Tres en raya / Cuatro en línea: gana el rival por abandono.
+  - Memoria / RPS / Trivia: el jugador sale de la partida; si quedan menos de 2, la partida termina con el jugador restante como ganador.
+- **Reiniciar** (`/restart`, solo en `playing`): cancela la sesión activa y crea una nueva con los mismos jugadores (ronda siguiente).
+- **Revancha** (`/rematch`, solo en `finished`): nueva sesión con los jugadores activos; requiere el mínimo de jugadores. Los jugadores que salieron no vuelven automáticamente.
+- **Volver a la sala** (`/lobby`): si estaba en juego, cancela la sesión; mantiene preguntas personalizadas y jugadores activos; los resultados dejan de mostrarse.
+- **Cerrar** (`/close`): `status = closed`; las sesiones activas pasan a `cancelled`; los clientes reciben `410` en el siguiente sondeo.
+
+## 5. Comunicación multijugador y sincronización
+
+### Polling
+
+`GET /api/rooms/{code}/state?after_reaction_id=N` devuelve un snapshot completo y ligero:
+
+- `room`: código, estado y datos del juego.
+- `players`: jugadores activos con presencia (`online`), rol y si eres tú.
+- `viewer`: id de jugador y si es anfitrión.
+- `session`: número de partida, versión, estado **saneado para el espectador**.
+- `results`: solo si la partida terminó.
+- `custom_questions`: preguntas de trivia (el índice correcto solo se envía al anfitrión).
+- `reactions`: lote de hasta 30 reacciones nuevas posteriores al cursor, y `last_reaction_id`.
+
+Cadencia del cliente (`useRoomState`):
+
+| Situación | Intervalo aproximado |
+|---|---|
+| Lobby | 1,7 s |
+| Juegos por turnos (`playing`) | 1,1 s |
+| RPS eligiendo / Trivia preguntando | 1,0 s (0,4 s cerca del final) |
+| Fase `reveal` | 0,65 s |
+| Fase `resolve` (Memoria) | 0,45 s |
+| Partida terminada | 2,0 s |
+| Error de red | reintento cada 2,2 s |
+
+Optimizaciones:
+
+- Las escrituras de presencia están limitadas a una cada 7 s por jugador.
+- El avance de temporizadores hace una lectura ligera sin bloqueo y solo abre transacción si algún plazo venció.
+- Las acciones y mutaciones devuelven el snapshot actualizado para no esperar al siguiente sondeo.
+- El cliente descarta respuestas de sondeo antiguas si una mutación ya aplicó un snapshot más reciente (contador de generación).
+- Las reacciones se deduplican por ID y el cursor solo avanza con sondeos, evitando saltos o repeticiones.
+
+### Idempotencia y concurrencia
+
+- Cada acción de juego envía `client_move_id` (UUID generado en el cliente).
+- `UNIQUE(session_id, client_move_id)` en `game_moves` garantiza que un reintento no duplique la jugada. Si la jugada ya existe, la API responde con el estado actual sin error.
+- Todas las mutaciones bloquean primero la fila de `rooms` (`SELECT … FOR UPDATE`) y después la sesión o jugador necesarios. Esto serializa acciones por sala y evita condiciones de carrera entre turnos, expulsiones, salidas y avance de tiempos.
+- La secuencia `move_seq` se calcula dentro de la misma transacción.
+- `game_sessions.version` se incrementa en cada cambio de estado.
+
+### Preparación para WebSockets / tiempo real
+
+La lógica de dominio no depende de HTTP:
+
+- Los motores son funciones puras sobre el estado; `GameService` aplica y persiste cambios.
+- `game_moves` y `game_sessions.version` permiten replicar eventos o usar cursores.
+- Para migrar a WebSockets/SSE se podría:
+  1. Mantener los mismos endpoints de acción.
+  2. Añadir un canal de notificación que, tras cada transacción confirmada, publique `{room_id, session_version}` (por ejemplo con un pequeño gateway WebSocket en un VPS o servicio autorizado).
+  3. Hacer que el cliente escuche eventos y mantenga el sondeo como respaldo.
+- No se requiere cambiar la base de datos, los motores ni las reglas de permisos.
+
+## 6. Motores de juego
+
+Interfaz `GameEngine`:
+
+```php
+initState(array $playerIds, array $options, int $nowMs): array
+sanitizeState(array $state, int $viewerPlayerId): array
+handleAction(array $state, int $playerId, array $action, int $nowMs): array
+needsAdvance(array $state, int $nowMs): bool
+advance(array $state, int $nowMs): ?array
+onPlayerLeave(array $state, int $leftPlayerId, int $nowMs): array
+isFinished(array $state): bool
+results(array $state): array
+```
+
+| Juego | Jugadores | Fases / tiempos | Información oculta | Puntuación |
+|---|---|---|---|---|
+| Tres en raya | 2 | `playing → finished` | Ninguna | 1/0; empate sin puntos |
+| Cuatro en línea | 2 | `playing → finished` | Ninguna | 1/0; empate sin puntos |
+| Piedra, papel o tijera | 2–6 | `choosing` 30 s → `reveal` 3 s → … → `finished` (5 rondas) | Elecciones durante `choosing` | +1 por cada rival vencido |
+| Trivia familiar | 2–8 | `question` 15 s → `reveal` 4 s → … → `finished` (10 preguntas) | Respuesta correcta y respuestas ajenas durante `question` | +100 por acierto |
+| Memoria | 2–4 | `playing ↔ resolve` (1,4 s) → `finished` | Iconos de cartas no volteadas | 1 punto por pareja |
+
+Detalles importantes:
+
+- **RPS**: `sanitizeState` elimina `choices`; durante `choosing` solo expone quién ya eligió (`submitted_player_ids`, `you_chose`). Con 3+ jugadores, cada uno suma un punto por cada oponente al que vence; si nadie vence a nadie, la ronda no da puntos.
+- **Trivia**: el estado guarda las preguntas con su respuesta correcta en el servidor; el saneo entrega solo la pregunta actual y, si el espectador ya respondió, su propia elección. Al revelar se muestran la correcta, la elección de cada jugador y los puntos ganados. Las preguntas personalizadas se combinan con el banco integrado y se mezclan.
+- **Memoria**: el mazo real (`deck`) nunca sale del servidor. El cliente recibe `cards[]` con `icon: null` para las cartas ocultas. Un fallo deja las cartas visibles 1,4 s (`resolve`) y pasa el turno; un acierto mantiene el turno.
+- **Temporizadores**: los plazos son marcas UTC en milisegundos; el cliente calcula la cuenta atrás con el desfase `server_time - Date.now()` del snapshot. Cuando un plazo vence, el siguiente sondeo (de cualquier miembro) ejecuta `advanceTimersIfNeeded` dentro de una transacción y persiste el nuevo estado; si termina la partida, guarda resultados.
+- **Resultados**: al finalizar se insertan filas en `game_results` con posición, puntaje, resultado (`win/draw/loss`) y detalles; el snapshot los devuelve ordenados.
+
+### Añadir un juego nuevo
+
+1. Crear una clase en `backend/src/Games/` que implemente `GameEngine`.
+2. Registrarla en `GameRegistry`.
+3. Añadir la fila del juego en `backend/database/schema.sql` (o `INSERT` equivalente) con `status = 'available'`.
+4. Crear el componente React en `frontend/src/games/<slug>/` y enlazarlo en `GameStage.tsx`.
+5. Añadir ilustración en `GameArt.tsx`, textos/ícono en `GAMES_ICONS` si es nuevo, y ajustar `scoreText` si aplica.
+6. Añadir pruebas de API para sus reglas y flujos.
+
+No se necesita tocar salas, autenticación, polling, reacciones ni permisos.
+
+> **Bingo**: no existe motor, tabla, endpoint ni dato de catálogo de Bingo en este repositorio/despliegue. Si en el futuro se despliega en un alojamiento que lo autorice, podría añadirse como un motor más siguiendo los pasos anteriores, sin modificar el núcleo.
+
+## 7. Base de datos
+
+| Tabla | Propósito |
+|---|---|
+| `games` | Catálogo y metadatos (disponible/próximamente, jugadores, tema, ícono) |
+| `guest_players` | Identidad de invitado: hash del token, apodo, avatar, últimas fechas |
+| `rooms` | Sala: código único, juego, anfitrión, estado, versión, expiración |
+| `room_players` | Participantes: rol, estado (`active/left/kicked`), apodo/avatar, presencia |
+| `game_sessions` | Partida: ronda, estado `active/finished/cancelled`, `state JSON`, versión |
+| `game_moves` | Registro de jugadas y eventos automáticos; idempotencia por `client_move_id` |
+| `game_results` | Resultados finales por participante con instantánea de apodo/avatar |
+| `room_reactions` | Emojis y mensajes rápidos con marca de tiempo |
+| `room_questions` | Preguntas personalizadas de trivia por sala |
+| `rate_limits` | Ventanas fijas de límite de frecuencia por clave cifrada |
+
+Relaciones principales:
+
+- `rooms.game_id → games.id`, `rooms.host_guest_id → guest_players.id`.
+- `room_players`, `game_sessions`, `game_results`, `room_reactions` y `room_questions` se eliminan en cascada al borrar una sala.
+- `game_moves` y `game_results` se eliminan en cascada con la sesión.
+- `guest_players` no se borra mientras tenga salas o participaciones; la limpieza solo elimina invitados huérfanos.
+
+Índices destacados: `rooms(code)` único, `rooms(status, expires_at)`, `room_players(room_id, status)`, `room_players(room_id, guest_id)` único, `game_sessions(room_id, status)`, `game_moves(session_id, client_move_id)` único, `game_moves(session_id, move_seq)` único, `game_results(session_id, room_player_id)` único, `room_reactions(room_id, id)`.
+
+## 8. Frontend
+
+- **Vite + React 19 + TypeScript estricto**; Tailwind CSS 4 con tokens en `src/index.css` (colores, fuentes, sombras, animaciones).
+- **Rutas**: `/` (inicio), `/unirse` y `/unirse/:code` (entrada), `/sala/:code` (sala), `*` (404).
+- **`useRoomState(code, onReactions)`**: concentra carga inicial, sondeo, reintentos, desfase de reloj, deduplicación de reacciones y protección contra respuestas obsoletas.
+- **`RoomPage`**: alterna lobby / juego / resultados; ejecuta mutaciones con bloqueo para evitar dobles clics; gestiona confirmaciones, menú del anfitrión, reacciones flotantes y sonidos.
+- **Componentes de juego desacoplados**: reciben `{ snapshot, clockOffset, onAction }` y gestionan solo su interacción local y animaciones. Ninguno calcula reglas.
+- **Resultados**: panel superpuesto con confeti (`canvas-confetti`), clasificación, revancha, vuelta a la sala y salida; si se oculta (“Ver tablero”), queda un botón para recuperarlo.
+- **Accesibilidad**: foco atrapado en modales, cierre con Escape, etiquetas ARIA en botones/roles, estados `aria-pressed`/`aria-expanded`, contraste cuidado y respeto por `prefers-reduced-motion`.
+- **Sonido opcional**: secuencias cortas con Web Audio API; preferencia en `localStorage` (`gamehub.sound`). Si el navegador bloquea el audio, no afecta al juego.
+- **Sin recursos externos**: fuentes empaquetadas con `@fontsource-variable`, ilustraciones en JSX/CSS, sin CDNs ni imágenes remotas.
+
+## 9. Límites y decisiones conscientes
+
+- No hay WebSockets: el retardo de actualización es de ~1 s en juego y ~1,7 s en lobby, suficiente para juegos familiares por turnos o con temporizador.
+- El polling usa una conexión PHP por petición; el volumen esperado (unas pocas salas familiares) es bajo. Para escalar a muchas salas simultáneas convendría un gateway persistente (ver §5).
+- Las salas expiran de forma perezosa; no hay cron en Hostinger. Una sala expirada responde `410 ROOM_CLOSED` aunque todavía no se haya borrado.
+- Los resultados no se muestran en un historial permanente fuera de la sala; al cerrar/expirar la sala se eliminan.
+- La limpieza de invitados huérfanos se ejecuta solo al crear salas.

@@ -1,0 +1,20 @@
+{
+  "name": "game-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Game Hub: juegos multijugador casuales para compartir en familia.",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "bun run scripts/dev.ts",
+    "build": "bun run scripts/build.ts",
+    "build:deploy": "bun run scripts/build-deploy.ts",
+    "test:api": "bun run tests/api.ts",
+    "test:e2e": "bun run tests/e2e-home-join.ts && bun run tests/e2e-tictactoe.ts && bun run tests/e2e-other-games.ts && bun run tests/e2e-social.ts",
+    "check": "bun run scripts/check.ts"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

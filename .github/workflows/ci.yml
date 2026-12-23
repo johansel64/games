@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  calidad:
+    name: Sintaxis, build y pruebas de API
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: gamehub_test
+          MYSQL_USER: gamehub
+          MYSQL_PASSWORD: gamehub_ci_pass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Configurar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, mbstring, openssl
+          coverage: none
+
+      - name: Instalar dependencias
+        run: bun install --frozen-lockfile
+
+      - name: Comprobar sintaxis PHP, TypeScript y build
+        run: bun run check
+
+      - name: Preparar base de datos de pruebas
+        run: |
+          cp backend/config/config.test.example.php backend/config/config.test.php
+          sed -i "s/'pass' => 'CAMBIAR'/'pass' => 'gamehub_ci_pass'/" backend/config/config.test.php
+          GAMEHUB_CONFIG="$PWD/backend/config/config.test.php" php backend/bin/setup-database.php
+
+      - name: Arrancar API de pruebas
+        run: |
+          GAMEHUB_CONFIG="$PWD/backend/config/config.test.php" php -S 127.0.0.1:8001 -t backend/public backend/public/router.php > /tmp/gamehub-php.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8001/api/health; then
+              exit 0
+            fi
+            sleep 0.5
+          done
+          cat /tmp/gamehub-php.log
+          exit 1
+
+      - name: Ejecutar pruebas de integración de la API
+        run: API_URL=http://127.0.0.1:8001/api bun run test:api
