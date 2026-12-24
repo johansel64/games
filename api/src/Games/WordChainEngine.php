@@ -311,19 +311,24 @@ final class WordChainEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
             return null;
         }
         if ((int) ($state['lives'][$botPlayerId] ?? 0) <= 0 || $nowMs >= (int) $state['deadline_at']) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
         $required = $state['required_letter'];
+        $dictionary = $this->normalizedDictionary();
         $used = array_fill_keys($state['used_words'], true);
-        $shortPool = [];
-        $pool = [];
-        foreach ($this->normalizedDictionary() as $normalized => $canonical) {
+        $candidates = [];
+        foreach ($dictionary as $normalized => $canonical) {
             $length = strlen($normalized);
             if ($length < self::MIN_LENGTH || $length > self::MAX_LENGTH || isset($used[$normalized])) {
                 continue;
@@ -331,16 +336,49 @@ final class WordChainEngine extends AbstractGame
             if (is_string($required) && $required !== '' && $normalized[0] !== $required) {
                 continue;
             }
-            $pool[] = $canonical;
-            if ($length <= 7) {
-                $shortPool[] = $canonical;
-            }
+            $candidates[] = ['normalized' => $normalized, 'canonical' => $canonical, 'length' => $length];
         }
-        $choices = $shortPool !== [] ? $shortPool : $pool;
-        if ($choices === []) {
+        if ($candidates === []) {
             return null;
         }
-        return ['type' => 'word', 'word' => $choices[random_int(0, count($choices) - 1)]];
+        if ($difficulty === BotDifficulty::EASY) {
+            $choice = $candidates[random_int(0, count($candidates) - 1)];
+            return ['type' => 'word', 'word' => $choice['canonical']];
+        }
+        if ($difficulty === BotDifficulty::NORMAL) {
+            $shortPool = array_values(array_filter($candidates, static fn (array $c): bool => $c['length'] <= 7));
+            $choices = $shortPool !== [] ? $shortPool : $candidates;
+            $choice = $choices[random_int(0, count($choices) - 1)];
+            return ['type' => 'word', 'word' => $choice['canonical']];
+        }
+        // Nivel difícil: deja al rival la letra con menos palabras disponibles.
+        $best = [];
+        $bestOptions = PHP_INT_MAX;
+        $bestLength = PHP_INT_MAX;
+        foreach ($candidates as $candidate) {
+            $nextUsed = $used;
+            $nextUsed[$candidate['normalized']] = true;
+            $nextLetter = substr($candidate['normalized'], -1);
+            $options = 0;
+            foreach ($dictionary as $normalized => $canonical) {
+                $length = strlen($normalized);
+                if ($length < self::MIN_LENGTH || $length > self::MAX_LENGTH || isset($nextUsed[$normalized])) {
+                    continue;
+                }
+                if ($normalized[0] === $nextLetter) {
+                    $options++;
+                }
+            }
+            if ($options < $bestOptions || ($options === $bestOptions && $candidate['length'] < $bestLength)) {
+                $bestOptions = $options;
+                $bestLength = $candidate['length'];
+                $best = [$candidate];
+            } elseif ($options === $bestOptions && $candidate['length'] === $bestLength) {
+                $best[] = $candidate;
+            }
+        }
+        $choice = $best[random_int(0, count($best) - 1)];
+        return ['type' => 'word', 'word' => $choice['canonical']];
     }
 
     public function results(array $state): array

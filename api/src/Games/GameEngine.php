@@ -75,5 +75,10 @@ interface GameEngine
      * @param array<string, mixed> $state
      * @return array<string, mixed>|null
      */
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array;
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array;
 }

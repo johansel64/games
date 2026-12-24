@@ -270,14 +270,20 @@ final class GuessWhoEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if (($state['phase'] ?? '') === 'finished' || (int) ($state['turn_player_id'] ?? 0) !== $botPlayerId) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
         $candidates = $this->botCandidates($state, $botPlayerId);
         if ($state['phase'] === 'deciding') {
-            if (count($candidates) === 1) {
+            $guessLimit = $difficulty === BotDifficulty::HARD ? 2 : 1;
+            if (count($candidates) <= $guessLimit) {
                 $candidate = reset($candidates);
                 if (is_array($candidate)) {
                     return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
@@ -298,6 +304,18 @@ final class GuessWhoEngine extends AbstractGame
             $candidate = reset($candidates);
             if (is_array($candidate)) {
                 return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
+            }
+        }
+        if ($difficulty === BotDifficulty::EASY) {
+            $available = [];
+            foreach (self::QUESTIONS as $question) {
+                if (!isset($asked[$question['id']])) {
+                    $available[] = $question;
+                }
+            }
+            if ($available !== []) {
+                $question = $available[random_int(0, count($available) - 1)];
+                return ['type' => 'ask', 'question_id' => $question['id']];
             }
         }
         $bestQuestion = null;
