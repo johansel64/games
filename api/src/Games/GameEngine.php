@@ -64,4 +64,16 @@ interface GameEngine
      * @return list<array{player_id:int, score:int, position:int, outcome:string, details:array<string, mixed>}>
      */
     public function results(array $state): array;
+
+    /** Indica si el motor sabe jugar turnos de un bot (modo "Jugar solo contra la IA"). */
+    public function supportsBot(): bool;
+
+    /**
+     * Decide la próxima acción del bot, o null si no le toca actuar.
+     * Devuelve una acción con la misma forma que enviaría un jugador (incluye "type").
+     *
+     * @param array<string, mixed> $state
+     * @return array<string, mixed>|null
+     */
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array;
 }

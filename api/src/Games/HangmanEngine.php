@@ -260,6 +260,37 @@ final class HangmanEngine extends AbstractGame
         return $state;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
+            return null;
+        }
+        $guessed = array_fill_keys($state['guessed_letters'], true);
+        $frequency = preg_split('//u', 'eaosrnidlctumpbgvyqhfzjñxkw', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $choice = null;
+        foreach ($frequency as $letter) {
+            if ($letter !== '' && !isset($guessed[$letter])) {
+                $choice = $letter;
+                break;
+            }
+        }
+        if ($choice === null) {
+            $alphabet = preg_split('//u', 'abcdefghijklmnñopqrstuvwxyz', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($alphabet as $letter) {
+                if (!isset($guessed[$letter])) {
+                    $choice = $letter;
+                    break;
+                }
+            }
+        }
+        return $choice === null ? null : ['type' => 'guess_letter', 'letter' => $choice];
+    }
+
     public function results(array $state): array
     {
         /** @var list<int> $ids */

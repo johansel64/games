@@ -57,6 +57,10 @@ final class RoomService
         if ($game['status'] !== 'available') {
             throw new ApiException(422, 'GAME_UNAVAILABLE', 'Ese juego estará disponible muy pronto.');
         }
+        $wantBot = ($body['bot'] ?? false) === true;
+        if ($wantBot && !GameModes::supportsBot((string) $game['slug'])) {
+            throw new ApiException(422, 'BOT_NOT_SUPPORTED', 'Este juego todavía no tiene modo contra la IA.');
+        }
 
         $limit = (int) $this->config->get('rate_limits.create_room_per_hour', 30);
         $this->limiter->assertWithin('create_room', $request->ip, $limit, 3600);
@@ -66,7 +70,7 @@ final class RoomService
         $resolved = $this->guests->resolveOrCreate(Validator::token($request->header('x-guest-token')), $nickname, $avatar);
         $guestId = (int) $resolved['guest']['id'];
 
-        $code = Database::transaction($this->pdo, function () use ($game, $guestId, $resolved): string {
+        $code = Database::transaction($this->pdo, function () use ($game, $guestId, $resolved, $wantBot): string {
             $now = Clock::nowSql();
             $expires = Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS);
             $code = '';
@@ -109,6 +113,15 @@ final class RoomService
                 $now,
                 $now,
             ]);
+            if ($wantBot) {
+                $botId = $this->addBotToRoom($roomId);
+                $settings = ['bot_player_id' => $botId];
+                $stmt = $this->pdo->prepare('UPDATE rooms SET settings = ?, version = version + 1 WHERE id = ?');
+                $stmt->execute([
+                    $this->encodeJson($settings),
+                    $roomId,
+                ]);
+            }
             return $code;
         });
 
@@ -261,6 +274,7 @@ final class RoomService
     {
         $code = Validator::roomCode($rawCode);
         $this->games->advanceTimersIfNeeded($code);
+        $this->games->playBotIfNeeded($code);
         return $this->snapshotForGuest($code, $guestId, $afterReactionId);
     }
 
@@ -268,6 +282,12 @@ final class RoomService
     {
         $code = Validator::roomCode($rawCode);
         $this->games->advanceTimersIfNeeded($code);
+    }
+
+    public function playBotTurn(string $rawCode): void
+    {
+        $code = Validator::roomCode($rawCode);
+        $this->games->playBotIfNeeded($code);
     }
 
     /**
@@ -343,6 +363,9 @@ final class RoomService
         /** @var list<array<string, mixed>> $playerRows */
         $playerRows = $stmt->fetchAll();
 
+        $settings = $this->decodeJsonArray($row['settings'] ?? null);
+        $botPlayerId = (int) ($settings['bot_player_id'] ?? 0);
+
         $players = [];
         $hostPlayerId = 0;
         foreach ($playerRows as $player) {
@@ -356,6 +379,7 @@ final class RoomService
                 'avatar' => (string) $player['avatar'],
                 'role' => (string) $player['role'],
                 'team' => $player['team'] !== null ? (int) $player['team'] : null,
+                'is_bot' => (int) $player['id'] === $botPlayerId,
                 'is_host' => $isHost,
                 'is_you' => (int) $player['id'] === $selfId,
                 'online' => (bool) $player['is_online'],
@@ -379,7 +403,6 @@ final class RoomService
             $mode = GameModes::INDIVIDUAL;
         }
         $modeConfig = $this->decodeJsonArray($row['mode_config'] ?? null);
-        $settings = $this->decodeJsonArray($row['settings'] ?? null);
         $baseGame = $this->gameFromJoined($row);
         if ($baseGame['slug'] === 'quien-soy' && !isset($settings['category'])) {
             $settings['category'] = WhoAmIEngine::DEFAULT_CATEGORY;
@@ -446,6 +469,7 @@ final class RoomService
             $rawState,
             $results,
         );
+        $modeInfo['has_bot'] = $botPlayerId > 0 && isset($allPlayersById[$botPlayerId]);
 
         $customQuestions = [];
         if ($game['slug'] === 'trivia-familiar') {
@@ -552,6 +576,10 @@ final class RoomService
             $target = $stmt->fetch();
             if (!$target) {
                 throw new ApiException(404, 'PLAYER_NOT_FOUND', 'Ese jugador ya no está en la sala.');
+            }
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            if ($this->activeBotPlayerId((int) $room['id'], $settings) === $targetId) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Para quitar a la IA usa la opción de IA en la sala de espera.');
             }
             $stmt = $this->pdo->prepare(
                 'UPDATE room_players SET status = \'kicked\', left_at = NOW() WHERE id = ?'
@@ -840,6 +868,15 @@ final class RoomService
             if (!GameModes::supports((string) $game['slug'], $mode)) {
                 throw new ApiException(422, 'MODE_NOT_SUPPORTED', 'Este juego no admite ese modo.');
             }
+            $roomSettings = $this->decodeJsonArray($room['settings'] ?? null);
+            $existingBotId = $this->activeBotPlayerId($roomId, $roomSettings);
+            if ($existingBotId > 0 && $mode !== GameModes::INDIVIDUAL) {
+                throw new ApiException(
+                    409,
+                    'ACTION_NOT_ALLOWED',
+                    'En una partida contra la IA solo está disponible el modo individual. Quita la IA para usar otros modos.'
+                );
+            }
 
             $oldMode = $this->roomMode($room);
             $config = null;
@@ -955,6 +992,173 @@ final class RoomService
                 $this->encodeJson($settings),
                 Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
                 (int) $room['id'],
+            ]);
+        });
+        return $this->snapshotForGuest($code, $guestId);
+    }
+
+    /**
+     * Agrega o quita el jugador controlado por la IA (solo anfitrión, en la sala de espera).
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function setBot(string $rawCode, int $guestId, array $body): array
+    {
+        $code = Validator::roomCode($rawCode);
+        $enabled = $body['enabled'] ?? null;
+        if (!is_bool($enabled)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Indica si quieres activar o desactivar la IA.', ['field' => 'enabled']);
+        }
+
+        Database::transaction($this->pdo, function () use ($code, $guestId, $enabled): void {
+            $room = $this->games->lockRoom($code);
+            $this->games->assertRoomOpen($room);
+            $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
+            if ($host['role'] !== 'host') {
+                throw new ApiException(403, 'FORBIDDEN', 'Solo el anfitrión puede configurar la IA.');
+            }
+            if ($room['status'] !== 'lobby') {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La IA solo se puede configurar en la sala de espera.');
+            }
+            $roomId = (int) $room['id'];
+            $game = $this->games->gameById((int) $room['game_id']);
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $existingBotId = $this->activeBotPlayerId($roomId, $settings);
+
+            if ($enabled) {
+                if (!GameModes::supportsBot((string) $game['slug'])) {
+                    throw new ApiException(422, 'BOT_NOT_SUPPORTED', 'Este juego todavía no tiene modo contra la IA.');
+                }
+                if ($this->roomMode($room) !== GameModes::INDIVIDUAL) {
+                    throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La IA solo está disponible en el modo individual.');
+                }
+                if ($existingBotId > 0) {
+                    return;
+                }
+                $activeCount = count($this->games->activePlayers($roomId));
+                if ($activeCount >= (int) $game['max_players']) {
+                    throw new ApiException(
+                        409,
+                        'ROOM_FULL',
+                        sprintf('La sala ya está completa (máximo %d jugadores); no hay cupo para agregar la IA.', (int) $game['max_players'])
+                    );
+                }
+                $botId = $this->addBotToRoom($roomId);
+                $settings['bot_player_id'] = $botId;
+                $stmt = $this->pdo->prepare(
+                    'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
+                );
+                $stmt->execute([
+                    $this->encodeJson($settings),
+                    Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                    $roomId,
+                ]);
+                return;
+            }
+
+            if ($existingBotId > 0) {
+                $stmt = $this->pdo->prepare('SELECT guest_id FROM room_players WHERE id = ? AND room_id = ? LIMIT 1');
+                $stmt->execute([$existingBotId, $roomId]);
+                $botGuestId = (int) $stmt->fetchColumn();
+                $stmt = $this->pdo->prepare('DELETE FROM room_players WHERE id = ? AND room_id = ?');
+                $stmt->execute([$existingBotId, $roomId]);
+                if ($botGuestId > 0) {
+                    $stmt = $this->pdo->prepare(
+                        'DELETE FROM guest_players
+                         WHERE id = ?
+                           AND NOT EXISTS (SELECT 1 FROM room_players WHERE guest_id = ?)
+                           AND NOT EXISTS (SELECT 1 FROM rooms WHERE host_guest_id = ?)'
+                    );
+                    $stmt->execute([$botGuestId, $botGuestId, $botGuestId]);
+                }
+                unset($settings['bot_player_id']);
+                $stmt = $this->pdo->prepare(
+                    'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
+                );
+                $stmt->execute([
+                    $settings === [] ? null : $this->encodeJson($settings),
+                    Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                    $roomId,
+                ]);
+            }
+        });
+        return $this->snapshotForGuest($code, $guestId);
+    }
+
+    /**
+     * Cambia el juego de la sala manteniendo a los jugadores activos.
+     * Solo se permite en la sala de espera o cuando la partida terminó.
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function changeGame(string $rawCode, int $guestId, array $body): array
+    {
+        $code = Validator::roomCode($rawCode);
+        $slug = $body['game_slug'] ?? null;
+        if (!is_string($slug) || trim($slug) === '') {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Elige un juego disponible.', ['field' => 'game_slug']);
+        }
+        $newGame = $this->gameBySlug(trim($slug));
+        if ($newGame['status'] !== 'available') {
+            throw new ApiException(422, 'GAME_UNAVAILABLE', 'Ese juego estará disponible muy pronto.');
+        }
+
+        Database::transaction($this->pdo, function () use ($code, $guestId, $newGame): void {
+            $room = $this->games->lockRoom($code);
+            $this->games->assertRoomOpen($room);
+            $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
+            if ($host['role'] !== 'host') {
+                throw new ApiException(403, 'FORBIDDEN', 'Solo el anfitrión puede cambiar el juego de la sala.');
+            }
+            if ($room['status'] !== 'lobby' && $room['status'] !== 'finished') {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Primero termina la partida o vuelve a la sala de espera para cambiar de juego.');
+            }
+            $roomId = (int) $room['id'];
+            $players = $this->games->activePlayers($roomId);
+            $count = count($players);
+            $min = (int) $newGame['min_players'];
+            $max = (int) $newGame['max_players'];
+            if ($count < $min) {
+                throw new ApiException(
+                    409,
+                    'NOT_ENOUGH_PLAYERS',
+                    sprintf('«%s» necesita al menos %d jugadores (hay %d en la sala).', (string) $newGame['name'], $min, $count)
+                );
+            }
+            if ($count > $max) {
+                throw new ApiException(
+                    409,
+                    'TOO_MANY_PLAYERS',
+                    sprintf('«%s» admite como máximo %d jugadores (hay %d en la sala).', (string) $newGame['name'], $max, $count)
+                );
+            }
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $botId = $this->activeBotPlayerId($roomId, $settings);
+            if ($botId > 0 && !GameModes::supportsBot((string) $newGame['slug'])) {
+                throw new ApiException(
+                    422,
+                    'BOT_NOT_SUPPORTED',
+                    'Ese juego no tiene modo contra la IA. Quita la IA antes de cambiar o elige otro juego.'
+                );
+            }
+            $stmt = $this->pdo->prepare(
+                'UPDATE game_sessions SET status = \'cancelled\', updated_at = NOW() WHERE room_id = ? AND status = \'active\''
+            );
+            $stmt->execute([$roomId]);
+            $stmt = $this->pdo->prepare('UPDATE room_players SET team = NULL WHERE room_id = ?');
+            $stmt->execute([$roomId]);
+            $stmt = $this->pdo->prepare(
+                'UPDATE rooms
+                 SET game_id = ?, status = \'lobby\', mode = \'individual\', mode_config = NULL, version = version + 1,
+                     updated_at = NOW(), expires_at = ?
+                 WHERE id = ?'
+            );
+            $stmt->execute([
+                (int) $newGame['id'],
+                Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                $roomId,
             ]);
         });
         return $this->snapshotForGuest($code, $guestId);
@@ -1313,6 +1517,52 @@ final class RoomService
         foreach ($ids as $index => $playerId) {
             $update->execute([$index % 2 === 0 ? 1 : 2, $playerId]);
         }
+    }
+
+    /** Crea un invitado y jugador IA (activo) dentro de una transacción de sala. */
+    private function addBotToRoom(int $roomId): int
+    {
+        $nickname = 'IA';
+        $suffix = 2;
+        $check = $this->pdo->prepare(
+            'SELECT 1 FROM room_players WHERE room_id = ? AND status = \'active\' AND nickname = ? LIMIT 1'
+        );
+        while (true) {
+            $check->execute([$roomId, $nickname]);
+            if ($check->fetchColumn() === false) {
+                break;
+            }
+            $nickname = 'IA ' . $suffix;
+            $suffix++;
+        }
+        $avatar = 'pinguino';
+        $tokenHash = hash('sha256', bin2hex(random_bytes(32)));
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO guest_players (token_hash, nickname, avatar, created_at, last_seen_at)
+             VALUES (?, ?, ?, NOW(), NOW())'
+        );
+        $stmt->execute([$tokenHash, $nickname, $avatar]);
+        $guestId = (int) $this->pdo->lastInsertId();
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO room_players (room_id, guest_id, nickname, avatar, role, status, joined_at, last_seen_at)
+             VALUES (?, ?, ?, ?, \'player\', \'active\', NOW(), NOW())'
+        );
+        $stmt->execute([$roomId, $guestId, $nickname, $avatar]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /** @param array<string, mixed> $settings */
+    private function activeBotPlayerId(int $roomId, array $settings): int
+    {
+        $botId = (int) ($settings['bot_player_id'] ?? 0);
+        if ($botId <= 0) {
+            return 0;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM room_players WHERE id = ? AND room_id = ? AND status = \'active\' LIMIT 1'
+        );
+        $stmt->execute([$botId, $roomId]);
+        return $stmt->fetchColumn() !== false ? $botId : 0;
     }
 
     private function assignTeamToNewMember(int $roomId, int $playerId): void
@@ -1941,6 +2191,7 @@ final class RoomService
             'icon' => (string) $row['icon'],
             'theme' => (string) $row['theme'],
             'sort_order' => (int) $row['sort_order'],
+            'supports_bot' => GameModes::supportsBot((string) $row['slug']),
         ];
     }
 
@@ -1962,6 +2213,7 @@ final class RoomService
             'icon' => (string) $row['g_icon'],
             'theme' => (string) $row['g_theme'],
             'sort_order' => (int) $row['g_sort_order'],
+            'supports_bot' => GameModes::supportsBot((string) $row['g_slug']),
         ];
     }
 }

@@ -272,6 +272,37 @@ final class TriviaEngine extends AbstractGame
         return $state;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'question' || $nowMs >= (int) $state['deadline_at']) {
+            return null;
+        }
+        if (!in_array($botPlayerId, $state['player_ids'], true) || isset($state['answers'][$botPlayerId])) {
+            return null;
+        }
+        $index = (int) $state['question_index'];
+        $question = $state['questions'][$index] ?? null;
+        if (!is_array($question) || $question['options'] === []) {
+            return null;
+        }
+        $optionCount = count($question['options']);
+        $correct = max(0, min($optionCount - 1, (int) $question['correct']));
+        if (random_int(1, 100) <= 65) {
+            $choice = $correct;
+        } else {
+            $choice = random_int(0, $optionCount - 1);
+            if ($choice === $correct && $optionCount > 1) {
+                $choice = ($choice + 1) % $optionCount;
+            }
+        }
+        return ['type' => 'answer', 'choice' => $choice];
+    }
+
     public function results(array $state): array
     {
         /** @var list<int> $ids */

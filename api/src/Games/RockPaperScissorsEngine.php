@@ -203,6 +203,23 @@ final class RockPaperScissorsEngine extends AbstractGame
         return $state;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'choosing' || $nowMs >= (int) $state['deadline_at']) {
+            return null;
+        }
+        if (!in_array($botPlayerId, $state['player_ids'], true) || isset($state['choices'][$botPlayerId])) {
+            return null;
+        }
+        $choices = self::CHOICES;
+        return ['type' => 'choose', 'choice' => $choices[random_int(0, count($choices) - 1)]];
+    }
+
     public function results(array $state): array
     {
         /** @var list<int> $ids */

@@ -51,6 +51,8 @@ final class App
         $r->add('POST', '/rooms/{code}/team', fn (Request $req, array $p): array => $room->team($req, $p));
         $r->add('POST', '/rooms/{code}/settings', fn (Request $req, array $p): array => $room->settings($req, $p));
         $r->add('POST', '/rooms/{code}/league/next', fn (Request $req, array $p): array => $room->leagueNext($req, $p));
+        $r->add('POST', '/rooms/{code}/bot', fn (Request $req, array $p): array => $room->bot($req, $p));
+        $r->add('POST', '/rooms/{code}/game', fn (Request $req, array $p): array => $room->changeGame($req, $p));
         $r->add('POST', '/rooms/{code}/questions', fn (Request $req, array $p): array => $room->addQuestion($req, $p));
         $r->add('DELETE', '/rooms/{code}/questions/{question_id}', fn (Request $req, array $p): array => $room->deleteQuestion($req, $p));
         $r->add('POST', '/rooms/{code}/reactions', fn (Request $req, array $p): array => $room->reaction($req, $p));
