@@ -14,7 +14,7 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Base de datos | `u690046906_gamehub` (asignada al sitio) |
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
-| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `423e827`, commit `b866fe9` en `production`) |
+| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `84db350`, commit `c7a758e` en `production`) |
 | Metadatos locales | `.hostinger/site.json` |
 
 > Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).

@@ -186,7 +186,7 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | `tests/e2e-social.ts` contra la URL pública | Aprobado |
 | `tests/e2e-modes.ts` contra la URL pública | Aprobado (Ahorcado por equipos, Charadas, Teléfono descompuesto, ¿Quién soy?, Torneo 4 jugadores y Liga con avance) |
 | `tests/e2e-bot-change.ts` contra la URL pública | Aprobado (jugar solo contra la IA, dificultad Fácil/Normal/Difícil, agregar/quitar IA, cambiar de juego desde resultados y con 4 jugadores) |
-| Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `b866fe9` del build de `main` `423e827`, estado `completed`) |
+| Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `c7a758e` del build de `main` `84db350`, estado `completed`; bundle nuevo con selector de dificultad verificado) |
 | GitHub Actions CI en `main` | Aprobado con las 35 pruebas de API y 163 unitarias; se corrigieron pruebas frágiles de trivia de 4 opciones, walkover del anfitrión y letra Ñ de Ahorcado |
 | Catálogo en producción actualizado | 13 juegos `available`, 0 `coming_soon`, 9 con IA |
 | Limpieza de datos de prueba | Salas, invitados, sesiones, movimientos, resultados y rate limits en 0; 13 juegos disponibles intactos |
