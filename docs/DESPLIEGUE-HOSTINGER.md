@@ -14,7 +14,7 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Base de datos | `u690046906_gamehub` (asignada al sitio) |
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
-| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `b8f304c`, commit `ad30c39` en `production`) |
+| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `423e827`, commit `b866fe9` en `production`) |
 | Metadatos locales | `.hostinger/site.json` |
 
 > Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).
@@ -168,7 +168,7 @@ Prueba manual recomendada:
 2. Crear una sala desde el celular y compartir el enlace por WhatsApp.
 3. Entrar desde otro dispositivo con el enlace y con el código manual.
 4. Jugar una partida completa, pedir revancha y volver a la sala.
-5. Probar los 13 juegos (incluidos Ahorcado, Charadas, Teléfono descompuesto y ¿Quién soy?) y los modos por equipos, torneo y liga.
+5. Probar los 13 juegos (incluidos Ahorcado, Charadas, Teléfono descompuesto y ¿Quién soy?), los modos por equipos, torneo y liga, el modo solo contra la IA y el cambio de juego sin perder la sala.
 
 ---
 
