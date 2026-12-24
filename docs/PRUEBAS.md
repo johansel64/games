@@ -138,8 +138,9 @@ Archivos:
 | `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla "Te quedaste fuera de la sala", cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
 | `tests/e2e-modes.ts` | **Ahorcado por equipos** (modo en lobby, asignación, marcador, teclado, empate y revancha); **Charadas** (elegir, actuar, fallo y acierto); **Teléfono descompuesto** (frase inicial, dibujo real en canvas, interpretación, segundo dibujo, cadena revelada de 5 pasos y barra inline sin overlay); **¿Quién soy?** (categoría Trabajos, preguntas, candidato único, acusación y 100 puntos); **Torneo** con 4 jugadores (llave visible, aviso de espectador, avance automático hasta campeón y “Jugar otro torneo”); **Liga** (playlist editable, fin del juego 1, tabla intermedia, “Siguiente juego: Charadas” y juego 2 activo). |
 | `tests/e2e-bot-change.ts` | **Jugar solo contra la IA** en Tres en raya desde el modal de creación (checkbox, selección de dificultad “Difícil”, lobby con IA y cambio de dificultad a “Fácil”, partida completa con respuestas automáticas del bot, resultados con insignia “IA · Fácil” y botón “Cambiar de juego”); **cambio de juego desde resultados** a Cuatro en línea conservando la IA; **agregar/quitar IA** en el lobby de Ahorcado con selector de dificultad; **cambio de juego con 4 jugadores** desde Trivia a Memoria, verificando que el modal agrupa compatibles y no disponibles, que los juegos incompatibles quedan deshabilitados y que los 4 jugadores se conservan. |
+| `tests/e2e-delight.ts` | **Catálogo**: filtro “Con IA” (9 juegos) y toggle de vuelta a 13, “Sorpréndeme” abre la creación con juego preseleccionado y comprobación sin scroll horizontal en móvil. **Cómo jugar**: modal con objetivo y controles del juego, cierre con “Entendido”. **Atajos de teclado reales**: tecla 5 en Tres en raya contra la IA (centro), tecla 1 en Piedra, papel o tijera (elige piedra y se revela) y tecla 4 en Cuatro en línea (ficha en columna 4). |
 
-**Resultado de la entrega:** los 7 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
+**Resultado de la entrega:** los 8 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
 
 ### Prueba del artefacto de producción
 
@@ -202,6 +203,8 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 - Probar cada juego al menos una vez con dos o más dispositivos.
 - Crear una sala marcando “Jugar solo contra la IA” y elegir una dificultad; comprobar que la IA responde en su turno y que el nivel se puede cambiar desde el lobby.
 - Terminar una partida y usar “Cambiar de juego” conservando a los jugadores; comprobar que los compatibles aparecen primero y que con 4 jugadores los duelos de 2 quedan deshabilitados.
+- Probar el filtro “Con IA”, el botón “Sorpréndeme”, el modal “Cómo jugar” y los atajos de teclado (1–9, 1–7, 1–3, A–D y letras del ahorcado).
+- Comprobar que el título de la pestaña cambia a “¡Tu turno!” y que suena el aviso al volver el turno, y que en Damas se puede deseleccionar una ficha tocándola de nuevo.
 - Comprobar que cerrar la pestaña y volver a abrir el enlace permite reconectarse mientras la sala siga activa.
 - Confirmar en hPanel que `gamehub-config.php` no es accesible por URL y que `debug` está en `false`.
 
@@ -220,6 +223,7 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | `tests/e2e-social.ts` | Aprobado |
 | `tests/e2e-modes.ts` (4 juegos nuevos + equipos, torneo y liga) | Aprobado |
 | `tests/e2e-bot-change.ts` (IA, dificultad, jugar solo, cambio de juego con 2 y 4 jugadores) | Aprobado |
+| `tests/e2e-delight.ts` (filtro Con IA, Sorpréndeme, modal Cómo jugar y atajos de teclado en 3 juegos) | Aprobado |
 | E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado (versión anterior; el artefacto actual se validó en el sitio real) |
 | Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, canvas compacto, modal y lobby) |
 | Publicación en Hostinger real (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado** — https://cuddly-ghostwhite-deer-47.hostingersite.com |

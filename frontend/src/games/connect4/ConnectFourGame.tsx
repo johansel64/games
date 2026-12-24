@@ -4,8 +4,10 @@ import { ChevronDown } from 'lucide-react';
 import type { GameComponentProps } from '../utils';
 import { displayPlayer } from '../utils';
 import { Avatar } from '../../components/Avatar';
+import { Kbd } from '../../components/Kbd';
 import { TurnIndicator } from '../../components/TurnIndicator';
 import { Spinner } from '../../components/Spinner';
+import { useGameKeys } from '../../hooks/useGameKeys';
 import { useSound } from '../../contexts/SoundContext';
 
 const ROWS = 6;
@@ -58,22 +60,32 @@ export function ConnectFourGame({ snapshot, onAction }: GameComponentProps) {
     return rows;
   }, [state]);
 
-  if (!state) return null;
-
   const viewerId = snapshot.viewer.player_id;
-  const finished = state.phase === 'finished';
-  const isMyTurn = !finished && state.turn_player_id === viewerId;
-  const mySeat = state.player_ids.indexOf(viewerId);
-  const turnPlayer = displayPlayer(snapshot, state.turn_player_id);
-  const winning = state.winning_line ?? [];
+  const finished = Boolean(state && state.phase === 'finished');
+  const isMyTurn = Boolean(state && !finished && state.turn_player_id === viewerId);
 
   const dropInColumn = async (column: number) => {
-    if (!isMyTurn || pendingColumn !== null || landingRows[column] === null) return;
+    if (!state || !isMyTurn || pendingColumn !== null || landingRows[column] === null) return;
     setPendingColumn(column);
     const ok = await onAction('move', { column });
     if (ok) play('move');
     setPendingColumn(null);
   };
+
+  useGameKeys((key) => {
+    if (!state || !isMyTurn || pendingColumn !== null) return false;
+    if (!/^[1-7]$/.test(key)) return false;
+    const column = Number(key) - 1;
+    if (landingRows[column] === null) return false;
+    void dropInColumn(column);
+    return true;
+  });
+
+  if (!state) return null;
+
+  const mySeat = state.player_ids.indexOf(viewerId);
+  const turnPlayer = displayPlayer(snapshot, state.turn_player_id);
+  const winning = state.winning_line ?? [];
 
   return (
     <div className="mx-auto w-full max-w-[580px]">
@@ -131,7 +143,15 @@ export function ConnectFourGame({ snapshot, onAction }: GameComponentProps) {
         <div className="rounded-[32px] bg-gradient-to-b from-[#5877FA] to-[#3F5AD9] p-2.5 shadow-[0_10px_0_0_#2D43B3] ring-4 ring-white/45 sm:p-3.5">
           <div className="mb-2 grid grid-cols-7 gap-1.5 sm:gap-2.5" aria-hidden>
             {Array.from({ length: COLS }, (_, col) => (
-              <div key={col} className="flex justify-center">
+              <div key={col} className="flex flex-col items-center gap-1">
+                <Kbd
+                  className={clsx(
+                    'hidden sm:inline-grid',
+                    isMyTurn && landingRows[col] !== null ? 'text-ink' : 'opacity-45',
+                  )}
+                >
+                  {col + 1}
+                </Kbd>
                 <ChevronDown
                   className={clsx(
                     'size-5 transition sm:size-6',
@@ -160,6 +180,7 @@ export function ConnectFourGame({ snapshot, onAction }: GameComponentProps) {
                   role="gridcell"
                   onClick={() => dropInColumn(col)}
                   disabled={!canPlayColumn}
+                  aria-keyshortcuts={isMyTurn && landingRows[col] !== null ? String(col + 1) : undefined}
                   aria-label={
                     cell !== null
                       ? `Columna ${col + 1}, fila ${row + 1}, ficha de ${displayPlayer(snapshot, cell).nickname}`
@@ -204,6 +225,7 @@ export function ConnectFourGame({ snapshot, onAction }: GameComponentProps) {
       </div>
       <p className="mt-5 text-center text-sm font-semibold text-muted">
         Conecta cuatro fichas en línea: horizontal, vertical o diagonal.
+        <span className="hidden sm:inline"> Teclas 1–7 para soltar en cada columna.</span>
       </p>
     </div>
   );

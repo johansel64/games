@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { RefreshCw, Sparkles } from 'lucide-react';
+import { Dices, RefreshCw, Sparkles } from 'lucide-react';
 import type { Game } from '../../types';
 import { isAvailable } from '../../lib/games';
 import { ComingSoonCard, GameCard } from '../GameCard';
@@ -16,6 +16,7 @@ interface HomeCatalogProps {
 
 export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCatalogProps) {
   const [category, setCategory] = useState('Todos');
+  const [onlyBot, setOnlyBot] = useState(false);
 
   const available = useMemo(() => games.filter(isAvailable), [games]);
   const comingSoon = useMemo(() => games.filter((game) => !isAvailable(game)), [games]);
@@ -31,10 +32,16 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
     if (!categories.includes(category)) setCategory('Todos');
   }, [categories, category]);
 
-  const filtered = useMemo(
-    () => (category === 'Todos' ? available : available.filter((game) => game.category === category)),
-    [available, category],
-  );
+  const filtered = useMemo(() => {
+    let list = category === 'Todos' ? available : available.filter((game) => game.category === category);
+    if (onlyBot) list = list.filter((game) => game.supports_bot === true);
+    return list;
+  }, [available, category, onlyBot]);
+
+  const playRandom = () => {
+    if (filtered.length === 0) return;
+    onPlay(filtered[Math.floor(Math.random() * filtered.length)]);
+  };
 
   return (
     <section id="juegos" className="scroll-mt-20 py-14 sm:py-20">
@@ -54,11 +61,21 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
             </p>
           </div>
           {!loading && !error && available.length > 0 && (
-            <div className="flex shrink-0 items-center gap-2 text-sm font-extrabold text-muted">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 text-sm font-extrabold text-muted">
               <span className="pill bg-mint-soft text-mint-dark">{available.length} listos para jugar</span>
               {comingSoon.length > 0 && (
                 <span className="pill bg-sun-soft text-ink">{comingSoon.length} en camino</span>
               )}
+              <button
+                type="button"
+                onClick={playRandom}
+                disabled={filtered.length === 0}
+                className="btn btn-white btn-sm"
+                title="Elige un juego al azar y abre la creación de sala"
+              >
+                <Dices className="size-4 text-coral" aria-hidden />
+                Sorpréndeme
+              </button>
             </div>
           )}
         </div>
@@ -106,38 +123,83 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
 
         {!loading && !error && (
           <>
-            <div className="mt-7 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label="Filtrar juegos por categoría">
-              {categories.map((item) => {
-                const active = item === category;
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategory(item)}
-                    className={clsx(
-                      'shrink-0 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
-                      active
-                        ? 'border-ink bg-ink text-white shadow-[0_4px_0_0_rgba(43,36,64,0.2)]'
-                        : 'border-ink/10 bg-white text-muted hover:-translate-y-0.5 hover:border-ink/25 hover:text-ink',
-                    )}
-                  >
-                    {item}
-                  </button>
-                );
-              })}
+            <div className="mt-7 flex flex-wrap items-center gap-2">
+              <div
+                className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 no-scrollbar"
+                role="group"
+                aria-label="Filtrar juegos por categoría"
+              >
+                {categories.map((item) => {
+                  const active = item === category;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setCategory(item)}
+                      className={clsx(
+                        'shrink-0 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
+                        active
+                          ? 'border-ink bg-ink text-white shadow-[0_4px_0_0_rgba(43,36,64,0.2)]'
+                          : 'border-ink/10 bg-white text-muted hover:-translate-y-0.5 hover:border-ink/25 hover:text-ink',
+                      )}
+                    >
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                aria-pressed={onlyBot}
+                onClick={() => setOnlyBot((value) => !value)}
+                title="Mostrar solo juegos con modo contra la IA"
+                className={clsx(
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
+                  onlyBot
+                    ? 'border-mint bg-mint-soft text-mint-dark shadow-[0_4px_0_0_#A6E9DA]'
+                    : 'border-ink/10 bg-white text-muted hover:-translate-y-0.5 hover:border-mint/50 hover:text-mint-dark',
+                )}
+              >
+                <Sparkles className="size-4" aria-hidden />
+                Con IA
+                <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] leading-none', onlyBot ? 'bg-white/75' : 'bg-mint-soft text-mint-dark')}>
+                  {available.filter((game) => game.supports_bot === true).length}
+                </span>
+              </button>
             </div>
 
             {filtered.length > 0 ? (
-              <div key={category} className="animate-fade-in mt-6 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                key={`${category}-${onlyBot ? 'bot' : 'all'}`}
+                className="animate-fade-in mt-6 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3"
+              >
                 {filtered.map((game) => (
                   <GameCard key={game.slug} game={game} onPlay={onPlay} />
                 ))}
               </div>
             ) : (
               <div className="mt-6 rounded-3xl border-2 border-dashed border-ink/10 bg-white/70 p-10 text-center">
-                <p className="font-display text-xl font-bold">No hay juegos en esta categoría.</p>
-                <p className="mt-1 text-sm font-semibold text-muted">Prueba con otra categoría o mira todos los juegos.</p>
+                <p className="font-display text-xl font-bold">
+                  {onlyBot ? 'No hay juegos con IA en esta categoría.' : 'No hay juegos en esta categoría.'}
+                </p>
+                <p className="mt-1 text-sm font-semibold text-muted">
+                  {onlyBot
+                    ? 'Prueba con otra categoría o quita el filtro “Con IA”.'
+                    : 'Prueba con otra categoría o mira todos los juegos.'}
+                </p>
+                {(onlyBot || category !== 'Todos') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategory('Todos');
+                      setOnlyBot(false);
+                    }}
+                    className="btn btn-white btn-sm mt-4"
+                  >
+                    Ver todos los juegos
+                  </button>
+                )}
               </div>
             )}
 

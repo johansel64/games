@@ -4,7 +4,9 @@ import { Lightbulb, Puzzle, RotateCcw } from 'lucide-react';
 import type { GameComponentProps } from '../utils';
 import { displayPlayer, num } from '../utils';
 import { Avatar } from '../../components/Avatar';
+import { Kbd } from '../../components/Kbd';
 import { Spinner } from '../../components/Spinner';
+import { useGameKeys } from '../../hooks/useGameKeys';
 import { useSound } from '../../contexts/SoundContext';
 
 interface HangmanState {
@@ -109,6 +111,15 @@ function HangmanBoard({
       play('lose');
     }
   };
+
+  useGameKeys((key) => {
+    if (!isMyTurn || pending !== null || finished) return false;
+    if (!/^[a-zñ]$/.test(key)) return false;
+    const letter = LETTERS.find((item) => item.toLowerCase() === key);
+    if (!letter || guessed.has(key)) return false;
+    void guess(letter);
+    return true;
+  });
 
   const lastPlayer = state.last_action ? displayPlayer(snapshot, state.last_action.player_id) : null;
 
@@ -267,6 +278,7 @@ function HangmanBoard({
                 onClick={() => void guess(letter)}
                 disabled={used || !isMyTurn || pending !== null}
                 aria-label={`Letra ${letter}`}
+                aria-keyshortcuts={letter}
                 className={clsx(
                   'grid h-10 place-items-center rounded-xl font-display text-lg font-bold transition-all sm:h-11',
                   used
@@ -283,7 +295,12 @@ function HangmanBoard({
             );
           })}
         </div>
-        {!finished && !isMyTurn && (
+        {finished ? null : isMyTurn ? (
+          <p className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-center text-xs font-semibold text-muted">
+            <Kbd>A</Kbd>–<Kbd>Z</Kbd>
+            También puedes pulsar una letra en tu teclado físico. Si aciertas, sigues jugando.
+          </p>
+        ) : (
           <p className="mt-3 text-center text-xs font-semibold text-muted">
             <RotateCcw className="mr-1 inline size-3.5" aria-hidden />
             Cuando aciertas una letra sigues jugando; si fallas, pasa el turno.

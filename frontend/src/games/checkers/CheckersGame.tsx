@@ -94,8 +94,12 @@ export function CheckersGame({ snapshot, onAction }: GameComponentProps) {
     if (!isMyTurn || pending) return;
     const piece = state.board[index];
     if (piece && piece.p === viewerId) {
-      if (movableFrom.has(index) && selected !== index) {
-        setSelected(index);
+      if (movableFrom.has(index)) {
+        if (selected === index && state.forced_piece_index === null) {
+          setSelected(null);
+        } else {
+          setSelected(index);
+        }
         play('click');
       }
       return;
@@ -106,9 +110,10 @@ export function CheckersGame({ snapshot, onAction }: GameComponentProps) {
       const ok = await onAction('move', { from: selected, to: index });
       if (ok) play(move.capture ? 'match' : 'move');
       setPending(false);
-      if (ok && state.forced_piece_index === null) {
-        // El cambio de turno limpia la selección mediante el efecto.
-      }
+      return;
+    }
+    if (selected !== null && state.forced_piece_index === null) {
+      setSelected(null);
     }
   };
 
@@ -161,9 +166,13 @@ export function CheckersGame({ snapshot, onAction }: GameComponentProps) {
             : isMyTurn
               ? state.forced_piece_index !== null
                 ? '¡Puedes seguir comiendo! Salta de nuevo con la misma ficha.'
-                : allCaptures
-                  ? '¡Captura obligatoria! Elige una ficha resaltada y salta.'
-                  : '¡Tu turno! Toca una ficha y luego su casilla de destino.'
+                : selected !== null
+                  ? targets.length > 0
+                    ? 'Elige una casilla resaltada para mover. Toca otra vez la ficha para deseleccionarla.'
+                    : 'Esa ficha no tiene movimientos disponibles. Elige otra.'
+                  : allCaptures
+                    ? '¡Captura obligatoria! Elige una ficha resaltada y salta.'
+                    : '¡Tu turno! Toca una ficha y luego su casilla de destino.'
               : `Turno de ${turnPlayer.nickname}${turnPlayer.online ? '' : ' (desconectado)'}…`
         }
         icon={isMyTurn ? <span aria-hidden>♟️</span> : undefined}

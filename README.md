@@ -83,6 +83,13 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - La IA solo está disponible en modo individual; el lobby lo indica y bloquea otros modos mientras esté presente. El anfitrión puede quitarla en cualquier momento desde la sala de espera.
 - **Cambiar de juego sin perder la sala**: desde el lobby, desde el menú de opciones o desde la pantalla de resultados terminada, el anfitrión puede elegir otro juego. Se conservan todos los jugadores activos (y la IA y su dificultad si aplica), pero solo se habilitan los juegos compatibles con la cantidad actual de participantes: por ejemplo, con 4 jugadores se ofrecen Memoria, Trivia, Dibuja y adivina, Piedra, papel o tijera, Palabras, Ahorcado, ¿Quién soy?, Charadas o Teléfono descompuesto, y se bloquean los duelos de 2. El modal muestra primero los juegos compatibles y agrupa los no disponibles con el motivo. Al cambiar se vuelve a la sala de espera con modo individual y equipos limpios.
 
+### Etapa 7 · Más diseño y jugabilidad
+- **Cómo jugar**: botón “Cómo jugar” en la barra superior de la sala (para todos, también en móvil con icono `?`) que abre un modal con el objetivo, los pasos, los controles, la puntuación y un consejo para cada uno de los 13 juegos.
+- **Atajos de teclado con pistas visuales**: Tres en raya (teclas 1–9), Cuatro en línea (1–7 para soltar en cada columna), Piedra, papel o tijera (1–3), Trivia familiar (A–D o 1–4) y Ahorcado (letras del teclado físico, incluida Ñ). Las teclas se muestran como pequeñas teclas visuales en escritorio, con `aria-keyshortcuts`, y se ignoran cuando escribes en un campo o hay un diálogo abierto.
+- **Avisos de turno**: sonido de inicio al comenzar la partida y sonido suave cuando vuelve a tocarte; el título de la pestaña indica “¡Tu turno!”, “En partida”, “Resultados” o “Sala de espera” y se restaura al salir.
+- **Catálogo más útil**: filtro “Con IA” con contador (combinable con las categorías), botón “Sorpréndeme” que elige un juego al azar y abre la creación de sala, y estado vacío con botón para quitar filtros.
+- **Ambiente y jerarquía visual**: fondo suave con los colores del juego activo, cabecera de partida con el icono del juego, y ajustes de jugabilidad como deseleccionar fichas en Damas tocándolas de nuevo o pulsando una casilla vacía, y resaltado del último movimiento en Tres en raya.
+
 ---
 
 ## Tecnologías y versiones comprobadas (diciembre 2026)
@@ -111,11 +118,11 @@ game-hub/
 ├── frontend/                 React + TypeScript + Vite + Tailwind
 │   ├── src/
 │   │   ├── pages/            HomePage, JoinPage, RoomPage
-│   │   ├── components/       UI, sala, resultados, reacciones, modales
+│   │   ├── components/       UI, sala, resultados, reacciones, modales, GameHelpModal, Kbd
 │   │   ├── games/            13 módulos de juego + componentes de sala por equipos/torneo/liga
-│   │   ├── hooks/            useRoomState (polling), useCountdown
+│   │   ├── hooks/            useRoomState (polling), useCountdown, useGameKeys
 │   │   ├── contexts/         SoundContext, ToastContext
-│   │   ├── lib/              api, avatares, temas, sonido, perfiles, dificultad de IA
+│   │   ├── lib/              api, avatares, temas, sonido, perfiles, dificultad de IA, gameHelp
 │   │   └── types.ts
 │   └── public/
 ├── backend/                  API REST en PHP 8 sin dependencias externas

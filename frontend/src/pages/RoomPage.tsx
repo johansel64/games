@@ -9,7 +9,7 @@ import { botDifficultyLabel } from '../lib/bot';
 import { useRoomState } from '../hooks/useRoomState';
 import { useToast } from '../contexts/ToastContext';
 import { useSound } from '../contexts/SoundContext';
-import type { BotDifficulty, CustomQuestion, GameModeType, Player, Reaction, Snapshot } from '../types';
+import type { BotDifficulty, CustomQuestion, GameModeType, Player, Reaction, RoomStatus, Snapshot } from '../types';
 import { Logo } from '../components/Logo';
 import { SoundToggle } from '../components/SoundToggle';
 import { Spinner } from '../components/Spinner';
@@ -23,6 +23,7 @@ import { RoomTopBar, type RoomMenuAction } from '../components/room/RoomTopBar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QuestionModal, type QuestionPayload } from '../components/QuestionModal';
 import { ChangeGameModal } from '../components/ChangeGameModal';
+import { GameHelpModal } from '../components/GameHelpModal';
 
 type ConfirmState =
   | { type: 'kick'; player: Player }
@@ -80,6 +81,7 @@ function RoomSession({ code }: { code: string }) {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [changeGameOpen, setChangeGameOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(true);
 
   const sessionKey = snapshot?.session
@@ -94,6 +96,51 @@ function RoomSession({ code }: { code: string }) {
       setResultsVisible(true);
     }
   }, [sessionKey, snapshot]);
+
+  // Sonidos de inicio y de turno, y título de la pestaña según el estado de la partida.
+  const previousStatus = useRef<RoomStatus | null>(null);
+  const previousTurn = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!snapshot) return;
+    const status = snapshot.room.status;
+    if (previousStatus.current !== null && previousStatus.current !== 'playing' && status === 'playing') {
+      play('start');
+    }
+    previousStatus.current = status;
+    if (status !== 'playing') {
+      previousTurn.current = null;
+      return;
+    }
+    const turn = snapshot.session?.state?.turn_player_id;
+    if (typeof turn !== 'number') {
+      previousTurn.current = null;
+      return;
+    }
+    const mine = turn === snapshot.viewer.player_id;
+    if (mine && previousTurn.current === false) play('turn');
+    previousTurn.current = mine;
+  }, [snapshot, play]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    const gameName = snapshot.room.game.name;
+    const status = snapshot.room.status;
+    if (status === 'playing') {
+      const myTurn = snapshot.session?.state?.turn_player_id === snapshot.viewer.player_id;
+      document.title = myTurn ? `¡Tu turno! · ${gameName} · Game Hub` : `${gameName} · En partida · Game Hub`;
+    } else if (status === 'finished') {
+      document.title = `Resultados · ${gameName} · Game Hub`;
+    } else {
+      document.title = `${gameName} · Sala de espera · Game Hub`;
+    }
+  }, [snapshot]);
+
+  useEffect(
+    () => () => {
+      document.title = 'Game Hub · Juegos para compartir en familia';
+    },
+    [],
+  );
 
   const terminal = terminalError ?? mutationError;
 
@@ -187,14 +234,12 @@ function RoomSession({ code }: { code: string }) {
   );
 
   const handleStart = useCallback(async () => {
-    const ok = await runMutation('start', () => api.startGame(code));
-    if (ok) play('start');
-  }, [code, play, runMutation]);
+    await runMutation('start', () => api.startGame(code));
+  }, [code, runMutation]);
 
   const handleRematch = useCallback(async () => {
-    const ok = await runMutation('rematch', () => api.rematch(code));
-    if (ok) play('start');
-  }, [code, play, runMutation]);
+    await runMutation('rematch', () => api.rematch(code));
+  }, [code, runMutation]);
 
   const handleBackToLobby = useCallback(async () => {
     await runMutation('lobby', () => api.backToLobby(code));
@@ -222,9 +267,8 @@ function RoomSession({ code }: { code: string }) {
   );
 
   const handleLeagueNext = useCallback(async () => {
-    const ok = await runMutation('league-next', () => api.leagueNext(code));
-    if (ok) play('start');
-  }, [code, play, runMutation]);
+    await runMutation('league-next', () => api.leagueNext(code));
+  }, [code, runMutation]);
 
   const handleToggleBot = useCallback(
     async (enabled: boolean) => {
@@ -446,6 +490,10 @@ function RoomSession({ code }: { code: string }) {
 
   return (
     <div className="relative min-h-dvh overflow-x-hidden bg-cream">
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden>
+        <div className={clsx('absolute -left-28 top-24 size-80 rounded-full opacity-35 blur-3xl', theme.soft)} />
+        <div className={clsx('absolute -right-24 bottom-10 size-96 rounded-full opacity-30 blur-3xl', theme.soft)} />
+      </div>
       <RoomTopBar
         code={snapshot.room.code}
         status={status}
@@ -453,6 +501,7 @@ function RoomSession({ code }: { code: string }) {
         canRestart={canRestart}
         pendingAction={pendingAction}
         onAction={handleMenuAction}
+        onHelp={() => setHelpOpen(true)}
       />
 
       {reconnecting && (
@@ -489,23 +538,34 @@ function RoomSession({ code }: { code: string }) {
         ) : (
           <>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={clsx('pill', theme.soft, theme.text)}>
-                    <GameIcon className="size-3.5" aria-hidden />
-                    {game.category}
-                  </span>
-                  <span className="pill bg-white text-muted">
-                    {modeLabel}
-                    {mode.type === 'league' && mode.total > 0
-                      ? ` · Juego ${Math.min(mode.index + 1, mode.total)} de ${mode.total}`
-                      : ''}
-                  </span>
-                  <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
-                    Sala {snapshot.room.code}
-                  </span>
+              <div className="flex items-center gap-3">
+                <span
+                  className={clsx(
+                    'grid size-12 shrink-0 place-items-center rounded-[18px] shadow-[0_5px_0_0_rgba(43,36,64,0.08)] ring-1 ring-white/70 sm:size-14 sm:rounded-[20px]',
+                    theme.soft,
+                    theme.text,
+                  )}
+                  aria-hidden
+                >
+                  <GameIcon className="size-6 sm:size-7" strokeWidth={2.3} />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={clsx('pill', theme.soft, theme.text)}>
+                      {game.category}
+                    </span>
+                    <span className="pill bg-white text-muted">
+                      {modeLabel}
+                      {mode.type === 'league' && mode.total > 0
+                        ? ` · Juego ${Math.min(mode.index + 1, mode.total)} de ${mode.total}`
+                        : ''}
+                    </span>
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                      Sala {snapshot.room.code}
+                    </span>
+                  </div>
+                  <h1 className="mt-1.5 text-[30px] font-bold leading-none text-ink sm:text-4xl">{game.name}</h1>
                 </div>
-                <h1 className="mt-2 text-[30px] font-bold leading-none text-ink sm:text-4xl">{game.name}</h1>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {session && session.round_number > 1 && (
@@ -628,6 +688,8 @@ function RoomSession({ code }: { code: string }) {
         }}
         onSelect={handleChangeGame}
       />
+
+      <GameHelpModal open={helpOpen} snapshot={snapshot} onClose={() => setHelpOpen(false)} />
 
       <ConfirmDialog
         open={confirm !== null && confirmCopy !== null}

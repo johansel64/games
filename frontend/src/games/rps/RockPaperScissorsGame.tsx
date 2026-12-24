@@ -4,8 +4,10 @@ import { Clock, Lock, Timer } from 'lucide-react';
 import type { GameComponentProps } from '../utils';
 import { displayPlayer, num, strMap } from '../utils';
 import { Avatar } from '../../components/Avatar';
+import { Kbd } from '../../components/Kbd';
 import { Spinner } from '../../components/Spinner';
 import { useCountdown } from '../../hooks/useCountdown';
+import { useGameKeys } from '../../hooks/useGameKeys';
 import { useSound } from '../../contexts/SoundContext';
 
 type ChoiceKey = 'piedra' | 'papel' | 'tijera';
@@ -81,20 +83,11 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
     setPicked(null);
   }, [state?.round, state?.phase === 'choosing']);
 
-  if (!state) return null;
-
-  const finished = state.phase === 'finished';
-  const isChoosing = state.phase === 'choosing';
-  const submitted = state.submitted_player_ids ?? [];
-  const expired = isChoosing && remainingMs <= 0;
-  const totalChooseMs = Math.max(1, state.choose_ms || 30000);
-  const totalRevealMs = Math.max(1, state.reveal_ms || 3000);
-  const progress = isChoosing
-    ? Math.min(100, Math.max(0, (remainingMs / totalChooseMs) * 100))
-    : Math.min(100, Math.max(0, (remainingMs / totalRevealMs) * 100));
+  const isChoosing = state?.phase === 'choosing';
+  const expired = Boolean(isChoosing && remainingMs <= 0);
 
   const choose = async (choice: ChoiceKey) => {
-    if (pending !== null || state.you_chose || !isChoosing || expired) return;
+    if (!state || pending !== null || state.you_chose || !isChoosing || expired) return;
     setPending(choice);
     const ok = await onAction('choose', { choice });
     if (ok) {
@@ -103,6 +96,25 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
     }
     setPending(null);
   };
+
+  useGameKeys((key) => {
+    if (!state || pending !== null || state.you_chose || !isChoosing || expired) return false;
+    const shortcut: Record<string, ChoiceKey> = { '1': 'piedra', '2': 'papel', '3': 'tijera' };
+    const choice = shortcut[key];
+    if (!choice) return false;
+    void choose(choice);
+    return true;
+  });
+
+  if (!state) return null;
+
+  const finished = state.phase === 'finished';
+  const submitted = state.submitted_player_ids ?? [];
+  const totalChooseMs = Math.max(1, state.choose_ms || 30000);
+  const totalRevealMs = Math.max(1, state.reveal_ms || 3000);
+  const progress = isChoosing
+    ? Math.min(100, Math.max(0, (remainingMs / totalChooseMs) * 100))
+    : Math.min(100, Math.max(0, (remainingMs / totalRevealMs) * 100));
 
   const result = state.round_result;
   const isLastRound = state.round >= state.total_rounds;
@@ -245,17 +257,20 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
             ) : (
               <>
                 <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4">
-                  {CHOICES.map((choice) => (
+                  {CHOICES.map((choice, index) => (
                     <button
                       key={choice.key}
                       type="button"
                       disabled={pending !== null || expired}
                       onClick={() => choose(choice.key)}
+                      aria-label={choice.label}
+                      aria-keyshortcuts={String(index + 1)}
                       className={clsx(
                         'group relative flex flex-col items-center gap-2 rounded-[26px] border-2 border-ink/[0.07] bg-white px-2 py-5 shadow-[0_6px_0_0_rgba(43,36,64,0.08)] transition-all duration-200 hover:-translate-y-1.5 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-55 sm:py-7',
                         choice.hover,
                       )}
                     >
+                      <Kbd className="absolute right-3 top-3 hidden sm:inline-grid">{index + 1}</Kbd>
                       {pending === choice.key ? (
                         <span className="grid h-[52px] place-items-center sm:h-[72px]">
                           <Spinner className="size-10 text-coral" />
@@ -274,6 +289,7 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
                   {expired
                     ? 'Se acabó el tiempo de esta ronda. Espera el resultado…'
                     : 'Piedra vence a tijera · Tijera vence a papel · Papel vence a piedra'}
+                  <span className="hidden sm:inline"> · Teclas 1, 2 y 3</span>
                 </p>
               </>
             )}

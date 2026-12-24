@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { LogOut, Menu, RotateCcw, Shuffle, Users, X } from 'lucide-react';
+import { CircleHelp, LogOut, Menu, RotateCcw, Shuffle, Users, X } from 'lucide-react';
 import type { RoomStatus } from '../../types';
 import { Logo } from '../Logo';
 import { SoundToggle } from '../SoundToggle';
@@ -15,9 +15,10 @@ interface RoomTopBarProps {
   canRestart?: boolean;
   pendingAction: string | null;
   onAction: (action: RoomMenuAction) => void;
+  onHelp: () => void;
 }
 
-export function RoomTopBar({ code, status, isHost, canRestart = true, pendingAction, onAction }: RoomTopBarProps) {
+export function RoomTopBar({ code, status, isHost, canRestart = true, pendingAction, onAction, onHelp }: RoomTopBarProps) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -65,6 +66,16 @@ export function RoomTopBar({ code, status, isHost, canRestart = true, pendingAct
 
         <div className="flex items-center gap-2">
           <SoundToggle />
+          <button
+            type="button"
+            onClick={onHelp}
+            aria-label="Cómo jugar"
+            title="Cómo jugar"
+            className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink/10 bg-white/85 px-3 py-2 text-sm font-extrabold text-ink shadow-[0_3px_0_0_rgba(43,36,64,0.08)] transition hover:-translate-y-0.5 hover:bg-white active:translate-y-0"
+          >
+            <CircleHelp className="size-4 text-grape" aria-hidden />
+            <span className="hidden lg:inline">Cómo jugar</span>
+          </button>
           {isHost ? (
             <div ref={menuRef} className="relative">
               <button

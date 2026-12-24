@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Circle, X } from 'lucide-react';
 import type { GameComponentProps } from '../utils';
 import { displayPlayer } from '../utils';
 import { Avatar } from '../../components/Avatar';
+import { Kbd } from '../../components/Kbd';
 import { TurnIndicator } from '../../components/TurnIndicator';
 import { Spinner } from '../../components/Spinner';
+import { useGameKeys } from '../../hooks/useGameKeys';
 import { useSound } from '../../contexts/SoundContext';
 
 interface TicTacToeState {
@@ -26,17 +28,27 @@ export function TicTacToeGame({ snapshot, onAction }: GameComponentProps) {
   const { play } = useSound();
   const [pending, setPending] = useState<number | null>(null);
   const [shake, setShake] = useState<number | null>(null);
+  const [lastMove, setLastMove] = useState<number | null>(null);
+  const previousBoard = useRef<Array<number | null> | null>(null);
 
-  if (!state) return null;
+  useEffect(() => {
+    if (!state) return;
+    const previous = previousBoard.current;
+    if (state.board.every((cell) => cell === null)) {
+      setLastMove(null);
+    } else if (previous) {
+      const changed = state.board.findIndex((cell, index) => cell !== null && cell !== previous[index]);
+      if (changed >= 0) setLastMove(changed);
+    }
+    previousBoard.current = state.board;
+  }, [state]);
 
   const viewerId = snapshot.viewer.player_id;
-  const finished = state.phase === 'finished';
-  const isMyTurn = !finished && state.turn_player_id === viewerId;
-  const turnPlayer = displayPlayer(snapshot, state.turn_player_id);
-  const winning = state.winning_line ?? [];
+  const finished = Boolean(state && state.phase === 'finished');
+  const isMyTurn = Boolean(state && !finished && state.turn_player_id === viewerId);
 
   const handleCell = async (index: number) => {
-    if (finished || !isMyTurn || pending !== null) return;
+    if (!state || finished || !isMyTurn || pending !== null) return;
     if (state.board[index] !== null) {
       setShake(index);
       window.setTimeout(() => setShake((current) => (current === index ? null : current)), 420);
@@ -47,6 +59,18 @@ export function TicTacToeGame({ snapshot, onAction }: GameComponentProps) {
     if (ok) play('move');
     setPending(null);
   };
+
+  useGameKeys((key) => {
+    if (!state || finished || !isMyTurn || pending !== null) return false;
+    if (!/^[1-9]$/.test(key)) return false;
+    void handleCell(Number(key) - 1);
+    return true;
+  });
+
+  if (!state) return null;
+
+  const turnPlayer = displayPlayer(snapshot, state.turn_player_id);
+  const winning = state.winning_line ?? [];
 
   return (
     <div className="mx-auto w-full max-w-xl">
@@ -122,6 +146,7 @@ export function TicTacToeGame({ snapshot, onAction }: GameComponentProps) {
                 role="gridcell"
                 onClick={() => handleCell(index)}
                 disabled={finished || pending !== null}
+                aria-keyshortcuts={isMyTurn && cell === null ? String(index + 1) : undefined}
                 aria-label={
                   cellPlayer ? `Casilla ${index + 1}, ocupada por ${cellPlayer}` : `Casilla ${index + 1}, libre`
                 }
@@ -130,10 +155,14 @@ export function TicTacToeGame({ snapshot, onAction }: GameComponentProps) {
                   canPlay && 'cursor-pointer hover:-translate-y-0.5 hover:border-coral/30 hover:bg-coral-soft/45 active:translate-y-0',
                   !isMyTurn && !finished && 'cursor-default opacity-90',
                   cell !== null && 'bg-[#FFF5E6]',
+                  lastMove === index && cell !== null && !finished && 'border-coral/35 bg-coral-soft/60',
                   isWinningCell && 'win-cell border-sun bg-sun-soft',
                   shake === index && 'animate-shake border-coral/50 bg-coral-soft',
                 )}
               >
+                {cell === null && isMyTurn && !finished && pending === null && (
+                  <Kbd className="absolute left-2 top-2 hidden opacity-75 sm:inline-grid">{index + 1}</Kbd>
+                )}
                 {pending === index && <Spinner className="size-8 text-coral/70" />}
                 {cellPlayer === 'X' && pending !== index && (
                   <X
@@ -156,6 +185,7 @@ export function TicTacToeGame({ snapshot, onAction }: GameComponentProps) {
       </div>
       <p className="mt-4 text-center text-sm font-semibold text-muted">
         Consigue tres en línea: horizontal, vertical o diagonal.
+        <span className="hidden sm:inline"> También puedes usar las teclas 1–9.</span>
       </p>
     </div>
   );

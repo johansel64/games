@@ -4,8 +4,10 @@ import { Check, CheckCircle2, Clock, Timer, XCircle } from 'lucide-react';
 import type { GameComponentProps } from '../utils';
 import { displayPlayer, num, strMap } from '../utils';
 import { Avatar } from '../../components/Avatar';
+import { Kbd } from '../../components/Kbd';
 import { Spinner } from '../../components/Spinner';
 import { useCountdown } from '../../hooks/useCountdown';
+import { useGameKeys } from '../../hooks/useGameKeys';
 import { useSound } from '../../contexts/SoundContext';
 
 interface TriviaRevealAnswer {
@@ -53,14 +55,34 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
     prevPhase.current = state.phase;
   }, [state, snapshot.viewer.player_id, play]);
 
+  const phaseNow = state?.phase;
+  const isQuestionNow = phaseNow === 'question';
+  const expired = Boolean(isQuestionNow && remainingMs <= 0);
+  const hasAnswered = Boolean(isQuestionNow && state && state.your_answer !== null);
+
+  const answer = async (choice: number) => {
+    if (!state || !isQuestionNow || hasAnswered || pendingChoice !== null || expired) return;
+    setPendingChoice(choice);
+    const ok = await onAction('answer', { choice });
+    if (ok) play('move');
+    setPendingChoice(null);
+  };
+
+  useGameKeys((key) => {
+    if (!state || !state.question || !isQuestionNow || hasAnswered || pendingChoice !== null || expired) return false;
+    const shortcut: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
+    const choice = shortcut[key];
+    if (choice === undefined || choice >= state.question.options.length) return false;
+    void answer(choice);
+    return true;
+  });
+
   if (!state || !state.question) return null;
 
   const viewerId = snapshot.viewer.player_id;
   const phase = state.phase;
   const isQuestion = phase === 'question';
   const isReveal = phase === 'reveal' || phase === 'finished';
-  const expired = isQuestion && remainingMs <= 0;
-  const hasAnswered = isQuestion && state.your_answer !== null;
   const answeredIds = state.answered_player_ids ?? [];
   const options = state.question.options;
 
@@ -70,14 +92,6 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
   const isLastQuestion = state.question_index + 1 >= state.total_questions;
   const reveal = isReveal ? state.reveal : null;
   const myReveal = reveal ? strMap(reveal.answers, viewerId) : undefined;
-
-  const answer = async (choice: number) => {
-    if (!isQuestion || hasAnswered || pendingChoice !== null || expired) return;
-    setPendingChoice(choice);
-    const ok = await onAction('answer', { choice });
-    if (ok) play('move');
-    setPendingChoice(null);
-  };
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -211,6 +225,7 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
                 data-option-index={index}
                 data-correct={isReveal && isCorrect ? 'true' : undefined}
                 disabled={!isQuestion || hasAnswered || pendingChoice !== null || expired}
+                aria-keyshortcuts={`${letter} ${index + 1}`}
                 onClick={() => answer(index)}
                 className={clsx(
                   'group flex min-h-[68px] w-full items-center gap-3 rounded-[22px] border-2 px-3 py-3 text-left transition-all duration-150 disabled:cursor-default sm:px-3.5',
@@ -255,6 +270,19 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
             );
           })}
         </div>
+
+        {isQuestion && !hasAnswered && !expired && (
+          <p className="mt-4 hidden items-center justify-center gap-1.5 text-center text-[11px] font-bold text-muted/85 sm:flex">
+            Atajos de teclado: pulsa
+            <Kbd>A</Kbd>
+            <Kbd>B</Kbd>
+            <Kbd>C</Kbd>
+            <Kbd>D</Kbd>
+            o
+            <Kbd>1</Kbd>–<Kbd>4</Kbd>
+            para responder.
+          </p>
+        )}
 
         {isQuestion && hasAnswered && (
           <div className="animate-pop-in mt-4 flex items-center justify-center gap-2 rounded-2xl bg-mint-soft/50 px-4 py-3 text-center text-sm font-extrabold text-[#0E7562]">

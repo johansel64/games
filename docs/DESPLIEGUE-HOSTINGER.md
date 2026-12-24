@@ -64,7 +64,7 @@ Después del `deploy:git`:
 
 ### Cambios de base de datos
 
-> La etapa de IA (con niveles de dificultad) y cambio de juego no necesita migración: reutiliza `rooms.settings` (`bot_player_id` y `bot_difficulty`) y las columnas de modos existentes. El catálogo ahora marca `supports_bot` desde el código.
+> Las etapas de IA (con niveles de dificultad), cambio de juego y diseño/jugabilidad no necesitan migración: la primera reutiliza `rooms.settings` (`bot_player_id` y `bot_difficulty`) y la etapa de diseño es solo frontend (atajos, ayuda, sonidos de turno y catálogo). El catálogo marca `supports_bot` desde el código.
 
 El despliegue Git solo reemplaza archivos. Si una versión futura modifica el esquema, importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo, pero **no añade columnas nuevas a tablas existentes**: para la etapa de modos hay que aplicar `backend/database/migrations/20261224_modes.sql` (`rooms.mode`, `rooms.mode_config`, `rooms.settings`, `room_players.team`) y luego reimportar `schema.sql` para actualizar el catálogo a 13 juegos. En una instalación nueva basta con `schema.sql`.
 
@@ -168,7 +168,7 @@ Prueba manual recomendada:
 2. Crear una sala desde el celular y compartir el enlace por WhatsApp.
 3. Entrar desde otro dispositivo con el enlace y con el código manual.
 4. Jugar una partida completa, pedir revancha y volver a la sala.
-5. Probar los 13 juegos (incluidos Ahorcado, Charadas, Teléfono descompuesto y ¿Quién soy?), los modos por equipos, torneo y liga, el modo solo contra la IA con sus niveles Fácil/Normal/Difícil y el cambio de juego sin perder la sala.
+5. Probar los 13 juegos (incluidos Ahorcado, Charadas, Teléfono descompuesto y ¿Quién soy?), los modos por equipos, torneo y liga, el modo solo contra la IA con sus niveles Fácil/Normal/Difícil, el cambio de juego sin perder la sala, el modal “Cómo jugar”, el filtro “Con IA”, “Sorpréndeme” y los atajos de teclado.
 
 ---
 
