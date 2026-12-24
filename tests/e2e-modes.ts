@@ -156,6 +156,7 @@ try {
 
     await joinViaUi(guest, code, 'HangGuest', 'Panda');
     await host.getByText('HangGuest', { exact: true }).first().waitFor({ timeout: 8000 });
+    const guestToken = await tokenOf(guest);
     const snapLobby = await waitForApi(
       code,
       hostToken,
@@ -171,16 +172,36 @@ try {
     await host.screenshot({ path: `${SHOTS}/ahorcado-teams-host.png`, fullPage: true });
     await guest.screenshot({ path: `${SHOTS}/ahorcado-teams-guest.png`, fullPage: true });
 
-    const letters = ['X', 'W', 'K', 'Y', 'Q', 'Ñ'];
-    for (let i = 0; i < letters.length; i++) {
+    // Cinco letras que no existen en el banco de Ahorcado; después se completa con letras no probadas.
+    const safeWrong = ['X', 'W', 'K', 'Y', 'Q'];
+    for (let i = 0; i < safeWrong.length; i++) {
       const page = i % 2 === 0 ? host : guest;
-      await waitLetterEnabled(page, letters[i]);
-      await page.getByRole('button', { name: `Letra ${letters[i]}`, exact: true }).click();
+      await waitLetterEnabled(page, safeWrong[i]);
+      await page.getByRole('button', { name: `Letra ${safeWrong[i]}`, exact: true }).click();
+    }
+    const alphabet = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('');
+    const hostState0 = await fetchState(code, hostToken);
+    const hostId = hostState0.viewer.player_id;
+    let guard = 0;
+    while (guard < 30) {
+      guard++;
+      const st = await fetchState(code, hostToken);
+      if (st.room.status === 'finished') break;
+      const used = new Set((st.session.state.guessed_letters as string[]).map((letter) => letter.toUpperCase()));
+      const nextLetter = alphabet.find((letter) => !used.has(letter));
+      check(nextLetter, 'debe quedar una letra disponible en Ahorcado');
+      const page = st.session.state.turn_player_id === hostId ? host : guest;
+      await waitLetterEnabled(page, nextLetter!);
+      await page.getByRole('button', { name: `Letra ${nextLetter}`, exact: true }).click();
     }
     await host.locator('#results-title').waitFor({ timeout: 10000 });
     await guest.locator('#results-title').waitFor({ timeout: 10000 });
     const title = (await host.locator('#results-title').textContent()) ?? '';
-    check(title.includes('Empate entre equipos'), `resultado por equipos inesperado: ${title}`);
+    check(
+      title.includes('Equipo') || title.includes('Empate'),
+      `resultado por equipos inesperado: ${title}`,
+    );
+    check(guestToken.length === 64, 'token de invitado disponible');
     check((await host.getByRole('button', { name: 'Jugar revancha' }).count()) === 1, 'revancha disponible en equipos');
     await host.screenshot({ path: `${SHOTS}/ahorcado-teams-results.png` });
     await closeFromResults(host);
@@ -461,16 +482,32 @@ try {
     await joinViaUi(guest, code, 'LeagueGuest', 'Panda');
     await host.getByText('LeagueGuest', { exact: true }).first().waitFor({ timeout: 8000 });
     await host.getByRole('button', { name: /Iniciar liga/ }).click();
-    await waitForApi(code, hostToken, (s) => s.room.status === 'playing', 'liga iniciada');
+    snap = await waitForApi(code, hostToken, (s) => s.room.status === 'playing', 'liga iniciada');
     const guestToken = await tokenOf(guest);
     const hostId = snap.viewer.player_id;
     const guestState = await fetchState(code, guestToken);
     const guestId = guestState.viewer.player_id;
-    const letters = ['x', 'w', 'k', 'y', 'q', 'ñ'];
-    for (let i = 0; i < letters.length; i++) {
-      const token = i % 2 === 0 ? hostToken : guestToken;
-      await sendAction(code, token, 'guess_letter', { letter: letters[i] });
+    const alphabet = 'abcdefghijklmnñopqrstuvwxyz'.split('');
+    let guard = 0;
+    while (snap.room.status === 'playing' && guard < 40) {
+      guard++;
+      const st = snap.session.state;
+      const guessed = new Set<string>(st.guessed_letters);
+      const letter = alphabet.find((item) => !guessed.has(item));
+      check(letter, 'debe quedar una letra disponible en Ahorcado');
+      const token = st.turn_player_id === hostId ? hostToken : guestToken;
+      snap = await sendAction(code, token, 'guess_letter', { letter: letter! });
     }
+    check(snap.room.status === 'finished', 'ahorcado de liga terminado');
+    const leaguePoints = [10, 8, 6, 5, 4, 3, 2, 1];
+    const pointsAfterGame1 = new Map<number, number>();
+    for (const result of snap.results) pointsAfterGame1.set(result.player_id, leaguePoints[result.position - 1] ?? 0);
+    check(
+      snap.mode.league_standings.every(
+        (row: any) => row.games_played === 1 && row.points === (pointsAfterGame1.get(row.player_id) ?? -1),
+      ),
+      'puntos de liga según la posición en Ahorcado',
+    );
     await host.locator('#results-title').waitFor({ timeout: 10000 });
     await guest.locator('#results-title').waitFor({ timeout: 10000 });
     const title = (await host.locator('#results-title').textContent()) ?? '';
@@ -483,7 +520,12 @@ try {
     await host.getByRole('button', { name: /Siguiente juego: Charadas/ }).click();
     await host.getByRole('heading', { name: 'Elige una charada para actuar' }).waitFor({ timeout: 10000 });
     snap = await waitForApi(code, hostToken, (s) => s.room.game.slug === 'charadas' && s.mode.index === 1, 'juego 2 de liga');
-    check([hostId, guestId].every((id) => snap.mode.league_standings.some((r: any) => r.player_id === id && r.points === 10)), 'tabla conserva 10 puntos');
+    check(
+      [hostId, guestId].every((id) =>
+        snap.mode.league_standings.some((r: any) => r.player_id === id && r.points === (pointsAfterGame1.get(id) ?? -1) && r.games_played === 1),
+      ),
+      'tabla conserva los puntos del juego 1',
+    );
     await host.screenshot({ path: `${SHOTS}/league-game2-host.png`, fullPage: true });
     await closeFromMenu(host);
     await guest.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });

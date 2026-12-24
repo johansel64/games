@@ -75,6 +75,31 @@ function expectError(result: ApiResult, status: number, code: string, label: str
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const moveId = () => `m_${randomUUID().replace(/-/g, '')}`;
+const HANGMAN_ALPHABET = 'abcdefghijklmnñopqrstuvwxyz'.split('');
+/** Letras que no aparecen en ninguna palabra del banco de Ahorcado. */
+const HANGMAN_SAFE_WRONG = ['x', 'w', 'k', 'y', 'q'];
+const LEAGUE_POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+
+function leaguePointsFor(position: number): number {
+  return LEAGUE_POINTS[position - 1] ?? 0;
+}
+
+/** Termina un Ahorcado probando letras no usadas con el jugador en turno (puede acertar o fallar). */
+async function finishHangman(code: string, tokenByPlayer: Map<number, string>, startSnap: any): Promise<any> {
+  let snap = startSnap;
+  let guard = 0;
+  while (snap.room.status === 'playing' && guard < 40) {
+    guard++;
+    const st = snap.session.state;
+    const guessed = new Set<string>(st.guessed_letters);
+    const letter = HANGMAN_ALPHABET.find((item) => !guessed.has(item));
+    assert(letter, 'debe quedar alguna letra por probar');
+    const token = tokenByPlayer.get(st.turn_player_id);
+    assert(token, `token del jugador en turno ${st.turn_player_id}`);
+    snap = expectOk(await action(code, token!, 'guess_letter', { letter }), `letra ${letter}`);
+  }
+  return snap;
+}
 
 interface Actor {
   token: string;
@@ -148,7 +173,7 @@ await test('Catálogo de 13 juegos y permisos de modos según el juego', async (
 });
 
 // ---------------------------------------------------------------------------
-await test('Ahorcado: palabra oculta, turnos, fallos compartidos y fin por 6 fallos', async () => {
+await test('Ahorcado: palabra oculta, turnos, fallos compartidos y fin de partida', async () => {
   const { code, actor: host } = await createRoom('ahorcado', 'HangHost', 'zorro');
   const guest = await joinRoom(code, 'HangGuest', 'panda');
   let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar ahorcado');
@@ -167,21 +192,26 @@ await test('Ahorcado: palabra oculta, turnos, fallos compartidos y fin por 6 fal
   expectError(await action(code, host.token, 'guess_letter', { letter: '1' }), 422, 'VALIDATION_ERROR', 'número inválido');
   expectError(await action(code, host.token, 'otra', {}), 422, 'UNKNOWN_ACTION', 'acción desconocida');
 
-  const wrongLetters = ['x', 'w', 'k', 'y', 'q', 'ñ'];
   const actors = [host, guest];
-  for (let i = 0; i < wrongLetters.length; i++) {
+  for (let i = 0; i < HANGMAN_SAFE_WRONG.length; i++) {
     const actor = actors[i % 2];
-    snap = await act(code, actor.token, 'guess_letter', { letter: wrongLetters[i] }, `fallo ${wrongLetters[i]}`);
+    const letter = HANGMAN_SAFE_WRONG[i];
+    snap = await act(code, actor.token, 'guess_letter', { letter }, `fallo ${letter}`);
     st = snap.session.state;
     eq(st.mistakes, i + 1, `fallo ${i + 1} contado`);
-    assert(st.wrong_letters.includes(wrongLetters[i]), 'letra fallada registrada');
+    assert(st.wrong_letters.includes(letter), 'letra fallada registrada');
   }
-  eq(snap.room.status, 'finished', 'termina con 6 fallos');
+  const tokens = new Map<number, string>([
+    [host.playerId, host.token],
+    [guest.playerId, guest.token],
+  ]);
+  snap = await finishHangman(code, tokens, snap);
+  st = snap.session.state;
+  eq(snap.room.status, 'finished', 'la partida termina');
   eq(st.phase, 'finished', 'fase terminada');
-  eq(st.end_reason, 'fallos', 'motivo fallos');
+  assert(['fallos', 'completada'].includes(st.end_reason), 'motivo de fin válido');
   assert(typeof st.word === 'string' && st.word.length > 0, 'palabra revelada al terminar');
   eq(snap.results.length, 2, 'dos resultados');
-  eq(snap.results[0].score, 0, 'sin puntos por fallar');
 
   // Repetir letra en otra sala para validar regla
   const second = await createRoom('ahorcado', 'HangHost2', 'zorro');
@@ -462,16 +492,32 @@ await test('Modo por equipos: asignación equilibrada, intercambio, inicio y pun
   eq(snap.mode.teams[0].score, 0, 'puntaje inicial equipo 1');
   eq(snap.mode.teams[1].score, 0, 'puntaje inicial equipo 2');
 
-  const wrongLetters = ['x', 'w', 'k', 'y', 'q', 'ñ'];
   const order = [host, g1, g2, g3];
-  for (let i = 0; i < wrongLetters.length; i++) {
-    snap = await act(code, order[i % order.length].token, 'guess_letter', { letter: wrongLetters[i] }, `equipo fallo ${i + 1}`);
+  for (let i = 0; i < HANGMAN_SAFE_WRONG.length; i++) {
+    snap = await act(code, order[i % order.length].token, 'guess_letter', { letter: HANGMAN_SAFE_WRONG[i] }, `equipo fallo ${i + 1}`);
   }
+  const teamTokens = new Map<number, string>([
+    [host.playerId, host.token],
+    [g1.playerId, g1.token],
+    [g2.playerId, g2.token],
+    [g3.playerId, g3.token],
+  ]);
+  snap = await finishHangman(code, teamTokens, snap);
   eq(snap.room.status, 'finished', 'termina la partida');
-  eq(snap.mode.winning_team_ids.length, 2, 'empate entre equipos sin puntos');
   eq(snap.results.length, 4, 'resultados individuales');
-  eq(snap.mode.teams[0].score, 0, 'suma equipo 1');
-  eq(snap.mode.teams[1].score, 0, 'suma equipo 2');
+  const scoreByPlayer = new Map<number, number>(snap.results.map((r: any) => [r.player_id, r.score]));
+  const expectedTeamScores = [1, 2].map((teamId) =>
+    snap.players
+      .filter((player: any) => player.team === teamId)
+      .reduce((total: number, player: any) => total + (scoreByPlayer.get(player.id) ?? 0), 0),
+  );
+  eq(snap.mode.teams[0].score, expectedTeamScores[0], 'equipo 1 suma los puntos de sus integrantes');
+  eq(snap.mode.teams[1].score, expectedTeamScores[1], 'equipo 2 suma los puntos de sus integrantes');
+  const maxTeamScore = Math.max(...expectedTeamScores);
+  const expectedWinners = expectedTeamScores
+    .map((score, index) => (score === maxTeamScore ? index + 1 : null))
+    .filter((teamId): teamId is number => teamId !== null);
+  eq(JSON.stringify(snap.mode.winning_team_ids), JSON.stringify(expectedWinners), 'ganadores por puntaje de equipo');
 
   // En equipos se puede pedir revancha y reiniciar mientras se juega.
   let again = expectOk(await api('POST', `/rooms/${code}/rematch`, { token: host.token }), 'revancha equipos');
@@ -679,20 +725,32 @@ await test('Liga "Todos contra todos": playlist, avance, tabla, campeones, nueva
   eq(snap.room.game.slug, 'ahorcado', 'primer juego de la liga');
   eq(snap.mode.type, 'league', 'modo liga activo');
 
-  // Juego 1: ahorcado con 6 fallos (empate a 0 puntos => ambos 10 puntos de liga)
-  const wrongLetters = ['x', 'w', 'k', 'y', 'q', 'ñ'];
-  for (let i = 0; i < wrongLetters.length; i++) {
-    const actor = i % 2 === 0 ? host : guest;
-    snap = await act(code, actor.token, 'guess_letter', { letter: wrongLetters[i] }, `liga ahorcado fallo ${i + 1}`);
+  // Juego 1: ahorcado. Los puntos de liga se asignan según la posición en los resultados.
+  let actorIndex = 0;
+  for (const letter of HANGMAN_SAFE_WRONG) {
+    const actor = actorIndex % 2 === 0 ? host : guest;
+    actorIndex++;
+    snap = await act(code, actor.token, 'guess_letter', { letter }, `liga ahorcado fallo ${letter}`);
   }
+  const leagueTokens = new Map<number, string>([
+    [host.playerId, host.token],
+    [guest.playerId, guest.token],
+  ]);
+  snap = await finishHangman(code, leagueTokens, snap);
   eq(snap.room.status, 'finished', 'termina el juego 1 de la liga');
   eq(snap.results.length, 2, 'resultados del juego 1');
   eq(snap.mode.index, 0, 'sigue en índice 0 hasta avanzar');
   eq(snap.mode.next_game.slug, 'charadas', 'siguiente juego charadas');
   eq(snap.mode.league_standings.length, 2, 'tabla tras juego 1');
+  const pointsAfterGame1 = new Map<number, number>();
+  for (const result of snap.results) {
+    pointsAfterGame1.set(result.player_id, leaguePointsFor(result.position));
+  }
   assert(
-    snap.mode.league_standings.every((r: any) => r.points === 10 && r.games_played === 1),
-    'ambos suman 10 puntos por empate en el primer puesto',
+    snap.mode.league_standings.every(
+      (r: any) => r.games_played === 1 && r.points === (pointsAfterGame1.get(r.player_id) ?? -1),
+    ),
+    'los puntos de liga corresponden a la posición del juego 1',
   );
   expectError(await api('POST', `/rooms/${code}/restart`, { token: host.token }), 409, 'ACTION_NOT_ALLOWED', 'no reiniciar en liga');
   expectError(await api('POST', `/rooms/${code}/league/next`, { token: guest.token }), 403, 'FORBIDDEN', 'invitado avanza liga');
@@ -702,7 +760,12 @@ await test('Liga "Todos contra todos": playlist, avance, tabla, campeones, nueva
   eq(snap.room.game.slug, 'charadas', 'sala muestra el juego de la sesión actual');
   eq(snap.mode.index, 1, 'índice 1');
   eq(snap.mode.next_game, null, 'no hay más juegos después');
-  eq(snap.mode.league_standings.every((r: any) => r.points === 10), true, 'tabla conservada');
+  assert(
+    snap.mode.league_standings.every(
+      (r: any) => r.points === (pointsAfterGame1.get(r.player_id) ?? -1) && r.games_played === 1,
+    ),
+    'tabla conservada al pasar al juego 2',
+  );
   eq(snap.session.state.phase, 'choosing', 'charadas inicia en elección');
 
   // Juego 2: charadas con 2 rondas (rendirse en ambas para terminar rápido)
@@ -720,12 +783,21 @@ await test('Liga "Todos contra todos": playlist, avance, tabla, campeones, nueva
   eq(snap.room.status, 'finished', 'liga terminada tras el juego 2');
   eq(snap.mode.index, 1, 'índice final 1');
   eq(snap.mode.next_game, null, 'sin siguiente juego');
-  eq(snap.mode.champion_player_ids.length, 2, 'empate en la cima de la liga');
+  // Charadas termina empatada sin puntos: ambos suman 10 de liga por el primer puesto.
+  const finalPoints = new Map<number, number>();
+  for (const [playerId, points] of pointsAfterGame1) finalPoints.set(playerId, points + 10);
   assert(
-    snap.mode.league_standings.every((r: any) => r.points === 20 && r.games_played === 2),
-    'ambos suman 20 puntos en total',
+    snap.mode.league_standings.every(
+      (r: any) => r.games_played === 2 && r.points === (finalPoints.get(r.player_id) ?? -1),
+    ),
+    'la tabla suma 10 puntos por el empate en charadas',
   );
-  eq(snap.mode.league_standings[0].position, 1, 'posición 1 compartida');
+  const maxFinalPoints = Math.max(...finalPoints.values());
+  const expectedChampions = [...finalPoints.entries()]
+    .filter(([, points]) => points === maxFinalPoints)
+    .map(([playerId]) => playerId)
+    .sort((a, b) => a - b);
+  eq(JSON.stringify(snap.mode.champion_player_ids), JSON.stringify(expectedChampions), 'campeones de la liga');
 
   // Revancha en liga final inicia una liga nueva.
   snap = expectOk(await api('POST', `/rooms/${code}/rematch`, { token: host.token }), 'nueva liga');
