@@ -174,10 +174,21 @@ try {
 
     // Cinco letras que no existen en el banco de Ahorcado; después se completa con letras no probadas.
     const safeWrong = ['X', 'W', 'K', 'Y', 'Q'];
+    const waitLetterProcessed = async (letter: string): Promise<void> => {
+      await waitForApi(
+        code,
+        hostToken,
+        (s) =>
+          s.room.status === 'finished' ||
+          ((s.session?.state?.guessed_letters ?? []) as string[]).includes(letter.toLowerCase()),
+        `letra ${letter} procesada`,
+      );
+    };
     for (let i = 0; i < safeWrong.length; i++) {
       const page = i % 2 === 0 ? host : guest;
       await waitLetterEnabled(page, safeWrong[i]);
       await page.getByRole('button', { name: `Letra ${safeWrong[i]}`, exact: true }).click();
+      await waitLetterProcessed(safeWrong[i]);
     }
     const alphabet = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('');
     const hostState0 = await fetchState(code, hostToken);
@@ -193,6 +204,7 @@ try {
       const page = st.session.state.turn_player_id === hostId ? host : guest;
       await waitLetterEnabled(page, nextLetter!);
       await page.getByRole('button', { name: `Letra ${nextLetter}`, exact: true }).click();
+      await waitLetterProcessed(nextLetter!);
     }
     await host.locator('#results-title').waitFor({ timeout: 10000 });
     await guest.locator('#results-title').waitFor({ timeout: 10000 });
