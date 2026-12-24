@@ -265,6 +265,120 @@ final class GuessWhoEngine extends AbstractGame
         return $state;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if (($state['phase'] ?? '') === 'finished' || (int) ($state['turn_player_id'] ?? 0) !== $botPlayerId) {
+            return null;
+        }
+        $candidates = $this->botCandidates($state, $botPlayerId);
+        if ($state['phase'] === 'deciding') {
+            if (count($candidates) === 1) {
+                $candidate = reset($candidates);
+                if (is_array($candidate)) {
+                    return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
+                }
+            }
+            return ['type' => 'pass'];
+        }
+        if ($state['phase'] !== 'asking') {
+            return null;
+        }
+        $asked = [];
+        foreach ($state['history'] as $event) {
+            if (($event['player_id'] ?? null) === $botPlayerId && ($event['type'] ?? '') === 'question') {
+                $asked[(string) ($event['question_id'] ?? '')] = true;
+            }
+        }
+        if (count($candidates) === 1) {
+            $candidate = reset($candidates);
+            if (is_array($candidate)) {
+                return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
+            }
+        }
+        $bestQuestion = null;
+        $bestScore = 0;
+        foreach (self::QUESTIONS as $question) {
+            if (isset($asked[$question['id']])) {
+                continue;
+            }
+            $trueCount = 0;
+            $falseCount = 0;
+            foreach ($candidates as $candidate) {
+                if (($candidate[$question['attribute']] ?? null) === $question['value']) {
+                    $trueCount++;
+                } else {
+                    $falseCount++;
+                }
+            }
+            if ($trueCount === 0 || $falseCount === 0) {
+                continue;
+            }
+            $score = min($trueCount, $falseCount) * 100 - abs($trueCount - $falseCount);
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestQuestion = $question;
+            }
+        }
+        if ($bestQuestion !== null) {
+            return ['type' => 'ask', 'question_id' => $bestQuestion['id']];
+        }
+        if ($candidates !== []) {
+            $candidate = reset($candidates);
+            if (is_array($candidate)) {
+                return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
+            }
+        }
+        return ['type' => 'pass'];
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     * @return array<int, array{id:int,name:string,skin:string,hair:string,accessory:string}>
+     */
+    private function botCandidates(array $state, int $botPlayerId): array
+    {
+        $candidates = [];
+        foreach (self::CHARACTERS as $character) {
+            $candidates[(int) $character['id']] = $character;
+        }
+        $questions = [];
+        foreach (self::QUESTIONS as $question) {
+            $questions[$question['id']] = $question;
+        }
+        foreach ($state['history'] as $event) {
+            if (($event['player_id'] ?? null) !== $botPlayerId) {
+                continue;
+            }
+            $type = $event['type'] ?? '';
+            if ($type === 'question') {
+                $question = $questions[$event['question_id'] ?? ''] ?? null;
+                if ($question === null) {
+                    continue;
+                }
+                $answer = (bool) ($event['answer'] ?? false);
+                foreach ($candidates as $id => $candidate) {
+                    $matches = ($candidate[$question['attribute']] ?? null) === $question['value'];
+                    if ($matches !== $answer) {
+                        unset($candidates[$id]);
+                    }
+                }
+            } elseif ($type === 'guess' && ($event['correct'] ?? false) === false) {
+                unset($candidates[(int) ($event['character_id'] ?? 0)]);
+            }
+        }
+        if ($candidates === []) {
+            foreach (self::CHARACTERS as $character) {
+                $candidates[(int) $character['id']] = $character;
+            }
+        }
+        return $candidates;
+    }
+
     public function results(array $state): array
     {
         /** @var list<int> $ids */

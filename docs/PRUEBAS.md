@@ -50,6 +50,14 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - **Torneo**: 4 jugadores, llaves, espectadores, avance automático, campeón, “jugar otro torneo”; walkover por salida en llave futura y en partido en curso; torneo de 8 con cuartos, semifinales y final.
   - **Liga**: validaciones de playlist, avance con `/league/next`, tabla con puntos por posición, overlay intermedio, campeones, nueva liga y rechazo por cantidad de jugadores incompatible.
 - **`tests/new-engines.php`** (85 comprobaciones unitarias): Ahorcado (aciertos, bonus, turnos, abandono), Charadas (privacidad, puntos, tiempo agotado, rendición, salida), Teléfono descompuesto (pasos, validaciones, rellenos por tiempo, salida), ¿Quién soy? (4 categorías con combinaciones de atributos únicas y todas las respuestas cubiertas por preguntas, candidatos, bloqueo, puntaje, tiempo) y reglas de modos.
+- **`tests/api-bot-game-change.ts`** (6 pruebas adicionales de IA y cambio de juego):
+  - Catálogo con `supports_bot` (9 juegos compatibles) y rechazo de crear sala con IA en juego no compatible.
+  - Crear sala solo con IA en Tres en raya, jugar hasta el final (la IA responde automáticamente), resultados y revancha.
+  - Polling activa la elección de la IA en Piedra, papel o tijera.
+  - Agregar/quitar IA en el lobby, permisos, sala llena, bloqueo de expulsión de la IA, bloqueo de modo distinto de individual y de cambio a juego sin IA.
+  - Cambiar de juego con 4 jugadores: respeta mínimos/máximos (Tres en raya rechazado), conserva ids y permite ¿Quién soy?, Memoria y Teléfono descompuesto.
+  - Cambiar de juego tras terminar una partida, bloqueo durante partida en curso y limpieza de modo/equipos al cambiar.
+- **`tests/bot-engines.php`** (38 comprobaciones unitarias de IA): estrategia de los 9 motores compatibles (Tres en raya bloquea y gana, Cuatro en línea bloquea/remata, Damas prioriza captura, RPS elige opción válida, Memoria recuerda cartas vistas, Adivina quién completa una partida preguntando y acusando, Palabras encadenadas usa el diccionario, Ahorcado propone letras válidas y Trivia responde opciones válidas).
 
 ### Preparar el entorno de pruebas
 
@@ -91,9 +99,9 @@ Cubren la API real contra PHP + MySQL, sin mocks:
    bun run test:api
    ```
 
-Duración aproximada: ~130 s (incluye esperas reales de temporizadores de trivia, palabras encadenadas, memoria, charadas y liga).
+Duración aproximada: ~140 s (incluye esperas reales de temporizadores de trivia, palabras encadenadas, memoria, charadas y liga).
 
-**Resultado de la entrega: 27/27 pruebas de API aprobadas + 18/18 comprobaciones unitarias de Damas + 85/85 comprobaciones unitarias de los motores nuevos.** (`bun run test:api` ejecuta las 11 pruebas base, las 4 de la etapa anterior, las 12 de juegos nuevos y modos, y ambas suites unitarias PHP).
+**Resultado de la entrega: 33/33 pruebas de API aprobadas + 141/141 comprobaciones unitarias PHP (18 Damas + 85 motores nuevos + 38 IA).** (`bun run test:api` ejecuta las 11 pruebas base, las 4 de la etapa anterior, las 12 de juegos nuevos y modos, las 6 de IA y cambio de juego, y las tres suites unitarias PHP).
 
 ---
 
@@ -127,8 +135,9 @@ Archivos:
 | `tests/e2e-new-games.ts` | **Damas** (captura real entre dos dispositivos, captura obligatoria y abandono); **Adivina quién** (tachar/destacar tarjetas, descartes privados, pregunta con respuesta automática, acusación fallida, pase de turno y acusación correcta); **Dibuja y adivina** (elegir palabra, dibujar un trazo real en el canvas con ratón, color y grosor, deshacer, intento fallido y acierto del invitado, revelado y paso de ronda); **Palabras encadenadas** (palabra inválida, cadena agua → avión → sugerencia, puntajes y cambio de turno). |
 | `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla "Te quedaste fuera de la sala", cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
 | `tests/e2e-modes.ts` | **Ahorcado por equipos** (modo en lobby, asignación, marcador, teclado, empate y revancha); **Charadas** (elegir, actuar, fallo y acierto); **Teléfono descompuesto** (frase inicial, dibujo real en canvas, interpretación, segundo dibujo, cadena revelada de 5 pasos y barra inline sin overlay); **¿Quién soy?** (categoría Trabajos, preguntas, candidato único, acusación y 100 puntos); **Torneo** con 4 jugadores (llave visible, aviso de espectador, avance automático hasta campeón y “Jugar otro torneo”); **Liga** (playlist editable, fin del juego 1, tabla intermedia, “Siguiente juego: Charadas” y juego 2 activo). |
+| `tests/e2e-bot-change.ts` | **Jugar solo contra la IA** en Tres en raya desde el modal de creación (checkbox, lobby con IA, partida completa con respuestas automáticas del bot, resultados con insignia IA y botón “Cambiar de juego”); **cambio de juego desde resultados** a Cuatro en línea conservando la IA; **agregar/quitar IA** en el lobby de Ahorcado; **cambio de juego con 4 jugadores** desde Trivia a Memoria, verificando que los juegos incompatibles quedan deshabilitados y que los 4 jugadores se conservan. |
 
-**Resultado de la entrega:** los 6 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
+**Resultado de la entrega:** los 7 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
 
 ### Prueba del artefacto de producción
 
@@ -144,7 +153,7 @@ hostinger-sim/
 
 Se sirvió con PHP en el puerto 8002 y se ejecutaron los 4 archivos E2E con `APP_URL=http://127.0.0.1:8002`: **todos pasaron**. También se verificó `/api/health`, la carga de una ruta SPA directa (`/sala/CODIGO`) y la descarga del bundle JS.
 
-GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (27 pruebas de API + 18 comprobaciones unitarias de Damas + 85 unitarias de los motores nuevos) contra un servicio MySQL 8.4.
+GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (33 pruebas de API + 141 comprobaciones unitarias PHP) contra un servicio MySQL 8.4.
 
 > La prueba con `router-sim.php` reproduce el comportamiento de `.htaccess`; no sustituye una verificación final en el hosting real una vez publicado el dominio.
 
@@ -197,13 +206,14 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | Comprobación | Resultado |
 |---|---|
 | `bun run check` (lint PHP + TypeScript + build Vite) | Aprobado |
-| `bun run test:api` contra `gamehub_test` | **27/27 API + 18/18 unitarias de Damas + 85/85 unitarias de motores nuevos** |
+| `bun run test:api` contra `gamehub_test` | **33/33 API + 18/18 unitarias de Damas + 85/85 unitarias de motores nuevos + 38/38 unitarias de IA** |
 | `tests/e2e-home-join.ts` | Aprobado |
 | `tests/e2e-tictactoe.ts` | Aprobado |
 | `tests/e2e-other-games.ts` (4 juegos) | Aprobado |
 | `tests/e2e-new-games.ts` (Damas, Adivina quién, Dibuja y adivina, Palabras encadenadas) | Aprobado |
 | `tests/e2e-social.ts` | Aprobado |
 | `tests/e2e-modes.ts` (4 juegos nuevos + equipos, torneo y liga) | Aprobado |
+| `tests/e2e-bot-change.ts` (IA, jugar solo, cambio de juego con 2 y 4 jugadores) | Aprobado |
 | E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado (versión anterior; el artefacto actual se validó en el sitio real) |
 | Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, canvas compacto, modal y lobby) |
 | Publicación en Hostinger real (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado** — https://cuddly-ghostwhite-deer-47.hostingersite.com |

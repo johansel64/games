@@ -64,6 +64,8 @@ Después del `deploy:git`:
 
 ### Cambios de base de datos
 
+> La etapa de IA y cambio de juego no necesita migración: reutiliza `rooms.settings` (`bot_player_id`) y las columnas de modos existentes. El catálogo ahora marca `supports_bot` desde el código.
+
 El despliegue Git solo reemplaza archivos. Si una versión futura modifica el esquema, importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo, pero **no añade columnas nuevas a tablas existentes**: para la etapa de modos hay que aplicar `backend/database/migrations/20261224_modes.sql` (`rooms.mode`, `rooms.mode_config`, `rooms.settings`, `room_players.team`) y luego reimportar `schema.sql` para actualizar el catálogo a 13 juegos. En una instalación nueva basta con `schema.sql`.
 
 ---

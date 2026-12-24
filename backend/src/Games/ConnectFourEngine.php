@@ -161,6 +161,158 @@ final class ConnectFourEngine extends AbstractGame
         return $rows;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
+            return null;
+        }
+        $ids = $state['player_ids'];
+        $opponentId = (int) ($this->withoutPlayer($ids, $botPlayerId)[0] ?? 0);
+        $board = $state['board'];
+        $columnOrder = [3, 2, 4, 1, 5, 0, 6];
+        $bestScore = -PHP_INT_MAX;
+        $bestColumn = null;
+        foreach ($columnOrder as $column) {
+            $row = $this->firstEmptyRow($board, $column);
+            if ($row === null) {
+                continue;
+            }
+            $index = $row * self::COLS + $column;
+            $board[$index] = $botPlayerId;
+            if ($this->findWinningLine($board, $row, $column, $botPlayerId) !== null) {
+                return ['type' => 'move', 'column' => $column];
+            }
+            $score = $this->connectMinimax($board, $botPlayerId, $opponentId, 4, false, -PHP_INT_MAX, PHP_INT_MAX);
+            $board[$index] = null;
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestColumn = $column;
+            }
+        }
+        return $bestColumn === null ? null : ['type' => 'move', 'column' => $bestColumn];
+    }
+
+    /**
+     * @param list<int|null> $board
+     */
+    private function connectMinimax(
+        array $board,
+        int $botId,
+        int $opponentId,
+        int $depth,
+        bool $botTurn,
+        int $alpha,
+        int $beta,
+    ): int {
+        $hasMove = false;
+        foreach ([3, 2, 4, 1, 5, 0, 6] as $column) {
+            if ($this->firstEmptyRow($board, $column) !== null) {
+                $hasMove = true;
+                break;
+            }
+        }
+        if (!$hasMove) {
+            return 0;
+        }
+        if ($depth <= 0) {
+            return $this->evaluateConnectFour($board, $botId, $opponentId);
+        }
+        $player = $botTurn ? $botId : $opponentId;
+        $best = $botTurn ? -PHP_INT_MAX : PHP_INT_MAX;
+        foreach ([3, 2, 4, 1, 5, 0, 6] as $column) {
+            $row = $this->firstEmptyRow($board, $column);
+            if ($row === null) {
+                continue;
+            }
+            $index = $row * self::COLS + $column;
+            $board[$index] = $player;
+            if ($this->findWinningLine($board, $row, $column, $player) !== null) {
+                $score = $botTurn ? 100000 + $depth : -100000 - $depth;
+            } else {
+                $score = $this->connectMinimax($board, $botId, $opponentId, $depth - 1, !$botTurn, $alpha, $beta);
+            }
+            $board[$index] = null;
+            if ($botTurn) {
+                if ($score > $best) {
+                    $best = $score;
+                }
+                if ($best > $alpha) {
+                    $alpha = $best;
+                }
+            } else {
+                if ($score < $best) {
+                    $best = $score;
+                }
+                if ($best < $beta) {
+                    $beta = $best;
+                }
+            }
+            if ($alpha >= $beta) {
+                break;
+            }
+        }
+        return $best;
+    }
+
+    /**
+     * @param list<int|null> $board
+     */
+    private function evaluateConnectFour(array $board, int $botId, int $opponentId): int
+    {
+        $score = 0;
+        for ($row = 0; $row < self::ROWS; $row++) {
+            $cell = $board[$row * self::COLS + 3];
+            if ($cell === $botId) {
+                $score += 6;
+            } elseif ($cell === $opponentId) {
+                $score -= 6;
+            }
+        }
+        $windows = [];
+        for ($row = 0; $row < self::ROWS; $row++) {
+            for ($col = 0; $col <= self::COLS - 4; $col++) {
+                $windows[] = [[$row, $col], [$row, $col + 1], [$row, $col + 2], [$row, $col + 3]];
+            }
+        }
+        for ($col = 0; $col < self::COLS; $col++) {
+            for ($row = 0; $row <= self::ROWS - 4; $row++) {
+                $windows[] = [[$row, $col], [$row + 1, $col], [$row + 2, $col], [$row + 3, $col]];
+            }
+        }
+        for ($row = 0; $row <= self::ROWS - 4; $row++) {
+            for ($col = 0; $col <= self::COLS - 4; $col++) {
+                $windows[] = [[$row, $col], [$row + 1, $col + 1], [$row + 2, $col + 2], [$row + 3, $col + 3]];
+                $windows[] = [[$row, $col + 3], [$row + 1, $col + 2], [$row + 2, $col + 1], [$row + 3, $col]];
+            }
+        }
+        foreach ($windows as $window) {
+            $bot = 0;
+            $opponent = 0;
+            foreach ($window as [$row, $col]) {
+                $cell = $board[$row * self::COLS + $col];
+                if ($cell === $botId) {
+                    $bot++;
+                } elseif ($cell === $opponentId) {
+                    $opponent++;
+                }
+            }
+            if ($bot > 0 && $opponent > 0) {
+                continue;
+            }
+            if ($bot > 0) {
+                $score += [0, 1, 10, 80, 100000][$bot];
+            } elseif ($opponent > 0) {
+                $score -= [0, 1, 12, 100, 100000][$opponent];
+            }
+        }
+        return $score;
+    }
+
     /**
      * @param list<int|null> $board
      */

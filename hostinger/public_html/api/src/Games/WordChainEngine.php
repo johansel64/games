@@ -306,6 +306,43 @@ final class WordChainEngine extends AbstractGame
         return $state;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
+            return null;
+        }
+        if ((int) ($state['lives'][$botPlayerId] ?? 0) <= 0 || $nowMs >= (int) $state['deadline_at']) {
+            return null;
+        }
+        $required = $state['required_letter'];
+        $used = array_fill_keys($state['used_words'], true);
+        $shortPool = [];
+        $pool = [];
+        foreach ($this->normalizedDictionary() as $normalized => $canonical) {
+            $length = strlen($normalized);
+            if ($length < self::MIN_LENGTH || $length > self::MAX_LENGTH || isset($used[$normalized])) {
+                continue;
+            }
+            if (is_string($required) && $required !== '' && $normalized[0] !== $required) {
+                continue;
+            }
+            $pool[] = $canonical;
+            if ($length <= 7) {
+                $shortPool[] = $canonical;
+            }
+        }
+        $choices = $shortPool !== [] ? $shortPool : $pool;
+        if ($choices === []) {
+            return null;
+        }
+        return ['type' => 'word', 'word' => $choices[random_int(0, count($choices) - 1)]];
+    }
+
     public function results(array $state): array
     {
         /** @var list<int> $ids */

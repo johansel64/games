@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import clsx from 'clsx';
 import confetti from 'canvas-confetti';
-import { Eye, ListOrdered, LogOut, RotateCcw, Trophy, Users, X } from 'lucide-react';
+import { Eye, ListOrdered, LogOut, RotateCcw, Shuffle, Sparkles, Trophy, Users, X } from 'lucide-react';
 import type { GameResult, Snapshot } from '../types';
 import { getGameTheme, scoreText } from '../lib/games';
 import { useSound } from '../contexts/SoundContext';
@@ -14,6 +14,7 @@ interface GameResultsProps {
   onHide: () => void;
   onRematch: () => void;
   onLeagueNext: () => void;
+  onChangeGame: () => void;
   onBackToLobby: () => void;
   onLeave: () => void;
   onCloseRoom: () => void;
@@ -78,6 +79,7 @@ export function GameResults({
   onHide,
   onRematch,
   onLeagueNext,
+  onChangeGame,
   onBackToLobby,
   onLeave,
   onCloseRoom,
@@ -359,6 +361,7 @@ export function GameResults({
                     ? 'Equipo Coral'
                     : 'Equipo Azul'
                   : null;
+              const isBot = snapshot.players.find((item) => item.id === result.player_id)?.is_bot === true;
               return (
                 <li
                   key={`${result.player_id}-${index}`}
@@ -382,6 +385,12 @@ export function GameResults({
                       <span className="truncate">{result.nickname}</span>
                       {result.is_you && (
                         <span className="pill shrink-0 bg-ink/5 px-2 py-0.5 text-[10px] text-muted">Tú</span>
+                      )}
+                      {isBot && (
+                        <span className="pill shrink-0 bg-mint-soft px-2 py-0.5 text-[9px] text-mint-dark">
+                          <Sparkles className="size-3" aria-hidden />
+                          IA
+                        </span>
                       )}
                       {teamBadge && (
                         <span
@@ -477,6 +486,15 @@ export function GameResults({
                 </div>
               </>
             )}
+            <button
+              type="button"
+              onClick={onChangeGame}
+              disabled={busy}
+              className="btn btn-white btn-lg w-full"
+            >
+              {resultPending === 'change-game' ? <Spinner className="size-5" /> : <Shuffle className="size-5" aria-hidden />}
+              Cambiar de juego
+            </button>
             <div className="flex items-center justify-center gap-2">
               <button
                 type="button"

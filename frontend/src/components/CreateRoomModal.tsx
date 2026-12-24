@@ -31,6 +31,7 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
   const [avatar, setAvatar] = useState(loadProfile().avatar);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [playWithBot, setPlayWithBot] = useState(false);
 
   const initialSlug = initialGame?.slug ?? null;
 
@@ -44,7 +45,12 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
     setAvatar(profile.avatar);
     setError(null);
     setSubmitting(false);
+    setPlayWithBot(false);
   }, [open, initialSlug, games]);
+
+  useEffect(() => {
+    if (selected && !selected.supports_bot) setPlayWithBot(false);
+  }, [selected]);
 
   const handleClose = () => {
     if (!submitting) onClose();
@@ -61,7 +67,12 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
     setSubmitting(true);
     setError(null);
     try {
-      const data = await api.createRoom({ game_slug: selected.slug, nickname: clean, avatar });
+      const data = await api.createRoom({
+        game_slug: selected.slug,
+        nickname: clean,
+        avatar,
+        bot: Boolean(selected.supports_bot && playWithBot),
+      });
       saveProfile({ nickname: clean, avatar });
       play('start');
       onClose();
@@ -180,6 +191,34 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
             onAvatarChange={setAvatar}
             disabled={submitting}
           />
+
+          {selected.supports_bot && (
+            <label
+              className={clsx(
+                'flex cursor-pointer items-start gap-3 rounded-[22px] border-2 p-3.5 transition',
+                playWithBot
+                  ? 'border-mint bg-mint-soft/40'
+                  : 'border-ink/[0.06] bg-white hover:border-mint/40',
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={playWithBot}
+                onChange={(event) => {
+                  setPlayWithBot(event.target.checked);
+                  play('click');
+                }}
+                disabled={submitting}
+                className="mt-0.5 size-5 shrink-0 accent-[#2EC4A6]"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-extrabold text-ink">Jugar solo contra la IA</span>
+                <span className="mt-0.5 block text-xs font-semibold leading-relaxed text-muted">
+                  Se agregará un bot a la sala y podrás empezar sin esperar a nadie. También puedes invitar después.
+                </span>
+              </span>
+            </label>
+          )}
 
           {error && (
             <p

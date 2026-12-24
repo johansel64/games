@@ -75,6 +75,12 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 
 - El lobby solo ofrece los modos compatibles con el juego de la sala. En torneo la sala admite hasta 8 participantes aunque el juego base sea de 2; en liga se valida que todos los juegos de la playlist permitan la cantidad de jugadores activa.
 
+### Etapa 6 · Jugar solo contra la IA y cambiar de juego
+- **Jugar solo contra la IA**: al crear una sala se puede marcar “Jugar solo contra la IA” en los juegos compatibles; también se puede agregar o quitar la IA desde el lobby. La sala queda con el anfitrión y un jugador “IA” y se puede empezar sin esperar a nadie. La IA responde automáticamente en su turno (las acciones humanas y el sondeo disparan su jugada).
+- **Juegos con IA**: Tres en raya (minimax perfecto), Cuatro en línea (minimax con poda alfa-beta), Damas (heurística con capturas obligatorias), Piedra, papel o tijera, Memoria (recuerda cartas vistas), Adivina quién (pregunta, descarta y acusa), Palabras encadenadas, Ahorcado y Trivia familiar. El resto de juegos (Dibuja y adivina, Charadas, Teléfono descompuesto y ¿Quién soy?) no muestran la opción de IA.
+- La IA solo está disponible en modo individual; el lobby lo indica y bloquea otros modos mientras esté presente. El anfitrión puede quitarla en cualquier momento desde la sala de espera.
+- **Cambiar de juego sin perder la sala**: desde el lobby, desde el menú de opciones o desde la pantalla de resultados terminada, el anfitrión puede elegir otro juego. Se conservan todos los jugadores activos (y la IA si aplica), pero solo se habilitan los juegos compatibles con la cantidad actual de participantes: por ejemplo, con 4 jugadores se ofrecen Memoria, Trivia, Dibuja y adivina, Piedra, papel o tijera, Palabras, Ahorcado, ¿Quién soy?, Charadas o Teléfono descompuesto, y se bloquean los duelos de 2. Al cambiar se vuelve a la sala de espera con modo individual y equipos limpios.
+
 ---
 
 ## Tecnologías y versiones comprobadas (diciembre 2026)
@@ -114,7 +120,7 @@ game-hub/
 │   ├── public/               index.php (front controller) y router.php (solo dev)
 │   ├── src/
 │   │   ├── Controllers/      Catálogo y salas
-│   │   ├── Services/         GuestService, RoomService, GameService (modos y avance automático)
+│   │   ├── Services/         GuestService, RoomService, GameService (modos, IA y avance automático)
 │   │   ├── Games/            13 motores + GameEngine, AbstractGame, GameModes y registro
 │   │   ├── Http/             Request, Router, Response
 │   │   └── Support/          Validator, RateLimiter, Constants, Dates

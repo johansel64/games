@@ -221,6 +221,85 @@ final class GameService
     }
 
     /**
+     * Si la sala tiene un jugador IA y le toca actuar, aplica una acción automática.
+     * Se invoca tras las acciones humanas y en cada sondeo de estado.
+     */
+    public function playBotIfNeeded(string $code): void
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT r.id AS room_id, r.settings, s.id AS session_id, s.state, g.slug
+             FROM rooms r
+             JOIN game_sessions s ON s.room_id = r.id AND s.status = \'active\'
+             JOIN games g ON g.id = s.game_id
+             WHERE r.code = ? AND r.status = \'playing\'
+             ORDER BY s.id DESC LIMIT 1'
+        );
+        $stmt->execute([$code]);
+        $row = $stmt->fetch();
+        if (!is_array($row)) {
+            return;
+        }
+        $settings = $this->decodeJsonArray($row['settings'] ?? null);
+        $botId = (int) ($settings['bot_player_id'] ?? 0);
+        if ($botId <= 0) {
+            return;
+        }
+        $engine = $this->engine((string) $row['slug']);
+        if (!$engine->supportsBot()) {
+            return;
+        }
+        $state = $this->decodeState((string) $row['state']);
+        $action = $engine->botAction($state, $botId, Clock::nowMs());
+        if (!is_array($action) || !isset($action['type']) || !is_string($action['type'])) {
+            return;
+        }
+
+        Database::transaction($this->pdo, function () use ($code): void {
+            $room = $this->lockRoom($code);
+            if ($room['status'] !== 'playing' || $this->isExpired($room)) {
+                return;
+            }
+            $session = $this->activeSessionRow((int) $room['id'], true);
+            if ($session === null) {
+                return;
+            }
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $botId = (int) ($settings['bot_player_id'] ?? 0);
+            if ($botId <= 0) {
+                return;
+            }
+            $game = $this->gameById((int) $session['game_id']);
+            $engine = $this->engine((string) $game['slug']);
+            if (!$engine->supportsBot()) {
+                return;
+            }
+            $stmt = $this->pdo->prepare(
+                'SELECT * FROM room_players WHERE id = ? AND room_id = ? AND status = \'active\' LIMIT 1'
+            );
+            $stmt->execute([$botId, (int) $room['id']]);
+            if ($stmt->fetch() === false) {
+                return;
+            }
+            $state = $this->decodeState((string) $session['state']);
+            $now = Clock::nowMs();
+            $action = $engine->botAction($state, $botId, $now);
+            if (!is_array($action) || !isset($action['type']) || !is_string($action['type'])) {
+                return;
+            }
+            try {
+                $newState = $engine->handleAction($state, $botId, $action, $now);
+            } catch (ApiException $e) {
+                // Si el estado cambió justo antes de la acción del bot, se reintentará en el próximo sondeo.
+                return;
+            }
+            $type = 'bot_' . substr((string) preg_replace('/[^a-z_]/', '', $action['type']), 0, 24);
+            $this->insertMove((int) $session['id'], $botId, $type, $action, 'bot_' . bin2hex(random_bytes(8)));
+            $activePlayers = $this->activePlayers((int) $room['id']);
+            $this->persistState($session, $newState, $engine, $activePlayers, (int) $room['id']);
+        });
+    }
+
+    /**
      * Guarda un estado ya validado por el motor. Si la partida terminó, cierra la sesión,
      * guarda resultados y actualiza la sala. Debe llamarse dentro de una transacción.
      *

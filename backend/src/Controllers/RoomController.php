@@ -167,6 +167,26 @@ final class RoomController
      * @param array<string, string> $params
      * @return array<string, mixed>
      */
+    public function bot(Request $request, array $params): array
+    {
+        $guest = $this->guests->requireGuest($request);
+        return $this->rooms->setBot($params['code'] ?? '', $guest['id'], $request->body);
+    }
+
+    /**
+     * @param array<string, string> $params
+     * @return array<string, mixed>
+     */
+    public function changeGame(Request $request, array $params): array
+    {
+        $guest = $this->guests->requireGuest($request);
+        return $this->rooms->changeGame($params['code'] ?? '', $guest['id'], $request->body);
+    }
+
+    /**
+     * @param array<string, string> $params
+     * @return array<string, mixed>
+     */
     public function addQuestion(Request $request, array $params): array
     {
         $guest = $this->guests->requireGuest($request);
@@ -204,6 +224,7 @@ final class RoomController
         $code = $params['code'] ?? '';
         $this->rooms->advanceTimersBeforeAction($code);
         $this->rooms->gameAction($code, $guest['id'], $request->body);
+        $this->rooms->playBotTurn($code);
         return $this->rooms->snapshot($code, $guest['id']);
     }
 }

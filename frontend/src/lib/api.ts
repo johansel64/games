@@ -96,7 +96,7 @@ export const api = {
     return request<RoomPreview>(`/rooms/${encodeURIComponent(code)}/preview`);
   },
 
-  async createRoom(payload: { game_slug: string; nickname: string; avatar: string }): Promise<RoomEntryResponse> {
+  async createRoom(payload: { game_slug: string; nickname: string; avatar: string; bot?: boolean }): Promise<RoomEntryResponse> {
     const data = await request<RoomEntryResponse>('/rooms', { method: 'POST', body: payload });
     saveReturnedToken(data);
     return data;
@@ -158,6 +158,20 @@ export const api = {
 
   leagueNext(code: string): Promise<Snapshot> {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/league/next`, { method: 'POST' });
+  },
+
+  setBot(code: string, payload: { enabled: boolean }): Promise<Snapshot> {
+    return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/bot`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  changeGame(code: string, payload: { game_slug: string }): Promise<Snapshot> {
+    return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/game`, {
+      method: 'POST',
+      body: payload,
+    });
   },
 
   backToLobby(code: string): Promise<Snapshot> {

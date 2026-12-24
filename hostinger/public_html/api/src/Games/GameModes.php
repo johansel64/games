@@ -53,6 +53,19 @@ final class GameModes
         'quien-soy',
     ];
 
+    /** Juegos que tienen rival controlado por la IA ("Jugar solo contra la IA"). */
+    public const BOT_GAMES = [
+        'tres-en-raya',
+        'cuatro-en-linea',
+        'damas',
+        'piedra-papel-tijera',
+        'memoria',
+        'adivina-quien',
+        'palabras',
+        'ahorcado',
+        'trivia-familiar',
+    ];
+
     /** Puntos de liga por posición (1.º a 8.º). */
     public const LEAGUE_POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 
@@ -85,6 +98,11 @@ final class GameModes
             }
         }
         return $modes;
+    }
+
+    public static function supportsBot(string $slug): bool
+    {
+        return in_array($slug, self::BOT_GAMES, true);
     }
 
     public static function teamName(int $team): string

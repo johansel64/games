@@ -11,6 +11,7 @@ import {
   Play,
   Plus,
   ShieldCheck,
+  Shuffle,
   Sparkles,
   Trash2,
   UserMinus,
@@ -33,6 +34,8 @@ interface LobbyViewProps {
   onSetMode: (mode: GameModeType, playlist?: string[]) => void;
   onSetTeam: (playerId: number, team: number) => void;
   onUpdateCategory: (category: string) => void;
+  onToggleBot: (enabled: boolean) => void;
+  onChangeGame: () => void;
 }
 
 function fallbackCopy(text: string): boolean {
@@ -63,6 +66,8 @@ export function LobbyView({
   onSetMode,
   onSetTeam,
   onUpdateCategory,
+  onToggleBot,
+  onChangeGame,
 }: LobbyViewProps) {
   const { toast } = useToast();
   const game = snapshot.room.game;
@@ -127,6 +132,8 @@ export function LobbyView({
     ? `Cuando quieras, inicia ${mode?.type === 'tournament' ? 'el torneo' : mode?.type === 'league' ? 'la liga' : game.name}.`
     : mode?.block_reason ?? `Se necesitan al menos ${game.min_players} jugadores. Comparte la invitación para que se unan.`;
   const busy = actionPending !== null;
+  const hasBot = players.some((player) => player.is_bot);
+  const botAvailable = Boolean(game.supports_bot) && mode?.type === 'individual';
   const isTrivia = game.slug === 'trivia-familiar';
   const questions = snapshot.custom_questions ?? [];
   const canAddQuestion = questions.length < 10;
@@ -139,6 +146,12 @@ export function LobbyView({
         <p className="mx-auto mt-2 max-w-xl text-[15px] font-semibold leading-relaxed text-muted sm:text-base">
           Sala de espera · Comparte la invitación y empiecen cuando estén todos.
         </p>
+        {isHost && (
+          <button type="button" onClick={onChangeGame} disabled={busy} className="btn btn-white btn-sm mt-3">
+            <Shuffle className="size-4" aria-hidden />
+            Cambiar de juego
+          </button>
+        )}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.04fr_0.96fr]">
@@ -240,6 +253,12 @@ export function LobbyView({
                     {player.is_you && (
                       <span className="pill shrink-0 bg-white px-2 py-0.5 text-[10px] text-muted">Tú</span>
                     )}
+                    {player.is_bot && (
+                      <span className="pill shrink-0 bg-mint-soft px-2 py-0.5 text-[9px] text-mint-dark">
+                        <Sparkles className="size-3" aria-hidden />
+                        IA
+                      </span>
+                    )}
                     {mode?.type === 'teams' && player.team !== null && (
                       <span
                         className={clsx(
@@ -257,6 +276,11 @@ export function LobbyView({
                         <Crown className="size-3.5 text-sun-dark" aria-hidden />
                         Anfitrión
                       </>
+                    ) : player.is_bot ? (
+                      <>
+                        <Sparkles className="size-3.5 text-mint-dark" aria-hidden />
+                        Jugador IA
+                      </>
                     ) : player.online ? (
                       <>
                         <span className="size-1.5 rounded-full bg-mint" aria-hidden />
@@ -270,7 +294,7 @@ export function LobbyView({
                     )}
                   </p>
                 </div>
-                {isHost && !player.is_host && (
+                {isHost && !player.is_host && !player.is_bot && (
                   <button
                     type="button"
                     onClick={() => onKick(player)}
@@ -304,6 +328,25 @@ export function LobbyView({
               </div>
             ))}
           </div>
+
+          {botAvailable && isHost && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint-soft/45 px-3.5 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-ink">
+                <Sparkles className="size-4 shrink-0 text-mint-dark" aria-hidden />
+                {hasBot ? 'La IA ya está en la sala' : '¿Quieres jugar solo contra la IA?'}
+              </div>
+              <button
+                type="button"
+                onClick={() => onToggleBot(!hasBot)}
+                disabled={busy || (!hasBot && players.length >= maxPlayers)}
+                className="btn btn-white btn-sm shrink-0"
+                title={!hasBot && players.length >= maxPlayers ? 'La sala está llena' : undefined}
+              >
+                {actionPending === 'bot' ? <Spinner className="size-4" /> : null}
+                {hasBot ? 'Quitar IA' : 'Agregar IA'}
+              </button>
+            </div>
+          )}
 
           <div className="mt-4 flex items-center gap-2 rounded-2xl bg-cream/70 px-3.5 py-3 text-xs font-bold leading-snug text-muted lg:mt-auto lg:translate-y-0">
             <ShieldCheck className="size-4 shrink-0 text-mint-dark" aria-hidden />

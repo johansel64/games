@@ -37,9 +37,14 @@ export function GameCard({ game, onPlay }: GameCardProps) {
       </div>
 
       <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-muted">
-          <Users className="size-4" aria-hidden />
-          {playersLabel(game.min_players, game.max_players)}
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-muted">
+          <span className="flex items-center gap-1.5">
+            <Users className="size-4" aria-hidden />
+            {playersLabel(game.min_players, game.max_players)}
+          </span>
+          {game.supports_bot && (
+            <span className="pill bg-mint-soft px-2 py-0.5 text-[10px] text-mint-dark">Con IA</span>
+          )}
         </div>
         <h3 className="text-[26px] font-bold leading-[1.08] text-ink">{game.name}</h3>
         <p className="mt-2.5 flex-1 text-[15px] font-semibold leading-relaxed text-muted">{game.description}</p>

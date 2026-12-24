@@ -52,6 +52,7 @@ final class MemoryEngine extends AbstractGame
             'deck' => $deck,
             'matched' => array_fill(0, count($deck), false),
             'flipped' => [],
+            'seen_cards' => [],
             'resolve_at' => null,
             'turn_player_id' => $ids[0],
             'scores' => $scores,
@@ -119,6 +120,12 @@ final class MemoryEngine extends AbstractGame
         }
 
         $state['flipped'][] = $index;
+        if (!is_array($state['seen_cards'] ?? null)) {
+            $state['seen_cards'] = [];
+        }
+        foreach ($state['flipped'] as $flippedIndex) {
+            $state['seen_cards'][(int) $flippedIndex] = $state['deck'][(int) $flippedIndex]['icon'];
+        }
         if (count($state['flipped']) === 1) {
             return $state;
         }
@@ -210,6 +217,71 @@ final class MemoryEngine extends AbstractGame
             $state['turn_player_id'] = $nextAfterLeaver;
         }
         return $state;
+    }
+
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
+            return null;
+        }
+        $deck = $state['deck'];
+        $matched = $state['matched'];
+        $flipped = $state['flipped'];
+        $seen = is_array($state['seen_cards'] ?? null) ? $state['seen_cards'] : [];
+
+        $open = [];
+        foreach ($deck as $index => $card) {
+            if (!(bool) $matched[$index] && !in_array($index, $flipped, true)) {
+                $open[] = (int) $index;
+            }
+        }
+        if ($open === []) {
+            return null;
+        }
+
+        if (count($flipped) === 1) {
+            $first = (int) $flipped[0];
+            $icon = (string) $deck[$first]['icon'];
+            foreach ($open as $index) {
+                if ($this->seenIcon($seen, $index) === $icon) {
+                    return ['type' => 'flip', 'index' => $index];
+                }
+            }
+            $unseen = array_values(array_filter($open, fn (int $index): bool => $this->seenIcon($seen, $index) === null));
+            $pool = $unseen !== [] ? $unseen : $open;
+            return ['type' => 'flip', 'index' => $pool[random_int(0, count($pool) - 1)]];
+        }
+
+        if ($flipped === []) {
+            $byIcon = [];
+            foreach ($open as $index) {
+                $icon = $this->seenIcon($seen, $index);
+                if ($icon === null) {
+                    continue;
+                }
+                if (isset($byIcon[$icon])) {
+                    return ['type' => 'flip', 'index' => $byIcon[$icon]];
+                }
+                $byIcon[$icon] = $index;
+            }
+            $unseen = array_values(array_filter($open, fn (int $index): bool => $this->seenIcon($seen, $index) === null));
+            $pool = $unseen !== [] ? $unseen : $open;
+            return ['type' => 'flip', 'index' => $pool[random_int(0, count($pool) - 1)]];
+        }
+
+        return null;
+    }
+
+    /** @param array<int|string, string> $seen */
+    private function seenIcon(array $seen, int $index): ?string
+    {
+        $value = $seen[$index] ?? $seen[(string) $index] ?? null;
+        return is_string($value) ? $value : null;
     }
 
     public function results(array $state): array

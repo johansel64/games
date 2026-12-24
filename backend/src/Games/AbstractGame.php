@@ -118,4 +118,15 @@ abstract class AbstractGame implements GameEngine
     {
         return Database::nowMs();
     }
+
+    public function supportsBot(): bool
+    {
+        return false;
+    }
+
+    /** @param array<string, mixed> $state */
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        return null;
+    }
 }

@@ -103,6 +103,20 @@ Estados de `rooms.status`: `lobby → playing → finished → (lobby | playing 
 
 ### Modos de juego
 
+#### Jugar solo contra la IA (`bot`)
+
+- El jugador IA es un `room_player` real (`role = player`, estado `active`) vinculado a un invitado técnico en `guest_players`; su id se guarda en `rooms.settings` como `bot_player_id`. El snapshot marca `players[].is_bot = true`, `mode.has_bot = true` y el catálogo expone `supports_bot`.
+- Se puede crear la sala con `POST /rooms` y `bot: true` (solo si el juego lo soporta) o agregar/quitar la IA en el lobby con `POST /rooms/{code}/bot`. Solo el anfitrión puede configurarla. La IA no se expulsa con `/kick`; se quita con la opción de IA.
+- Mientras haya IA, el modo queda restringido a `individual` (el servidor lo valida al cambiar de modo). El cambio de juego conserva la IA si el nuevo juego la soporta.
+- `GameEngine` amplía su interfaz con `supportsBot(): bool` y `botAction(state, botPlayerId, nowMs): ?array`. `AbstractGame` devuelve `false`/`null` por defecto; los motores compatibles implementan su estrategia.
+- `GameService::playBotIfNeeded` se ejecuta tras cada acción humana (`RoomController::gameAction`) y en cada sondeo de estado (`RoomService::stateForGuest`), después de avanzar temporizadores. Hace una lectura rápida sin bloqueo para detectar si hay IA en la sala; si el motor propone una acción, la valida y persiste dentro de la misma transacción con bloqueo de sala, registrando la jugada como `bot_<tipo>` e idempotencia `bot_<hex>`. Si el estado cambió justo antes, el error de regla se ignora y se reintenta en el siguiente sondeo.
+- Estrategias: Tres en raya (minimax perfecto), Cuatro en línea (minimax con alfa-beta y evaluación de ventanas), Damas (heurística: capturas, coronación, avance, centro y riesgo de captura rival), Piedra, papel o tijera (elección aleatoria válida), Memoria (registra `seen_cards` en el estado oculto y empareja lo que recuerda), Adivina quién (candidatos propios por historial, pregunta que mejor divide y acusa al quedar uno), Palabras encadenadas (palabra válida del diccionario según la letra obligatoria), Ahorcado (letras por frecuencia sin repetir) y Trivia (responde con probabilidad de acierto del 65 %). El resto de motores no soporta IA.
+
+#### Cambiar de juego en la sala
+
+- `POST /rooms/{code}/game` con `{ "game_slug": "..." }` (solo anfitrión, sala en `lobby` o `finished`) valida que el juego esté disponible, que la cantidad de jugadores activos esté entre su mínimo y máximo y que la IA (si existe) sea compatible. Cancela sesiones activas, limpia equipos y modo (`individual`), cambia `rooms.game_id`, devuelve la sala a `lobby` y conserva a todos los jugadores.
+- En el frontend, `ChangeGameModal` lista todos los juegos y deshabilita los incompatibles indicando el motivo (faltan jugadores, máximo superado, juego actual o “Sin modo IA”). Está accesible desde el lobby, desde el menú de opciones y desde la pantalla de resultados.
+
 `rooms.mode` puede ser `individual`, `teams`, `tournament` o `league`. Solo se puede cambiar en el lobby y únicamente se ofrecen los modos compatibles con el juego base:
 
 | Juego | Individual | Por equipos | Torneo | Liga |
@@ -135,10 +149,10 @@ Estados de `rooms.status`: `lobby → playing → finished → (lobby | playing 
 `GET /api/rooms/{code}/state?after_reaction_id=N` devuelve un snapshot completo y ligero:
 
 - `room`: código, estado y datos del juego (en liga, el juego de la sesión actual).
-- `players`: jugadores activos con presencia (`online`), rol, `team` y si eres tú.
+- `players`: jugadores activos con presencia (`online`), rol, `team`, `is_bot` y si eres tú.
 - `viewer`: id de jugador y si es anfitrión.
-- `mode`: tipo de modo, capacidades (`min_players`, `max_players`), si se puede iniciar/revancha y motivo, `supported_modes`, equipos con puntaje, playlist e índice de liga, tabla de posiciones, llaves de torneo, campeones, `last_result` y categorías de ¿Quién soy?.
-- `settings`: ajustes de la sala (por ejemplo `category` de ¿Quién soy?).
+- `mode`: tipo de modo, capacidades (`min_players`, `max_players`), `has_bot`, si se puede iniciar/revancha y motivo, `supported_modes`, equipos con puntaje, playlist e índice de liga, tabla de posiciones, llaves de torneo, campeones, `last_result` y categorías de ¿Quién soy?.
+- `settings`: ajustes de la sala (`bot_player_id` si hay IA, `category` de ¿Quién soy?).
 - `session`: número de partida, versión, estado **saneado para el espectador**.
 - `results`: solo si la partida terminó.
 - `custom_questions`: preguntas de trivia (el índice correcto solo se envía al anfitrión).
@@ -197,6 +211,8 @@ advance(array $state, int $nowMs): ?array
 onPlayerLeave(array $state, int $leftPlayerId, int $nowMs): array
 isFinished(array $state): bool
 results(array $state): array
+supportsBot(): bool
+botAction(array $state, int $botPlayerId, int $nowMs): ?array
 ```
 
 | Juego | Jugadores | Fases / tiempos | Información oculta | Puntuación |
@@ -275,7 +291,9 @@ Relaciones principales:
 - **Rutas**: `/` (inicio), `/unirse` y `/unirse/:code` (entrada), `/sala/:code` (sala), `*` (404).
 - **`useRoomState(code, onReactions)`**: concentra carga inicial, sondeo, reintentos, desfase de reloj, deduplicación de reacciones y protección contra respuestas obsoletas.
 - **`RoomPage`**: alterna lobby / juego / resultados; ejecuta mutaciones con bloqueo para evitar dobles clics; gestiona confirmaciones, menú del anfitrión (oculta “Reiniciar” en torneo y liga), reacciones flotantes y sonidos. En `telefono-descompuesto` no se abre el overlay estándar de resultados: el componente revela la cadena y `RoomPage` muestra una barra inline con revancha/volver a la sala.
-- **`ModePanel`**: en el lobby permite al anfitrión elegir modo, gestionar equipos, editar la playlist de liga y elegir la categoría de ¿Quién soy?; los invitados ven la configuración en solo lectura.
+- **`ModePanel`**: en el lobby permite al anfitrión elegir modo, gestionar equipos, editar la playlist de liga y elegir la categoría de ¿Quién soy?; los invitados ven la configuración en solo lectura. Si hay IA solo deja activo el modo individual.
+- **IA en la interfaz**: `CreateRoomModal` ofrece “Jugar solo contra la IA” en juegos compatibles; el lobby permite agregar/quitar la IA, marca al jugador con insignia “IA” y oculta su expulsión. Las tarjetas de juego muestran “Con IA” cuando aplica.
+- **`ChangeGameModal`**: permite al anfitrión cambiar de juego desde el lobby, el menú de opciones o los resultados; conserva los jugadores y muestra deshabilitados los juegos incompatibles con la cantidad actual (o sin IA si la sala tiene bot).
 - **`ModePanels`**: `TeamScoreBar` (marcador por equipos), `TournamentPanel` (llave con partidos, ganadores, walkovers y aviso de espectador) y `LeaguePanel` (progreso de playlist y tabla de posiciones).
 - **Componentes de juego desacoplados**: reciben `{ snapshot, clockOffset, onAction }` y gestionan solo su interacción local y animaciones. Ninguno calcula reglas.
 - **Resultados**: panel superpuesto con confeti (`canvas-confetti`), clasificación, revancha, vuelta a la sala y salida; si se oculta (“Ver tablero”), queda un botón para recuperarlo. Se adapta a equipos (marcador y equipo ganador), torneo (campeón y “Jugar otro torneo”), liga intermedia (tabla y “Siguiente juego”) y liga final (campeones y “Jugar nueva liga”).

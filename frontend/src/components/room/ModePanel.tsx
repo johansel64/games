@@ -46,6 +46,7 @@ export function ModePanel({ snapshot, actionPending, onSetMode, onSetTeam, onUpd
   const busy = actionPending !== null;
   const current = mode.type;
   const supported = mode.supported_modes.length > 0 ? mode.supported_modes : ['individual' as GameModeType];
+  const hasBot = snapshot.players.some((player) => player.is_bot);
 
   const pickMode = (next: GameModeType) => {
     if (!isHost || busy || next === current) return;
@@ -113,20 +114,22 @@ export function ModePanel({ snapshot, actionPending, onSetMode, onSetTeam, onUpd
             const meta = MODE_META[modeKey];
             const Icon = meta.icon;
             const active = modeKey === current;
+            const blockedByBot = hasBot && modeKey !== 'individual';
             return (
               <button
                 key={modeKey}
                 type="button"
-                disabled={!isHost || busy || active}
+                disabled={!isHost || busy || active || blockedByBot}
                 onClick={() => pickMode(modeKey)}
                 aria-pressed={active}
+                title={blockedByBot ? 'Quita la IA para usar otros modos' : undefined}
                 className={clsx(
                   'flex items-start gap-3 rounded-[22px] border-2 p-3.5 text-left transition-all',
                   active
                     ? 'border-ink/20 bg-cream/80 shadow-sm'
-                    : isHost
+                    : isHost && !blockedByBot
                       ? 'border-ink/[0.06] bg-white hover:-translate-y-0.5 hover:border-sun/60 hover:bg-sun-soft/25 disabled:cursor-default disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:border-ink/[0.06] disabled:hover:bg-white'
-                      : 'border-ink/[0.05] bg-white/55 opacity-65',
+                      : 'border-ink/[0.05] bg-white/55 opacity-55',
                 )}
               >
                 <span
@@ -157,6 +160,13 @@ export function ModePanel({ snapshot, actionPending, onSetMode, onSetTeam, onUpd
         {supported.length === 1 && (
           <p className="mt-3 rounded-2xl bg-cream/70 px-3.5 py-2.5 text-xs font-bold text-muted">
             Este juego está pensado para jugar en modo individual. ¡Elige otro juego si quieren equipos, torneo o liga!
+          </p>
+        )}
+
+        {hasBot && (
+          <p className="mt-3 rounded-2xl bg-mint-soft/50 px-3.5 py-2.5 text-xs font-bold leading-snug text-mint-dark">
+            La IA está en la sala: solo se puede jugar en modo individual. Quítala desde la lista de jugadores si
+            quieren equipos, torneo o liga.
           </p>
         )}
 

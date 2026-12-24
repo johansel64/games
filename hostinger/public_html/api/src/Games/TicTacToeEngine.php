@@ -161,6 +161,80 @@ final class TicTacToeEngine extends AbstractGame
         return $rows;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
+            return null;
+        }
+        $ids = $state['player_ids'];
+        $opponentId = (int) ($this->withoutPlayer($ids, $botPlayerId)[0] ?? 0);
+        $board = $state['board'];
+        $order = [4, 0, 2, 6, 8, 1, 3, 5, 7];
+        foreach ($order as $index) {
+            if ($board[$index] !== null) {
+                continue;
+            }
+            $board[$index] = $botPlayerId;
+            if ($this->findWinningLine($board) !== null) {
+                return ['type' => 'move', 'index' => $index];
+            }
+            $board[$index] = null;
+        }
+        $bestScore = -2;
+        $bestMove = null;
+        foreach ($order as $index) {
+            if ($board[$index] !== null) {
+                continue;
+            }
+            $board[$index] = $botPlayerId;
+            $score = $this->minimax($board, $botPlayerId, $opponentId, false);
+            $board[$index] = null;
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestMove = $index;
+            }
+        }
+        return $bestMove === null ? null : ['type' => 'move', 'index' => $bestMove];
+    }
+
+    /**
+     * @param list<int|null> $board
+     */
+    private function minimax(array $board, int $botId, int $opponentId, bool $botTurn): int
+    {
+        $line = $this->findWinningLine($board);
+        if ($line !== null) {
+            return $board[$line[0]] === $botId ? 1 : -1;
+        }
+        $empty = false;
+        foreach ($board as $cell) {
+            if ($cell === null) {
+                $empty = true;
+                break;
+            }
+        }
+        if (!$empty) {
+            return 0;
+        }
+        $player = $botTurn ? $botId : $opponentId;
+        $best = $botTurn ? -2 : 2;
+        foreach ([4, 0, 2, 6, 8, 1, 3, 5, 7] as $index) {
+            if ($board[$index] !== null) {
+                continue;
+            }
+            $board[$index] = $player;
+            $score = $this->minimax($board, $botId, $opponentId, !$botTurn);
+            $board[$index] = null;
+            $best = $botTurn ? max($best, $score) : min($best, $score);
+        }
+        return $best;
+    }
+
     /**
      * @param list<int|null> $board
      * @return list<int>|null

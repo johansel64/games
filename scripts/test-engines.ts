@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 const root = join(import.meta.dir, '..');
 const php = process.env.PHP_BINARY || 'php';
-for (const file of ['checkers-engine.php', 'new-engines.php']) {
+for (const file of ['checkers-engine.php', 'new-engines.php', 'bot-engines.php']) {
   const result = Bun.spawnSync([php, join(root, 'tests', file)], {
     cwd: root,
     stdout: 'inherit',

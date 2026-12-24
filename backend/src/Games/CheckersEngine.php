@@ -244,6 +244,70 @@ final class CheckersEngine extends AbstractGame
         return $rows;
     }
 
+    public function supportsBot(): bool
+    {
+        return true;
+    }
+
+    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
+    {
+        if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
+            return null;
+        }
+        $moves = $this->legalMovesForTurn($state);
+        if ($moves === []) {
+            return null;
+        }
+        $ids = $state['player_ids'];
+        $opponent = $this->withoutPlayer($ids, $botPlayerId)[0] ?? null;
+        $direction = $this->forwardDirection($state, $botPlayerId);
+        $bestScore = -PHP_INT_MAX;
+        $bestMove = $moves[0];
+        foreach ($moves as $move) {
+            $score = 0.0;
+            $piece = $state['board'][$move['from']];
+            if (!is_array($piece)) {
+                continue;
+            }
+            $sim = $state;
+            $sim['board'][$move['from']] = null;
+            $sim['board'][$move['to']] = $piece;
+            if ($move['captured'] !== null) {
+                $score += 12.0;
+                $sim['board'][$move['captured']] = null;
+            }
+            if ($move['promotes']) {
+                $score += 9.0;
+                $sim['board'][$move['to']]['k'] = true;
+            }
+            $fromRow = intdiv($move['from'], 8);
+            $toRow = intdiv($move['to'], 8);
+            $toCol = $move['to'] % 8;
+            $score += ($toRow - $fromRow) * $direction * 1.5;
+            $score += (3.5 - abs($toCol - 3.5)) * 0.3;
+            if ($move['capture'] && $this->captureMovesForPiece($sim, $move['to']) !== []) {
+                $score += 7.0;
+            }
+            if ($opponent !== null) {
+                $opponentMoves = $this->allMovesForPlayer($sim, (int) $opponent, null);
+                foreach ($opponentMoves['captures'] as $opponentMove) {
+                    if ($opponentMove['captured'] === $move['to']) {
+                        $score -= 7.0;
+                        break;
+                    }
+                }
+                if ($opponentMoves['captures'] === [] && $opponentMoves['simple'] === []) {
+                    $score += 1000.0;
+                }
+            }
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestMove = $move;
+            }
+        }
+        return ['type' => 'move', 'from' => $bestMove['from'], 'to' => $bestMove['to']];
+    }
+
     // ------------------------------------------------------------------
     // Generación de movimientos
     // ------------------------------------------------------------------

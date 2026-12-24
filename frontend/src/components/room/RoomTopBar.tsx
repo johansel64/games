@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { LogOut, Menu, RotateCcw, Users, X } from 'lucide-react';
+import { LogOut, Menu, RotateCcw, Shuffle, Users, X } from 'lucide-react';
 import type { RoomStatus } from '../../types';
 import { Logo } from '../Logo';
 import { SoundToggle } from '../SoundToggle';
 import { Spinner } from '../Spinner';
 
-export type RoomMenuAction = 'restart' | 'lobby' | 'close' | 'leave';
+export type RoomMenuAction = 'restart' | 'lobby' | 'change-game' | 'close' | 'leave';
 
 interface RoomTopBarProps {
   code: string;
@@ -45,7 +45,10 @@ export function RoomTopBar({ code, status, isHost, canRestart = true, pendingAct
       if (canRestart) items.push({ action: 'restart', label: 'Reiniciar partida', icon: RotateCcw });
       items.push({ action: 'lobby', label: 'Volver a la sala', icon: Users });
     } else if (status === 'finished') {
+      items.push({ action: 'change-game', label: 'Cambiar de juego', icon: Shuffle });
       items.push({ action: 'lobby', label: 'Volver a la sala', icon: Users });
+    } else {
+      items.push({ action: 'change-game', label: 'Cambiar de juego', icon: Shuffle });
     }
     items.push({ action: 'close', label: 'Cerrar sala', icon: X, danger: true });
   }

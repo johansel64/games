@@ -21,6 +21,7 @@ import { LeaguePanel, TeamScoreBar, TournamentPanel } from '../components/room/M
 import { RoomTopBar, type RoomMenuAction } from '../components/room/RoomTopBar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QuestionModal, type QuestionPayload } from '../components/QuestionModal';
+import { ChangeGameModal } from '../components/ChangeGameModal';
 
 type ConfirmState =
   | { type: 'kick'; player: Player }
@@ -77,6 +78,7 @@ function RoomSession({ code }: { code: string }) {
   const [mutationError, setMutationError] = useState<ApiError | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
+  const [changeGameOpen, setChangeGameOpen] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(true);
 
   const sessionKey = snapshot?.session
@@ -223,6 +225,26 @@ function RoomSession({ code }: { code: string }) {
     if (ok) play('start');
   }, [code, play, runMutation]);
 
+  const handleToggleBot = useCallback(
+    async (enabled: boolean) => {
+      const ok = await runMutation('bot', () => api.setBot(code, { enabled }));
+      if (ok) toast(enabled ? 'La IA se unió a la sala.' : 'Quitaste la IA de la sala.', 'info');
+    },
+    [code, runMutation, toast],
+  );
+
+  const handleChangeGame = useCallback(
+    async (gameSlug: string): Promise<boolean> => {
+      const ok = await runMutation('change-game', () => api.changeGame(code, { game_slug: gameSlug }));
+      if (ok) {
+        play('click');
+        toast('Cambiaron de juego. Ya están en la sala de espera.', 'success');
+      }
+      return ok;
+    },
+    [code, play, runMutation, toast],
+  );
+
   const handleDeleteQuestion = useCallback(
     async (question: CustomQuestion) => {
       await runMutation(`question-${question.id}`, () => api.deleteQuestion(code, question.id));
@@ -268,6 +290,8 @@ function RoomSession({ code }: { code: string }) {
       } else if (action === 'lobby') {
         if (status === 'playing') setConfirm({ type: 'lobby' });
         else void handleBackToLobby();
+      } else if (action === 'change-game') {
+        if (status === 'lobby' || status === 'finished') setChangeGameOpen(true);
       } else if (action === 'close') setConfirm({ type: 'close' });
       else if (action === 'leave') setConfirm({ type: 'leave' });
     },
@@ -449,6 +473,8 @@ function RoomSession({ code }: { code: string }) {
             onSetMode={(modeKey, playlist) => void handleSetMode(modeKey, playlist)}
             onSetTeam={(playerId, team) => void handleSetTeam(playerId, team)}
             onUpdateCategory={(category) => void handleUpdateCategory(category)}
+            onToggleBot={(enabled) => void handleToggleBot(enabled)}
+            onChangeGame={() => setChangeGameOpen(true)}
           />
         ) : (
           <>
@@ -570,6 +596,7 @@ function RoomSession({ code }: { code: string }) {
           onHide={() => setResultsVisible(false)}
           onRematch={() => void handleRematch()}
           onLeagueNext={() => void handleLeagueNext()}
+          onChangeGame={() => setChangeGameOpen(true)}
           onBackToLobby={() => void handleBackToLobby()}
           onLeave={() => setConfirm({ type: 'leave' })}
           onCloseRoom={() => setConfirm({ type: 'close' })}
@@ -580,6 +607,16 @@ function RoomSession({ code }: { code: string }) {
         open={questionModalOpen}
         onClose={() => setQuestionModalOpen(false)}
         onSubmit={handleAddQuestion}
+      />
+
+      <ChangeGameModal
+        open={changeGameOpen}
+        snapshot={snapshot}
+        pending={pendingAction === 'change-game'}
+        onClose={() => {
+          if (pendingAction === null) setChangeGameOpen(false);
+        }}
+        onSelect={handleChangeGame}
       />
 
       <ConfirmDialog

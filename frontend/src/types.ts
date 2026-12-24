@@ -26,6 +26,7 @@ export interface Game {
   icon: string;
   theme: string;
   sort_order: number;
+  supports_bot?: boolean;
 }
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
@@ -38,6 +39,7 @@ export interface Player {
   avatar: string;
   role: 'host' | 'player';
   team: number | null;
+  is_bot: boolean;
   is_host: boolean;
   is_you: boolean;
   online: boolean;
@@ -91,6 +93,7 @@ export interface ModeInfo {
   type: GameModeType;
   min_players: number;
   max_players: number;
+  has_bot: boolean;
   can_start: boolean;
   block_reason: string | null;
   start_label: string;
