@@ -23,6 +23,10 @@ final class GameRegistry
             new GuessWhoEngine(),
             new DrawGuessEngine(),
             new WordChainEngine(),
+            new HangmanEngine(),
+            new CharadesEngine(),
+            new TelephoneEngine(),
+            new WhoAmIEngine(),
         ] as $engine) {
             $this->engines[$engine->slug()] = $engine;
         }

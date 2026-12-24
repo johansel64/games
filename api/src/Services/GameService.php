@@ -8,8 +8,10 @@ use GameHub\ApiException;
 use GameHub\Clock;
 use GameHub\Database;
 use GameHub\Games\GameEngine;
+use GameHub\Games\GameModes;
 use GameHub\Games\GameRegistry;
 use GameHub\Games\TriviaEngine;
+use GameHub\Games\WhoAmIEngine;
 use GameHub\Support\Constants;
 use GameHub\Support\Validator;
 use PDO;
@@ -54,6 +56,14 @@ final class GameService
         $ids = array_map(static fn (array $p): int => (int) $p['id'], $activePlayers);
         $options = [];
         if ($engine->slug() === 'trivia-familiar') {
+            if ($customQuestionRows === []) {
+                $stmt = $this->pdo->prepare(
+                    'SELECT prompt, options, correct_index FROM room_questions WHERE room_id = ? ORDER BY id ASC'
+                );
+                $stmt->execute([$roomId]);
+                /** @var list<array<string, mixed>> $customQuestionRows */
+                $customQuestionRows = $stmt->fetchAll();
+            }
             $custom = [];
             foreach ($customQuestionRows as $row) {
                 $optionsRaw = $row['options'] ?? '[]';
@@ -65,6 +75,12 @@ final class GameService
                 ];
             }
             $options['questions'] = TriviaEngine::pickQuestions($custom);
+        }
+        if ($engine->slug() === 'quien-soy') {
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $options['category'] = WhoAmIEngine::normalizeCategory(
+                (string) ($settings['category'] ?? WhoAmIEngine::DEFAULT_CATEGORY)
+            );
         }
 
         $state = $engine->initState($ids, $options, Clock::nowMs());
@@ -113,7 +129,6 @@ final class GameService
             $this->assertRoomOpen($room);
             $player = $this->requireActiveMembership((int) $room['id'], $guestId);
 
-            $game = $this->gameById((int) $room['game_id']);
             $latest = $this->latestSessionRow((int) $room['id'], true);
 
             // Idempotencia: si esta jugada ya se procesó (incluso si terminó la partida), no se repite.
@@ -129,6 +144,8 @@ final class GameService
                 throw new ApiException(409, 'NO_ACTIVE_GAME', 'No hay una partida en curso en esta sala.');
             }
 
+            // En liga cada sesión puede ser de un juego distinto al juego base de la sala.
+            $game = $this->gameById((int) $latest['game_id']);
             $engine = $this->engine((string) $game['slug']);
             $state = $this->decodeState((string) $latest['state']);
             $newState = $engine->handleAction($state, (int) $player['id'], $action, Clock::nowMs());
@@ -151,7 +168,7 @@ final class GameService
             'SELECT s.id AS session_id, s.state, g.slug
              FROM rooms r
              JOIN game_sessions s ON s.room_id = r.id AND s.status = \'active\'
-             JOIN games g ON g.id = r.game_id
+             JOIN games g ON g.id = s.game_id
              WHERE r.code = ? AND r.status = \'playing\'
              ORDER BY s.id DESC LIMIT 1'
         );
@@ -261,6 +278,13 @@ final class GameService
                  WHERE id = ?'
             );
             $stmt->execute([Clock::sqlAfter(Constants::GAME_TTL_SECONDS), $roomId]);
+
+            $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE id = ? LIMIT 1');
+            $stmt->execute([$roomId]);
+            $roomRow = $stmt->fetch();
+            if (is_array($roomRow)) {
+                $this->applyModeAfterFinish($roomRow, $session, $engine, $results, $state, $activePlayers);
+            }
             return;
         }
 
@@ -268,6 +292,28 @@ final class GameService
             'UPDATE game_sessions SET state = ?, version = version + 1, updated_at = NOW() WHERE id = ?'
         );
         $stmt->execute([$jsonState, (int) $session['id']]);
+    }
+
+    /**
+     * Si un torneo quedó en juego sin sesión activa (por ejemplo tras una salida),
+     * intenta avanzar a la siguiente llave o resolver walkovers.
+     */
+    public function resolveTournamentIfNeeded(int $roomId): void
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE id = ? LIMIT 1');
+        $stmt->execute([$roomId]);
+        $room = $stmt->fetch();
+        if (!is_array($room) || $room['status'] !== 'playing' || ($room['mode'] ?? '') !== GameModes::TOURNAMENT) {
+            return;
+        }
+        if ($this->activeSessionRow($roomId) !== null) {
+            return;
+        }
+        $config = $this->decodeJsonArray($room['mode_config'] ?? null);
+        if (!is_array($config['matches'] ?? null) || $config['matches'] === []) {
+            return;
+        }
+        $this->continueTournament($room, $config, $this->activePlayers($roomId));
     }
 
     /** @param array<string, mixed> $payload */
@@ -377,7 +423,7 @@ final class GameService
             throw new ApiException(403, 'KICKED', 'El anfitrión te sacó de esta sala.');
         }
         if ($membership['status'] !== 'active') {
-            throw new ApiException(403, 'NOT_IN_ROOM', 'Ya no estás en esta sala.');
+            throw new ApiException(403, 'NOT_IN_ROOM', 'Ya saliste de esta sala.');
         }
         return $membership;
     }
@@ -407,5 +453,329 @@ final class GameService
         }
         /** @var array<string, mixed> $state */
         return $state;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodeJsonArray(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+        if (!is_string($value) || $value === '') {
+            return [];
+        }
+        $decoded = json_decode($value, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /** @param array<string, mixed> $value */
+    private function encodeJson(array $value): string
+    {
+        return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
+    // ------------------------------------------------------------------
+    // Resolución de modos al terminar una sesión
+    // ------------------------------------------------------------------
+
+    /**
+     * @param array<string, mixed> $room
+     * @param array<string, mixed> $session
+     * @param list<array<string, mixed>> $results
+     * @param array<string, mixed> $state
+     * @param list<array<string, mixed>> $activePlayers
+     */
+    private function applyModeAfterFinish(
+        array $room,
+        array $session,
+        GameEngine $engine,
+        array $results,
+        array $state,
+        array $activePlayers,
+    ): void {
+        $mode = (string) ($room['mode'] ?? GameModes::INDIVIDUAL);
+        if ($mode === GameModes::TOURNAMENT) {
+            $this->resolveTournamentAfterFinish($room, $session, $activePlayers, $results);
+        } elseif ($mode === GameModes::LEAGUE) {
+            $this->resolveLeagueAfterFinish($room, $session, $engine, $results);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $room
+     * @param array<string, mixed> $session
+     * @param list<array<string, mixed>> $activePlayers
+     * @param list<array<string, mixed>> $results
+     */
+    private function resolveTournamentAfterFinish(array $room, array $session, array $activePlayers, array $results): void
+    {
+        $config = $this->decodeJsonArray($room['mode_config'] ?? null);
+        $matches = is_array($config['matches'] ?? null) ? array_values($config['matches']) : [];
+        if ($matches === []) {
+            return;
+        }
+        $current = (int) ($config['current'] ?? 0);
+        if (!isset($matches[$current])) {
+            return;
+        }
+        if ((int) ($matches[$current]['session_id'] ?? 0) !== (int) $session['id']) {
+            return;
+        }
+        $activeSet = [];
+        foreach ($activePlayers as $player) {
+            $activeSet[(int) $player['id']] = $player;
+        }
+        $p1 = isset($matches[$current]['p1']) ? (int) $matches[$current]['p1'] : null;
+        $p2 = isset($matches[$current]['p2']) ? (int) $matches[$current]['p2'] : null;
+        $p1Active = $p1 !== null && isset($activeSet[$p1]);
+        $p2Active = $p2 !== null && isset($activeSet[$p2]);
+
+        $winners = [];
+        foreach ($results as $result) {
+            if (($result['outcome'] ?? '') !== 'win') {
+                continue;
+            }
+            $pid = (int) $result['player_id'];
+            if ($pid === $p1 || $pid === $p2) {
+                $winners[] = $pid;
+            }
+        }
+        $winners = array_values(array_unique($winners));
+        $winner = null;
+        if (count($winners) === 1) {
+            $winner = $winners[0];
+        } elseif ($p1Active && !$p2Active) {
+            $winner = $p1;
+        } elseif ($p2Active && !$p1Active) {
+            $winner = $p2;
+        } elseif ($p1Active && $p2Active && $p1 !== null && $p2 !== null) {
+            // Empate: se repite el mismo partido con una sesión nueva.
+            $matchPlayers = array_values(array_filter(
+                $activePlayers,
+                static fn (array $p): bool => in_array((int) $p['id'], [$p1, $p2], true)
+            ));
+            $game = $this->gameById((int) $room['game_id']);
+            $newSessionId = $this->createSession($room, $game, $matchPlayers, []);
+            $matches[$current]['session_id'] = $newSessionId;
+            $matches[$current]['replays'] = (int) ($matches[$current]['replays'] ?? 0) + 1;
+            $config['matches'] = $matches;
+            $config['last_result'] = [
+                'match_index' => $current,
+                'round_name' => (string) ($matches[$current]['round_name'] ?? ''),
+                'winner_player_id' => null,
+                'loser_player_id' => null,
+                'draw' => true,
+                'replay' => true,
+            ];
+            $stmt = $this->pdo->prepare(
+                'UPDATE rooms
+                 SET status = \'playing\', mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ?
+                 WHERE id = ?'
+            );
+            $stmt->execute([$this->encodeJson($config), Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
+            return;
+        } else {
+            $winner = $p1 ?? $p2;
+        }
+
+        $loser = null;
+        if ($winner !== null) {
+            $loser = $p1 === $winner ? $p2 : $p1;
+        }
+        $matches[$current]['winner'] = $winner;
+        $config['matches'] = $matches;
+        $config['last_result'] = [
+            'match_index' => $current,
+            'round_name' => (string) ($matches[$current]['round_name'] ?? ''),
+            'winner_player_id' => $winner,
+            'loser_player_id' => $loser,
+        ];
+
+        if (isset($matches[$current]['next_match'])) {
+            $nextIdx = (int) $matches[$current]['next_match'];
+            $slot = (string) ($matches[$current]['next_slot'] ?? 'p1');
+            if (isset($matches[$nextIdx])) {
+                $matches[$nextIdx][$slot] = $winner;
+                $config['matches'] = $matches;
+            }
+            $config['current'] = $current + 1;
+            $this->continueTournament($room, $config, $activePlayers);
+            return;
+        }
+
+        // Final resuelta: campeón del torneo.
+        $config['champion'] = $winner;
+        $config['current'] = $current;
+        $stmt = $this->pdo->prepare(
+            'UPDATE rooms
+             SET status = \'finished\', mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ?
+             WHERE id = ?'
+        );
+        $stmt->execute([$this->encodeJson($config), Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
+    }
+
+    /**
+     * @param array<string, mixed> $room
+     * @param array<string, mixed> $config
+     * @param list<array<string, mixed>> $activePlayers
+     */
+    private function continueTournament(array $room, array $config, array $activePlayers): void
+    {
+        $matches = is_array($config['matches'] ?? null) ? array_values($config['matches']) : [];
+        $activeById = [];
+        foreach ($activePlayers as $player) {
+            $activeById[(int) $player['id']] = $player;
+        }
+        $count = count($matches);
+
+        while (true) {
+            $current = (int) ($config['current'] ?? 0);
+            if ($current >= $count) {
+                $stmt = $this->pdo->prepare(
+                    'UPDATE rooms
+                     SET status = \'finished\', mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ?
+                     WHERE id = ?'
+                );
+                $stmt->execute([$this->encodeJson($config), Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
+                return;
+            }
+            $match = $matches[$current];
+            if (($match['winner'] ?? null) !== null) {
+                $config['current'] = $current + 1;
+                continue;
+            }
+            $p1 = isset($match['p1']) ? (int) $match['p1'] : null;
+            $p2 = isset($match['p2']) ? (int) $match['p2'] : null;
+            $p1Active = $p1 !== null && isset($activeById[$p1]);
+            $p2Active = $p2 !== null && isset($activeById[$p2]);
+
+            if ($p1Active && $p2Active && $p1 !== null && $p2 !== null) {
+                $game = $this->gameById((int) $room['game_id']);
+                $matchPlayers = [$activeById[$p1], $activeById[$p2]];
+                $sessionId = $this->createSession($room, $game, $matchPlayers, []);
+                $matches[$current]['session_id'] = $sessionId;
+                $config['matches'] = $matches;
+                $stmt = $this->pdo->prepare(
+                    'UPDATE rooms
+                     SET status = \'playing\', mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ?
+                     WHERE id = ?'
+                );
+                $stmt->execute([$this->encodeJson($config), Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
+                return;
+            }
+
+            // Walkover: uno de los jugadores ya no está activo (o la llave llegó incompleta).
+            if ($p1Active && !$p2Active) {
+                $winner = $p1;
+            } elseif ($p2Active && !$p1Active) {
+                $winner = $p2;
+            } else {
+                $winner = $p1 ?? $p2;
+            }
+            $matches[$current]['winner'] = $winner;
+            $matches[$current]['walkover'] = true;
+            $config['matches'] = $matches;
+            $config['last_result'] = [
+                'match_index' => $current,
+                'round_name' => (string) ($match['round_name'] ?? ''),
+                'winner_player_id' => $winner,
+                'loser_player_id' => null,
+                'walkover' => true,
+            ];
+            if (isset($match['next_match'])) {
+                $nextIdx = (int) $match['next_match'];
+                $slot = (string) ($match['next_slot'] ?? 'p1');
+                if (isset($matches[$nextIdx])) {
+                    $matches[$nextIdx][$slot] = $winner;
+                    $config['matches'] = $matches;
+                }
+                $config['current'] = $current + 1;
+                continue;
+            }
+            $config['champion'] = $winner;
+            $config['current'] = $current;
+            $stmt = $this->pdo->prepare(
+                'UPDATE rooms
+                 SET status = \'finished\', mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ?
+                 WHERE id = ?'
+            );
+            $stmt->execute([$this->encodeJson($config), Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
+            return;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $room
+     * @param array<string, mixed> $session
+     * @param list<array<string, mixed>> $results
+     */
+    private function resolveLeagueAfterFinish(array $room, array $session, GameEngine $engine, array $results): void
+    {
+        $config = $this->decodeJsonArray($room['mode_config'] ?? null);
+        $playlist = is_array($config['playlist'] ?? null) ? array_values($config['playlist']) : [];
+        if ($playlist === []) {
+            return;
+        }
+        $playlist = array_values(array_map('strval', $playlist));
+        $index = max(0, (int) ($config['index'] ?? 0));
+        $standings = [];
+        if (is_array($config['standings'] ?? null)) {
+            foreach ($config['standings'] as $pid => $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $standings[(string) $pid] = [
+                    'points' => (int) ($row['points'] ?? 0),
+                    'games_played' => (int) ($row['games_played'] ?? 0),
+                ];
+            }
+        }
+        foreach ($results as $result) {
+            $pid = (string) (int) $result['player_id'];
+            if (!isset($standings[$pid])) {
+                $standings[$pid] = ['points' => 0, 'games_played' => 0];
+            }
+            $standings[$pid]['points'] += GameModes::pointsForPosition((int) ($result['position'] ?? 1));
+            $standings[$pid]['games_played'] += 1;
+        }
+        $sessionIds = is_array($config['session_ids'] ?? null) ? $config['session_ids'] : [];
+        $sessionIds[$index] = (int) $session['id'];
+        $nextIndex = $index + 1;
+        $nextSlug = $playlist[$nextIndex] ?? null;
+
+        $config['playlist'] = $playlist;
+        $config['index'] = $index;
+        $config['session_ids'] = $sessionIds;
+        $config['standings'] = $standings;
+        $config['last_result'] = [
+            'index' => $index,
+            'total' => count($playlist),
+            'game_slug' => $engine->slug(),
+            'next_game_slug' => $nextSlug,
+        ];
+
+        if ($nextSlug === null) {
+            $max = 0;
+            foreach ($standings as $row) {
+                $max = max($max, (int) $row['points']);
+            }
+            $champions = [];
+            foreach ($standings as $pid => $row) {
+                if ((int) $row['points'] === $max) {
+                    $champions[] = (int) $pid;
+                }
+            }
+            sort($champions);
+            $config['champion_player_ids'] = $champions;
+        } else {
+            $config['champion_player_ids'] = [];
+        }
+
+        $stmt = $this->pdo->prepare(
+            'UPDATE rooms SET mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
+        );
+        $stmt->execute([$this->encodeJson($config), Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
     }
 }
