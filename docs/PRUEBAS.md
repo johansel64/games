@@ -187,8 +187,9 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | `tests/e2e-social.ts` contra la URL pública | Aprobado |
 | `tests/e2e-modes.ts` contra la URL pública | Aprobado (Ahorcado por equipos, Charadas, Teléfono descompuesto, ¿Quién soy?, Torneo 4 jugadores y Liga con avance) |
 | `tests/e2e-bot-change.ts` contra la URL pública | Aprobado (jugar solo contra la IA, dificultad Fácil/Normal/Difícil, agregar/quitar IA, cambiar de juego desde resultados y con 4 jugadores) |
-| Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `c7a758e` del build de `main` `84db350`, estado `completed`; bundle nuevo con selector de dificultad verificado) |
-| GitHub Actions CI en `main` | Aprobado con las 35 pruebas de API y 163 unitarias; se corrigieron pruebas frágiles de trivia de 4 opciones, walkover del anfitrión y letra Ñ de Ahorcado |
+| `tests/e2e-delight.ts` contra la URL pública | Aprobado (filtro Con IA en escritorio y móvil, Sorpréndeme, modal Cómo jugar y atajos 5/1/4 en Tres en raya, RPS y Cuatro en línea) |
+| Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `37fdeb7` del build de `main` `2db707b`, estado `completed`; bundle nuevo con Cómo jugar, filtro Con IA y atajos verificado) |
+| GitHub Actions CI en `main` | Aprobado (`2db707b`) con las 35 pruebas de API y 163 unitarias |
 | Catálogo en producción actualizado | 13 juegos `available`, 0 `coming_soon`, 9 con IA |
 | Limpieza de datos de prueba | Salas, invitados, sesiones, movimientos, resultados y rate limits en 0; 13 juegos disponibles intactos |
 
@@ -227,4 +228,4 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado (versión anterior; el artefacto actual se validó en el sitio real) |
 | Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, canvas compacto, modal y lobby) |
 | Publicación en Hostinger real (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado** — https://cuddly-ghostwhite-deer-47.hostingersite.com |
-| API + E2E contra el sitio real de Hostinger (versión con 13 juegos, modos, IA con dificultad y cambio de juego) | **Aprobado** (35/35 API, 163/163 unitarias PHP y 7/7 suites E2E) |
+| API + E2E contra el sitio real de Hostinger (versión con 13 juegos, modos, IA con dificultad, cambio de juego y mejoras de diseño/jugabilidad) | **Aprobado** (35/35 API, 163/163 unitarias PHP y 8/8 suites E2E) |
