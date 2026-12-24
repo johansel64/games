@@ -8,7 +8,7 @@ import { getGameIcon, getGameTheme } from '../lib/games';
 import { useRoomState } from '../hooks/useRoomState';
 import { useToast } from '../contexts/ToastContext';
 import { useSound } from '../contexts/SoundContext';
-import type { CustomQuestion, Player, Reaction, Snapshot } from '../types';
+import type { CustomQuestion, GameModeType, Player, Reaction, Snapshot } from '../types';
 import { Logo } from '../components/Logo';
 import { SoundToggle } from '../components/SoundToggle';
 import { Spinner } from '../components/Spinner';
@@ -17,6 +17,7 @@ import { ReactionLayer, type FloatingReaction } from '../components/ReactionLaye
 import { GameResults } from '../components/GameResults';
 import { GameStage } from '../games/GameStage';
 import { LobbyView } from '../components/room/LobbyView';
+import { LeaguePanel, TeamScoreBar, TournamentPanel } from '../components/room/ModePanels';
 import { RoomTopBar, type RoomMenuAction } from '../components/room/RoomTopBar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QuestionModal, type QuestionPayload } from '../components/QuestionModal';
@@ -196,6 +197,32 @@ function RoomSession({ code }: { code: string }) {
     await runMutation('lobby', () => api.backToLobby(code));
   }, [code, runMutation]);
 
+  const handleSetMode = useCallback(
+    async (mode: GameModeType, playlist?: string[]) => {
+      await runMutation('mode', () => api.setMode(code, playlist ? { mode, playlist } : { mode }));
+    },
+    [code, runMutation],
+  );
+
+  const handleSetTeam = useCallback(
+    async (playerId: number, team: number) => {
+      await runMutation(`team-${playerId}`, () => api.setTeam(code, { player_id: playerId, team }));
+    },
+    [code, runMutation],
+  );
+
+  const handleUpdateCategory = useCallback(
+    async (category: string) => {
+      await runMutation('settings', () => api.updateSettings(code, { category }));
+    },
+    [code, runMutation],
+  );
+
+  const handleLeagueNext = useCallback(async () => {
+    const ok = await runMutation('league-next', () => api.leagueNext(code));
+    if (ok) play('start');
+  }, [code, play, runMutation]);
+
   const handleDeleteQuestion = useCallback(
     async (question: CustomQuestion) => {
       await runMutation(`question-${question.id}`, () => api.deleteQuestion(code, question.id));
@@ -235,8 +262,10 @@ function RoomSession({ code }: { code: string }) {
     (action: RoomMenuAction) => {
       if (pendingRef.current !== null) return;
       const status = snapshot?.room.status;
-      if (action === 'restart') setConfirm({ type: 'restart' });
-      else if (action === 'lobby') {
+      if (action === 'restart') {
+        if (snapshot?.mode.type === 'tournament' || snapshot?.mode.type === 'league') return;
+        setConfirm({ type: 'restart' });
+      } else if (action === 'lobby') {
         if (status === 'playing') setConfirm({ type: 'lobby' });
         else void handleBackToLobby();
       } else if (action === 'close') setConfirm({ type: 'close' });
@@ -354,16 +383,44 @@ function RoomSession({ code }: { code: string }) {
 
   const isHost = snapshot.viewer.is_host;
   const status = snapshot.room.status;
-  const isFinished = status === 'finished' && Boolean(snapshot.session) && Boolean(snapshot.results);
-  const showResults = isFinished && resultsVisible;
+  const mode = snapshot.mode;
   const game = snapshot.room.game;
+  const isTelephone = game.slug === 'telefono-descompuesto';
+  const isFinished = status === 'finished' && Boolean(snapshot.session) && Boolean(snapshot.results);
+  const showResults = isFinished && resultsVisible && !isTelephone;
+  const canRestart = mode.type !== 'tournament' && mode.type !== 'league';
   const theme = getGameTheme(game.theme);
   const GameIcon = getGameIcon(game.icon);
   const session = snapshot.session;
+  const currentMatch =
+    mode.type === 'tournament' && mode.current_match_index !== null
+      ? mode.matches.find((match) => match.index === mode.current_match_index)
+      : undefined;
+  const isTournamentSpectator =
+    status === 'playing' &&
+    mode.type === 'tournament' &&
+    currentMatch !== undefined &&
+    currentMatch.p1 !== snapshot.viewer.player_id &&
+    currentMatch.p2 !== snapshot.viewer.player_id;
+  const modeLabel =
+    mode.type === 'individual'
+      ? 'Individual'
+      : mode.type === 'teams'
+        ? 'Por equipos'
+        : mode.type === 'tournament'
+          ? 'Torneo'
+          : 'Todos contra todos';
 
   return (
     <div className="relative min-h-dvh overflow-x-hidden bg-cream">
-      <RoomTopBar code={snapshot.room.code} status={status} isHost={isHost} pendingAction={pendingAction} onAction={handleMenuAction} />
+      <RoomTopBar
+        code={snapshot.room.code}
+        status={status}
+        isHost={isHost}
+        canRestart={canRestart}
+        pendingAction={pendingAction}
+        onAction={handleMenuAction}
+      />
 
       {reconnecting && (
         <div className="pointer-events-none fixed inset-x-0 top-[72px] z-40 flex justify-center px-4">
@@ -389,15 +446,24 @@ function RoomSession({ code }: { code: string }) {
             onStart={() => void handleStart()}
             onAddQuestion={() => setQuestionModalOpen(true)}
             onDeleteQuestion={(question) => void handleDeleteQuestion(question)}
+            onSetMode={(modeKey, playlist) => void handleSetMode(modeKey, playlist)}
+            onSetTeam={(playerId, team) => void handleSetTeam(playerId, team)}
+            onUpdateCategory={(category) => void handleUpdateCategory(category)}
           />
         ) : (
           <>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={clsx('pill', theme.soft, theme.text)}>
                     <GameIcon className="size-3.5" aria-hidden />
                     {game.category}
+                  </span>
+                  <span className="pill bg-white text-muted">
+                    {modeLabel}
+                    {mode.type === 'league' && mode.total > 0
+                      ? ` · Juego ${Math.min(mode.index + 1, mode.total)} de ${mode.total}`
+                      : ''}
                   </span>
                   <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
                     Sala {snapshot.room.code}
@@ -416,7 +482,7 @@ function RoomSession({ code }: { code: string }) {
               </div>
             </div>
 
-            {isFinished && !resultsVisible && (
+            {isFinished && !resultsVisible && !isTelephone && (
               <div className="mb-5 flex justify-center">
                 <button type="button" onClick={() => setResultsVisible(true)} className="btn btn-sun btn-md">
                   <Trophy className="size-4" aria-hidden />
@@ -425,7 +491,71 @@ function RoomSession({ code }: { code: string }) {
               </div>
             )}
 
-            <GameStage snapshot={snapshot} clockOffset={clockOffset} onAction={handleGameAction} />
+            <TeamScoreBar snapshot={snapshot} />
+
+            {isTournamentSpectator && (
+              <div className="mb-4 flex items-center gap-2 rounded-2xl bg-sky-soft/80 px-4 py-3 text-sm font-extrabold text-sky-dark">
+                <span aria-hidden>👀</span>
+                Estás mirando este partido de la llave. El tablero está en modo espectador hasta el siguiente turno.
+              </div>
+            )}
+
+            <div className={clsx(isTournamentSpectator && 'pointer-events-none select-none opacity-75')} aria-disabled={isTournamentSpectator}>
+              <GameStage
+                snapshot={snapshot}
+                clockOffset={clockOffset}
+                onAction={isTournamentSpectator ? async () => null : handleGameAction}
+              />
+            </div>
+
+            {isTelephone && isFinished && (
+              <section className="card mt-4 flex flex-col items-center gap-3 p-5 text-center sm:flex-row sm:justify-between sm:text-left">
+                <div>
+                  <p className="font-display text-xl font-bold leading-tight text-ink">
+                    {isHost ? '¿Jugamos otra cadena?' : 'El anfitrión puede iniciar otra cadena'}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-muted">
+                    {isHost
+                      ? 'Inicia la revancha con los mismos jugadores o vuelve a la sala de espera.'
+                      : 'Mientras tanto, puedes mirar la cadena o salir cuando quieras.'}
+                  </p>
+                </div>
+                {isHost ? (
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => void handleRematch()}
+                      disabled={pendingAction !== null}
+                      className="btn btn-primary btn-md"
+                    >
+                      {pendingAction === 'rematch' ? <Spinner className="size-4" /> : null}
+                      Jugar revancha
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleBackToLobby()}
+                      disabled={pendingAction !== null}
+                      className="btn btn-white btn-md"
+                    >
+                      {pendingAction === 'lobby' ? <Spinner className="size-4" /> : null}
+                      Volver a la sala
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirm({ type: 'leave' })}
+                    disabled={pendingAction !== null}
+                    className="btn btn-white btn-md"
+                  >
+                    Salir de la sala
+                  </button>
+                )}
+              </section>
+            )}
+
+            {mode.type === 'league' && <LeaguePanel snapshot={snapshot} />}
+            {mode.type === 'tournament' && <div className="mt-4"><TournamentPanel snapshot={snapshot} /></div>}
           </>
         )}
       </main>
@@ -439,6 +569,7 @@ function RoomSession({ code }: { code: string }) {
           resultPending={pendingAction}
           onHide={() => setResultsVisible(false)}
           onRematch={() => void handleRematch()}
+          onLeagueNext={() => void handleLeagueNext()}
           onBackToLobby={() => void handleBackToLobby()}
           onLeave={() => setConfirm({ type: 'leave' })}
           onCloseRoom={() => setConfirm({ type: 'close' })}

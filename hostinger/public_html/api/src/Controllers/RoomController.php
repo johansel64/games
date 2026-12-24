@@ -127,6 +127,46 @@ final class RoomController
      * @param array<string, string> $params
      * @return array<string, mixed>
      */
+    public function mode(Request $request, array $params): array
+    {
+        $guest = $this->guests->requireGuest($request);
+        return $this->rooms->setMode($params['code'] ?? '', $guest['id'], $request->body);
+    }
+
+    /**
+     * @param array<string, string> $params
+     * @return array<string, mixed>
+     */
+    public function team(Request $request, array $params): array
+    {
+        $guest = $this->guests->requireGuest($request);
+        return $this->rooms->setTeam($params['code'] ?? '', $guest['id'], $request->body);
+    }
+
+    /**
+     * @param array<string, string> $params
+     * @return array<string, mixed>
+     */
+    public function settings(Request $request, array $params): array
+    {
+        $guest = $this->guests->requireGuest($request);
+        return $this->rooms->updateSettings($params['code'] ?? '', $guest['id'], $request->body);
+    }
+
+    /**
+     * @param array<string, string> $params
+     * @return array<string, mixed>
+     */
+    public function leagueNext(Request $request, array $params): array
+    {
+        $guest = $this->guests->requireGuest($request);
+        return $this->rooms->leagueNext($params['code'] ?? '', $guest['id']);
+    }
+
+    /**
+     * @param array<string, string> $params
+     * @return array<string, mixed>
+     */
     public function addQuestion(Request $request, array $params): array
     {
         $guest = $this->guests->requireGuest($request);

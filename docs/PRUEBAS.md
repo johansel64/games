@@ -22,7 +22,7 @@ Resultado de la entrega: **sintaxis PHP correcta, TypeScript sin errores y build
 
 Cubren la API real contra PHP + MySQL, sin mocks:
 
-- Salud y catálogo (9 juegos, todos disponibles, sin Bingo).
+- Salud y catálogo (13 juegos, todos disponibles, sin Bingo).
 - Validaciones de apodos/avatares/juegos y autenticación de invitados.
 - Creación de sala, preview público, unión, sala llena, apodo duplicado.
 - Permisos del anfitrión (iniciar, expulsar, cerrar, revancha, preguntas).
@@ -40,6 +40,16 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - **Dibuja y adivina**: opciones ocultas, palabra oculta y patrón de guiones, validación de trazos, deshacer, intento fallido, acierto 100/50, paso de ronda por tiempo y salida del dibujante.
   - **Palabras encadenadas**: turnos, validaciones (letra, diccionario, repetidas), cadena, tiempo agotado real (25 s), pérdida de vida, puntajes y abandono.
 - **`tests/checkers-engine.php`** (18 comprobaciones unitarias del motor de Damas): captura múltiple, cadena obligatoria con la misma ficha, coronación durante la cadena, captura obligatoria, reina en cuatro diagonales, victoria por bloqueo, tablas a las 80 jugadas sin captura y abandono.
+- **`tests/api-modes.ts`** (12 pruebas adicionales de juegos nuevos y modos):
+  - **Catálogo y permisos de modos**: 13 juegos disponibles, matriz de modos por juego, rechazo de modos no compatibles, ajustes solo en ¿Quién soy?.
+  - **Ahorcado**: palabra oculta, turnos, letras inválidas/repetidas, 6 fallos compartidos, fin y revelado.
+  - **Charadas**: opciones privadas del actor, palabra oculta, intento fallido, acierto 100/50, avance de ronda y rendición.
+  - **Teléfono descompuesto**: cadena secreta de 5 pasos, validaciones de frase/dibujo, revelado final y reasignación del paso si sale el actor.
+  - **¿Quién soy?**: cuatro categorías, cambio de categoría por el anfitrión, secretos ocultos, `others_secrets`, preguntas y candidatos filtrados, bloqueo tras fallo, acierto y cierre por abandonos.
+  - **Por equipos**: asignación equilibrada, alta al equipo con menos jugadores, intercambio por el anfitrión, puntaje por suma individual y reinicio/revancha.
+  - **Torneo**: 4 jugadores, llaves, espectadores, avance automático, campeón, “jugar otro torneo”; walkover por salida en llave futura y en partido en curso; torneo de 8 con cuartos, semifinales y final.
+  - **Liga**: validaciones de playlist, avance con `/league/next`, tabla con puntos por posición, overlay intermedio, campeones, nueva liga y rechazo por cantidad de jugadores incompatible.
+- **`tests/new-engines.php`** (85 comprobaciones unitarias): Ahorcado (aciertos, bonus, turnos, abandono), Charadas (privacidad, puntos, tiempo agotado, rendición, salida), Teléfono descompuesto (pasos, validaciones, rellenos por tiempo, salida), ¿Quién soy? (4 categorías con combinaciones de atributos únicas y todas las respuestas cubiertas por preguntas, candidatos, bloqueo, puntaje, tiempo) y reglas de modos.
 
 ### Preparar el entorno de pruebas
 
@@ -81,9 +91,9 @@ Cubren la API real contra PHP + MySQL, sin mocks:
    bun run test:api
    ```
 
-Duración aproximada: ~90 s (incluye esperas reales de temporizadores de trivia, palabras encadenadas y memoria).
+Duración aproximada: ~130 s (incluye esperas reales de temporizadores de trivia, palabras encadenadas, memoria, charadas y liga).
 
-**Resultado de la entrega: 15/15 pruebas de API aprobadas + 18/18 comprobaciones unitarias del motor de Damas.** (`bun run test:api` ejecuta las 11 pruebas base, las 4 de juegos nuevos y las comprobaciones del motor).
+**Resultado de la entrega: 27/27 pruebas de API aprobadas + 18/18 comprobaciones unitarias de Damas + 85/85 comprobaciones unitarias de los motores nuevos.** (`bun run test:api` ejecuta las 11 pruebas base, las 4 de la etapa anterior, las 12 de juegos nuevos y modos, y ambas suites unitarias PHP).
 
 ---
 
@@ -116,8 +126,9 @@ Archivos:
 | `tests/e2e-other-games.ts` | **Cuatro en línea** (victoria vertical y resultados); **Piedra, papel o tijera** con 3 jugadores (elección oculta, revelado simultáneo, paso a ronda 2, vuelta al lobby); **Trivia** con 3 jugadores (alta de pregunta personalizada desde el modal, visibilidad en otros dispositivos, respuesta, revelado con opción correcta, avance a la pregunta 2); **Memoria** (partida completa de 8 parejas entre dos jugadores usando la UI, resultados y cierre). |
 | `tests/e2e-new-games.ts` | **Damas** (captura real entre dos dispositivos, captura obligatoria y abandono); **Adivina quién** (tachar/destacar tarjetas, descartes privados, pregunta con respuesta automática, acusación fallida, pase de turno y acusación correcta); **Dibuja y adivina** (elegir palabra, dibujar un trazo real en el canvas con ratón, color y grosor, deshacer, intento fallido y acierto del invitado, revelado y paso de ronda); **Palabras encadenadas** (palabra inválida, cadena agua → avión → sugerencia, puntajes y cambio de turno). |
 | `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla "Te quedaste fuera de la sala", cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
+| `tests/e2e-modes.ts` | **Ahorcado por equipos** (modo en lobby, asignación, marcador, teclado, empate y revancha); **Charadas** (elegir, actuar, fallo y acierto); **Teléfono descompuesto** (frase inicial, dibujo real en canvas, interpretación, segundo dibujo, cadena revelada de 5 pasos y barra inline sin overlay); **¿Quién soy?** (categoría Trabajos, preguntas, candidato único, acusación y 100 puntos); **Torneo** con 4 jugadores (llave visible, aviso de espectador, avance automático hasta campeón y “Jugar otro torneo”); **Liga** (playlist editable, fin del juego 1, tabla intermedia, “Siguiente juego: Charadas” y juego 2 activo). |
 
-**Resultado de la entrega:** los 5 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
+**Resultado de la entrega:** los 6 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
 
 ### Prueba del artefacto de producción
 
@@ -133,7 +144,7 @@ hostinger-sim/
 
 Se sirvió con PHP en el puerto 8002 y se ejecutaron los 4 archivos E2E con `APP_URL=http://127.0.0.1:8002`: **todos pasaron**. También se verificó `/api/health`, la carga de una ruta SPA directa (`/sala/CODIGO`) y la descarga del bundle JS.
 
-GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (15 pruebas de API + 18 comprobaciones unitarias del motor de Damas) contra un servicio MySQL 8.4.
+GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (27 pruebas de API + 18 comprobaciones unitarias de Damas + 85 unitarias de los motores nuevos) contra un servicio MySQL 8.4.
 
 > La prueba con `router-sim.php` reproduce el comportamiento de `.htaccess`; no sustituye una verificación final en el hosting real una vez publicado el dominio.
 
@@ -184,12 +195,13 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | Comprobación | Resultado |
 |---|---|
 | `bun run check` (lint PHP + TypeScript + build Vite) | Aprobado |
-| `bun run test:api` contra `gamehub_test` | **15/15 API + 18/18 unitarias de Damas** |
+| `bun run test:api` contra `gamehub_test` | **27/27 API + 18/18 unitarias de Damas + 85/85 unitarias de motores nuevos** |
 | `tests/e2e-home-join.ts` | Aprobado |
 | `tests/e2e-tictactoe.ts` | Aprobado |
 | `tests/e2e-other-games.ts` (4 juegos) | Aprobado |
 | `tests/e2e-new-games.ts` (Damas, Adivina quién, Dibuja y adivina, Palabras encadenadas) | Aprobado |
 | `tests/e2e-social.ts` | Aprobado |
+| `tests/e2e-modes.ts` (4 juegos nuevos + equipos, torneo y liga) | Aprobado |
 | E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado (versión anterior; el artefacto actual se validó en el sitio real) |
 | Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, canvas compacto, modal y lobby) |
 | Publicación en Hostinger real (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado** — https://cuddly-ghostwhite-deer-47.hostingersite.com |

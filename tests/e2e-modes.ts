@@ -1,0 +1,499 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium, type BrowserContext, type Page } from 'playwright-core';
+
+const BASE = process.env.APP_URL ?? 'http://127.0.0.1:5173';
+const SHOTS = process.env.SHOTS_DIR ?? join(tmpdir(), 'gamehub-shots');
+mkdirSync(SHOTS, { recursive: true });
+const CHROME_PATH = process.env.CHROME_PATH;
+
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(`ASSERT: ${message}`);
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const browser = await chromium.launch(CHROME_PATH ? { executablePath: CHROME_PATH, headless: true } : { channel: 'chrome', headless: true });
+const allErrors: string[] = [];
+
+async function newPage(label: string, mobile = false): Promise<{ ctx: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext(
+    mobile
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+      : { viewport: { width: 1280, height: 900 } },
+  );
+  const page = await ctx.newPage();
+  page.on('pageerror', (err) => allErrors.push(`[${label}] pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !msg.text().includes('Failed to load resource')) {
+      allErrors.push(`[${label}] console: ${msg.text()}`);
+    }
+  });
+  return { ctx, page };
+}
+
+async function createViaUi(page: Page, gameName: string, nickname: string, avatar: string): Promise<string> {
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: `Jugar ${gameName}` }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.getByLabel('Tu apodo').fill(nickname);
+  await page.getByRole('radio', { name: avatar }).click();
+  await page.getByRole('button', { name: /Crear sala y jugar/ }).click();
+  await page.waitForURL(/\/sala\/[A-Z0-9]{6}$/);
+  const code = page.url().split('/').pop()!;
+  await page.getByRole('heading', { name: 'Jugadores en la sala' }).waitFor();
+  return code;
+}
+
+async function joinViaUi(page: Page, code: string, nickname: string, avatar: string): Promise<void> {
+  await page.goto(`${BASE}/unirse/${code}`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Tu apodo').fill(nickname);
+  await page.getByRole('radio', { name: avatar }).click();
+  await page.getByRole('button', { name: /Entrar a la sala/ }).click();
+  await page.waitForURL(new RegExp(`/sala/${code}$`));
+  await page.getByRole('heading', { name: 'Jugadores en la sala' }).waitFor();
+}
+
+async function tokenOf(page: Page): Promise<string> {
+  const token = await page.evaluate(() => localStorage.getItem('gamehub.guest_token'));
+  check(token, 'token de invitado en localStorage');
+  return token!;
+}
+
+async function apiCall(method: string, path: string, token: string, body?: unknown): Promise<any> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Guest-Token': token };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`${BASE}/api${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    cache: 'no-store',
+  });
+  const payload = await res.json();
+  if (!res.ok || !payload.ok) {
+    throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(payload.error)}`);
+  }
+  return payload.data;
+}
+
+async function fetchState(code: string, token: string): Promise<any> {
+  return apiCall('GET', `/rooms/${code}/state`, token);
+}
+
+async function waitForApi(code: string, token: string, predicate: (snap: any) => boolean, label: string, timeout = 10000): Promise<any> {
+  const start = Date.now();
+  let last: any = null;
+  while (Date.now() - start < timeout) {
+    last = await fetchState(code, token);
+    if (predicate(last)) return last;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  throw new Error(`Timeout esperando estado: ${label}`);
+}
+
+async function sendAction(code: string, token: string, type: string, payload: Record<string, unknown>): Promise<any> {
+  return apiCall('POST', `/rooms/${code}/game/action`, token, {
+    client_move_id: `m_${randomUUID().replace(/-/g, '')}`,
+    type,
+    payload,
+  });
+}
+
+async function closeFromMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /Opciones/ }).click();
+  await page.getByRole('menuitem', { name: 'Cerrar sala' }).click();
+  await page.getByRole('dialog').filter({ hasText: '¿Cerrar la sala?' }).getByRole('button', { name: 'Cerrar sala' }).click();
+  await page.waitForURL(`${BASE}/`, { timeout: 8000 });
+}
+
+async function closeFromResults(page: Page): Promise<void> {
+  await page.locator('[aria-labelledby="results-title"]').getByRole('button', { name: 'Cerrar sala' }).click();
+  await page.getByRole('dialog').filter({ hasText: '¿Cerrar la sala?' }).getByRole('button', { name: 'Cerrar sala' }).click();
+  await page.waitForURL(`${BASE}/`, { timeout: 8000 });
+}
+
+async function waitLetterEnabled(page: Page, letter: string): Promise<void> {
+  await page.waitForFunction(
+    (label) => {
+      const btn = document.querySelector(`button[aria-label="Letra ${label}"]`);
+      return btn instanceof HTMLButtonElement && !btn.disabled;
+    },
+    letter,
+    { timeout: 10000 },
+  );
+}
+
+async function drawOnCanvas(page: Page, selector: string): Promise<void> {
+  const canvas = page.locator(selector);
+  await canvas.waitFor({ timeout: 8000 });
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.2, { steps: 8 });
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.55, { steps: 8 });
+  await page.mouse.up();
+}
+
+try {
+  // -------------------------------------------------------------------------
+  console.log('\n== Ahorcado por equipos ==');
+  {
+    const host = (await newPage('hang-host')).page;
+    const guest = (await newPage('hang-guest', true)).page;
+    const code = await createViaUi(host, 'Ahorcado', 'HangHost', 'Zorro');
+    const hostToken = await tokenOf(host);
+    check((await host.getByRole('heading', { name: 'Modo de juego' }).count()) === 1, 'Lobby debe mostrar Modo de juego');
+    await host.getByRole('button', { name: /^Por equipos/ }).click();
+    await waitForApi(code, hostToken, (s) => s.mode.type === 'teams', 'modo equipos');
+    await host.getByText('Equipo Coral', { exact: true }).waitFor({ timeout: 6000 });
+    await host.getByText('Equipo Azul', { exact: true }).waitFor({ timeout: 6000 });
+    await host.screenshot({ path: `${SHOTS}/modes-lobby-teams.png`, fullPage: true });
+
+    await joinViaUi(guest, code, 'HangGuest', 'Panda');
+    await host.getByText('HangGuest', { exact: true }).first().waitFor({ timeout: 8000 });
+    const snapLobby = await waitForApi(
+      code,
+      hostToken,
+      (s) => s.mode.teams.reduce((acc: number, t: any) => acc + t.player_ids.length, 0) === 2,
+      'equipos asignados',
+    );
+    check(snapLobby.mode.teams[0].player_ids.includes(snapLobby.viewer.player_id), 'anfitrión en equipo coral');
+    check(snapLobby.mode.teams[1].player_ids.length === 1, 'invitado en equipo azul');
+
+    await host.getByRole('button', { name: /Empezar por equipos/ }).click();
+    await host.getByText('Equipo Coral', { exact: true }).waitFor({ timeout: 8000 });
+    await host.getByText('Equipo Azul', { exact: true }).waitFor({ timeout: 8000 });
+    await host.screenshot({ path: `${SHOTS}/ahorcado-teams-host.png`, fullPage: true });
+    await guest.screenshot({ path: `${SHOTS}/ahorcado-teams-guest.png`, fullPage: true });
+
+    const letters = ['X', 'W', 'K', 'Y', 'Q', 'Ñ'];
+    for (let i = 0; i < letters.length; i++) {
+      const page = i % 2 === 0 ? host : guest;
+      await waitLetterEnabled(page, letters[i]);
+      await page.getByRole('button', { name: `Letra ${letters[i]}`, exact: true }).click();
+    }
+    await host.locator('#results-title').waitFor({ timeout: 10000 });
+    await guest.locator('#results-title').waitFor({ timeout: 10000 });
+    const title = (await host.locator('#results-title').textContent()) ?? '';
+    check(title.includes('Empate entre equipos'), `resultado por equipos inesperado: ${title}`);
+    check((await host.getByRole('button', { name: 'Jugar revancha' }).count()) === 1, 'revancha disponible en equipos');
+    await host.screenshot({ path: `${SHOTS}/ahorcado-teams-results.png` });
+    await closeFromResults(host);
+    await guest.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });
+    await host.context().close();
+    await guest.context().close();
+    console.log('   OK');
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\n== Charadas ==');
+  {
+    const host = (await newPage('char-host')).page;
+    const guest = (await newPage('char-guest', true)).page;
+    const code = await createViaUi(host, 'Charadas', 'CharHost', 'Zorro');
+    const hostToken = await tokenOf(host);
+    await joinViaUi(guest, code, 'CharGuest', 'Panda');
+    await host.getByText('CharGuest', { exact: true }).first().waitFor({ timeout: 8000 });
+    await host.getByRole('button', { name: /Empezar partida/ }).click();
+    await host.getByRole('heading', { name: 'Elige una charada para actuar' }).waitFor({ timeout: 8000 });
+    await guest.getByRole('heading', { name: 'CharHost está eligiendo una charada…' }).waitFor({ timeout: 8000 });
+    await host.screenshot({ path: `${SHOTS}/charadas-host-choosing.png`, fullPage: true });
+    await guest.screenshot({ path: `${SHOTS}/charadas-guest-choosing.png`, fullPage: true });
+    const snap = await fetchState(code, hostToken);
+    const chosenWord: string = snap.session.state.word_options[1].word;
+    await host.locator('button').filter({ hasText: chosenWord }).first().click();
+    await host.getByText('Tu charada secreta es').waitFor({ timeout: 8000 });
+    await guest.getByRole('heading', { name: '¿Qué está actuando CharHost?' }).waitFor({ timeout: 8000 });
+    await guest.screenshot({ path: `${SHOTS}/charadas-guest-acting.png`, fullPage: true });
+    const input = guest.getByLabel('Tu respuesta');
+    await input.fill('zzzz');
+    await guest.getByRole('button', { name: 'Adivinar' }).click();
+    await guest.getByText('No es esa palabra. ¡Sigue intentando!').waitFor({ timeout: 6000 });
+    await input.fill(chosenWord);
+    await guest.getByRole('button', { name: 'Adivinar' }).click();
+    await host.getByRole('heading', { name: '¡CharGuest lo adivinó!' }).waitFor({ timeout: 8000 });
+    await guest.getByRole('heading', { name: '¡CharGuest lo adivinó!' }).waitFor({ timeout: 8000 });
+    await host.screenshot({ path: `${SHOTS}/charadas-host-reveal.png`, fullPage: true });
+    await closeFromMenu(host);
+    await guest.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });
+    await host.context().close();
+    await guest.context().close();
+    console.log('   OK');
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\n== Teléfono descompuesto ==');
+  {
+    const host = (await newPage('tel-host')).page;
+    const g1 = (await newPage('tel-g1')).page;
+    const g2 = (await newPage('tel-g2', true)).page;
+    const code = await createViaUi(host, 'Teléfono descompuesto', 'TelHost', 'Zorro');
+    await joinViaUi(g1, code, 'TelGuest1', 'Panda');
+    await joinViaUi(g2, code, 'TelGuest2', 'Rana');
+    await host.getByText('TelGuest2', { exact: true }).first().waitFor({ timeout: 8000 });
+    await host.getByRole('button', { name: /Empezar partida/ }).click();
+    await host.getByRole('heading', { name: 'Empieza la cadena' }).waitFor({ timeout: 8000 });
+    await host.getByLabel('Tu frase inicial').fill('Un gato bailando');
+    await host.getByRole('button', { name: 'Enviar', exact: true }).click();
+
+    await g1.getByText('Frase que debes dibujar').waitFor({ timeout: 8000 });
+    await g1.getByText('«Un gato bailando»').waitFor({ timeout: 5000 });
+    await g1.screenshot({ path: `${SHOTS}/telefono-g1-drawing.png`, fullPage: true });
+    await drawOnCanvas(g1, 'canvas[aria-label="Lienzo para dibujar el teléfono descompuesto"]');
+    await g1.getByRole('button', { name: 'Enviar dibujo' }).waitFor();
+    await g1.waitForFunction(() => {
+      const buttons = Array.from(document.querySelectorAll('button'));
+      const btn = buttons.find((b) => b.textContent?.includes('Enviar dibujo'));
+      return btn instanceof HTMLButtonElement && !btn.disabled;
+    });
+    await g1.getByRole('button', { name: 'Enviar dibujo' }).click();
+
+    await g2.getByText('Dibujo anterior · ¿qué crees que es?').waitFor({ timeout: 8000 });
+    await g2.getByLabel('Escribe lo que crees que se dibujó').fill('Un gato en el techo');
+    await g2.getByRole('button', { name: 'Enviar', exact: true }).click();
+
+    await host.getByText('Frase que debes dibujar').waitFor({ timeout: 8000 });
+    await host.getByText('«Un gato en el techo»').waitFor({ timeout: 5000 });
+    await host.screenshot({ path: `${SHOTS}/telefono-host-drawing.png`, fullPage: true });
+    await drawOnCanvas(host, 'canvas[aria-label="Lienzo para dibujar el teléfono descompuesto"]');
+    await host.waitForFunction(() => {
+      const buttons = Array.from(document.querySelectorAll('button'));
+      const btn = buttons.find((b) => b.textContent?.includes('Enviar dibujo'));
+      return btn instanceof HTMLButtonElement && !btn.disabled;
+    });
+    await host.getByRole('button', { name: 'Enviar dibujo' }).click();
+
+    await g1.getByLabel('Escribe lo que crees que se dibujó').fill('Un animal azul');
+    await g1.getByRole('button', { name: 'Enviar', exact: true }).click();
+
+    await host.getByRole('heading', { name: /Así se transformó el mensaje/ }).waitFor({ timeout: 10000 });
+    await g1.getByRole('heading', { name: /Así se transformó el mensaje/ }).waitFor({ timeout: 8000 });
+    await g2.getByRole('heading', { name: /Así se transformó el mensaje/ }).waitFor({ timeout: 8000 });
+    const entries = await host.locator('ol > li').count();
+    check(entries === 5, `la cadena debe mostrar 5 entradas (mostró ${entries})`);
+    check((await host.locator('#results-title').count()) === 0, 'el teléfono no usa el overlay estándar de resultados');
+    check((await host.getByRole('button', { name: 'Jugar revancha' }).count()) === 1, 'anfitrión tiene revancha inline');
+    check((await host.getByRole('button', { name: 'Volver a la sala' }).count()) === 1, 'anfitrión tiene volver a la sala inline');
+    check((await g1.getByRole('button', { name: 'Salir de la sala' }).count()) === 1, 'invitado ve salida inline');
+    await host.screenshot({ path: `${SHOTS}/telefono-chain-host.png`, fullPage: true });
+    await g2.screenshot({ path: `${SHOTS}/telefono-chain-guest-mobile.png`, fullPage: true });
+    await closeFromMenu(host);
+    await g1.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });
+    await host.context().close();
+    await g1.context().close();
+    await g2.context().close();
+    console.log('   OK');
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\n== ¿Quién soy? ==');
+  {
+    const host = (await newPage('whoami-host')).page;
+    const guest = (await newPage('whoami-guest', true)).page;
+    const code = await createViaUi(host, '¿Quién soy?', 'WhoHost', 'Zorro');
+    const hostToken = await tokenOf(host);
+    await host.getByRole('heading', { name: 'Categoría de ¿Quién soy?' }).waitFor({ timeout: 6000 });
+    await host.getByRole('button', { name: /^Trabajos/ }).click();
+    await waitForApi(code, hostToken, (s) => s.settings.category === 'trabajos', 'categoría trabajos');
+
+    await joinViaUi(guest, code, 'WhoGuest', 'Panda');
+    await host.getByText('WhoGuest', { exact: true }).first().waitFor({ timeout: 8000 });
+    await host.getByRole('button', { name: /Empezar partida/ }).click();
+    await host.getByRole('heading', { name: 'Tu personaje secreto' }).waitFor({ timeout: 8000 });
+    await host.getByText('No puedes verlo').waitFor({ timeout: 5000 });
+    await host.getByRole('heading', { name: 'Preguntas de sí o no' }).waitFor({ timeout: 5000 });
+    await host.getByRole('heading', { name: 'Personajes' }).waitFor({ timeout: 5000 });
+    await host.screenshot({ path: `${SHOTS}/whoami-host-start.png`, fullPage: true });
+    await guest.screenshot({ path: `${SHOTS}/whoami-guest-start.png`, fullPage: true });
+
+    let snap = await fetchState(code, hostToken);
+    check(snap.session.state.questions.length === 18, '18 preguntas de trabajos');
+    const firstQuestionLabel: string = snap.session.state.questions[0].label;
+    await host.locator('button').filter({ hasText: firstQuestionLabel }).first().click();
+    await host.getByText(/^(Sí|No) · /).first().waitFor({ timeout: 7000 });
+
+    // Resto de preguntas por API hasta reducir a un único candidato.
+    let guard = 0;
+    while (guard < 25) {
+      guard++;
+      snap = await fetchState(code, hostToken);
+      const st = snap.session.state;
+      if (st.candidates.length <= 1) break;
+      const asked = new Set(st.history.filter((e: any) => e.type === 'question').map((e: any) => e.question_id));
+      const nextQuestion = st.questions.find((q: any) => !asked.has(q.id));
+      check(nextQuestion, 'debe quedar pregunta disponible');
+      await sendAction(code, hostToken, 'ask', { question_id: nextQuestion.id });
+    }
+    await host.getByText('1 candidato posible').waitFor({ timeout: 8000 });
+    snap = await fetchState(code, hostToken);
+    const candidateId: number = snap.session.state.candidates[0];
+    const candidate = snap.session.state.characters.find((c: any) => c.id === candidateId);
+    check(candidate, 'candidato en catálogo');
+    await host.getByRole('button', { name: candidate.name, exact: true }).click();
+    await host.getByRole('button', { name: `Acusar a ${candidate.name}` }).click();
+    await host.getByText('¡Lo descubriste!').waitFor({ timeout: 8000 });
+    snap = await waitForApi(code, hostToken, (s) => s.session.state.your_solved === true, 'personaje resuelto');
+    check(snap.session.state.scores[snap.viewer.player_id] === 100, 'primer acierto suma 100');
+    await host.screenshot({ path: `${SHOTS}/whoami-host-solved.png`, fullPage: true });
+    await closeFromMenu(host);
+    await guest.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });
+    await host.context().close();
+    await guest.context().close();
+    console.log('   OK');
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\n== Torneo (4 jugadores) ==');
+  {
+    const host = (await newPage('tour-host')).page;
+    const g1 = (await newPage('tour-g1')).page;
+    const g2 = (await newPage('tour-g2', true)).page;
+    const g3 = (await newPage('tour-g3')).page;
+    const code = await createViaUi(host, 'Tres en raya', 'TourHost', 'Zorro');
+    const hostToken = await tokenOf(host);
+    await host.getByRole('button', { name: /^Torneo/ }).click();
+    await waitForApi(code, hostToken, (s) => s.mode.type === 'tournament', 'modo torneo');
+    await host.screenshot({ path: `${SHOTS}/modes-lobby-tournament.png`, fullPage: true });
+    await joinViaUi(g1, code, 'TourGuest1', 'Panda');
+    await joinViaUi(g2, code, 'TourGuest2', 'Rana');
+    await joinViaUi(g3, code, 'TourGuest3', 'León');
+    await host.getByText('TourGuest3', { exact: true }).first().waitFor({ timeout: 8000 });
+    await host.getByRole('button', { name: /Iniciar torneo/ }).click();
+    await host.getByRole('heading', { name: 'Llave del torneo' }).waitFor({ timeout: 8000 });
+    await g1.getByRole('heading', { name: 'Llave del torneo' }).waitFor({ timeout: 8000 });
+
+    const pages = [host, g1, g2, g3];
+    const tokens = new Map<number, string>();
+    for (const page of pages) {
+      const token = await tokenOf(page);
+      const st = await fetchState(code, token);
+      tokens.set(st.viewer.player_id, token);
+    }
+    let snap = await fetchState(code, hostToken);
+    check(snap.mode.matches.length === 3, 'llave de 3 partidos');
+    const firstPlayers: number[] = snap.session.state.player_ids;
+    const spectatorPage = pages.find((_, index) => {
+      return index > 0;
+    });
+    // Al menos una página debe mostrar el aviso de espectador.
+    let spectatorSeen = false;
+    for (const page of pages) {
+      if ((await page.getByText('Estás mirando este partido de la llave.').count()) > 0) {
+        spectatorSeen = true;
+        break;
+      }
+    }
+    if (!spectatorSeen) {
+      // Dar tiempo al sondeo para mostrar el aviso.
+      await host.waitForTimeout(1200);
+      for (const page of pages) {
+        if ((await page.getByText('Estás mirando este partido de la llave.').count()) > 0) {
+          spectatorSeen = true;
+          break;
+        }
+      }
+    }
+    check(spectatorSeen, 'los espectadores ven el aviso de la llave');
+    check(firstPlayers.length === 2, 'solo 2 juegan la primera semifinal');
+    if (spectatorPage) {
+      await spectatorPage.screenshot({ path: `${SHOTS}/tournament-spectator.png`, fullPage: true });
+    }
+
+    for (let matchIndex = 0; matchIndex < 3; matchIndex++) {
+      snap = await fetchState(code, hostToken);
+      const st = snap.session.state;
+      const [firstId, secondId] = st.player_ids;
+      const firstToken = tokens.get(firstId)!;
+      const secondToken = tokens.get(secondId)!;
+      const moves: Array<[string, number]> = [
+        [firstToken, 0],
+        [secondToken, 3],
+        [firstToken, 1],
+        [secondToken, 4],
+        [firstToken, 2],
+      ];
+      for (const [token, index] of moves) {
+        await sendAction(code, token, 'move', { index });
+      }
+    }
+    snap = await waitForApi(code, hostToken, (s) => s.room.status === 'finished', 'torneo finalizado');
+    check(snap.mode.champion_player_id !== null, 'campeón definido');
+    await host.locator('#results-title').waitFor({ timeout: 10000 });
+    await g1.locator('#results-title').waitFor({ timeout: 10000 });
+    const title = (await host.locator('#results-title').textContent()) ?? '';
+    check(title.toLowerCase().includes('campeón') || title.toLowerCase().includes('campeona'), `título de torneo: ${title}`);
+    check((await host.getByRole('button', { name: 'Jugar otro torneo' }).count()) === 1, 'botón jugar otro torneo');
+    await host.waitForTimeout(400);
+    await host.screenshot({ path: `${SHOTS}/tournament-results-host.png` });
+    await closeFromResults(host);
+    await g1.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });
+    for (const page of pages) await page.context().close();
+    console.log('   OK');
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\n== Liga "Todos contra todos" ==');
+  {
+    const host = (await newPage('league-host')).page;
+    const guest = (await newPage('league-guest', true)).page;
+    const code = await createViaUi(host, 'Ahorcado', 'LeagueHost', 'Zorro');
+    const hostToken = await tokenOf(host);
+    await host.getByRole('button', { name: /^Todos contra todos/ }).click();
+    await host.getByText('Playlist de la liga').waitFor({ timeout: 6000 });
+    let snap = await waitForApi(code, hostToken, (s) => s.mode.type === 'league', 'modo liga');
+    const defaultOther = snap.mode.playlist_games[1].name as string;
+    await host.getByRole('button', { name: /^Charadas/ }).click();
+    await waitForApi(code, hostToken, (s) => s.mode.playlist_games.some((g: any) => g.slug === 'charadas'), 'charadas en playlist');
+    await host.getByRole('button', { name: new RegExp(`^${escapeRegex(defaultOther)}`) }).click();
+    snap = await waitForApi(
+      code,
+      hostToken,
+      (s) => JSON.stringify(s.mode.playlist_games.map((g: any) => g.slug)) === JSON.stringify(['ahorcado', 'charadas']),
+      'playlist ahorcado + charadas',
+    );
+    await host.screenshot({ path: `${SHOTS}/modes-lobby-league.png`, fullPage: true });
+
+    await joinViaUi(guest, code, 'LeagueGuest', 'Panda');
+    await host.getByText('LeagueGuest', { exact: true }).first().waitFor({ timeout: 8000 });
+    await host.getByRole('button', { name: /Iniciar liga/ }).click();
+    await waitForApi(code, hostToken, (s) => s.room.status === 'playing', 'liga iniciada');
+    const guestToken = await tokenOf(guest);
+    const hostId = snap.viewer.player_id;
+    const guestState = await fetchState(code, guestToken);
+    const guestId = guestState.viewer.player_id;
+    const letters = ['x', 'w', 'k', 'y', 'q', 'ñ'];
+    for (let i = 0; i < letters.length; i++) {
+      const token = i % 2 === 0 ? hostToken : guestToken;
+      await sendAction(code, token, 'guess_letter', { letter: letters[i] });
+    }
+    await host.locator('#results-title').waitFor({ timeout: 10000 });
+    await guest.locator('#results-title').waitFor({ timeout: 10000 });
+    const title = (await host.locator('#results-title').textContent()) ?? '';
+    check(title.includes('Ahorcado terminado'), `título intermedio de liga: ${title}`);
+    await host.getByText('Tabla de la liga').waitFor({ timeout: 5000 });
+    check((await host.getByRole('button', { name: /Siguiente juego: Charadas/ }).count()) === 1, 'anfitrión ve siguiente juego');
+    check((await guest.getByRole('button', { name: /Siguiente juego: Charadas/ }).count()) === 0, 'invitado no avanza la liga');
+    await host.waitForTimeout(400);
+    await host.screenshot({ path: `${SHOTS}/league-intermediate-host.png` });
+    await host.getByRole('button', { name: /Siguiente juego: Charadas/ }).click();
+    await host.getByRole('heading', { name: 'Elige una charada para actuar' }).waitFor({ timeout: 10000 });
+    snap = await waitForApi(code, hostToken, (s) => s.room.game.slug === 'charadas' && s.mode.index === 1, 'juego 2 de liga');
+    check([hostId, guestId].every((id) => snap.mode.league_standings.some((r: any) => r.player_id === id && r.points === 10)), 'tabla conserva 10 puntos');
+    await host.screenshot({ path: `${SHOTS}/league-game2-host.png`, fullPage: true });
+    await closeFromMenu(host);
+    await guest.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });
+    await host.context().close();
+    await guest.context().close();
+    console.log('   OK');
+  }
+
+  console.log('\nErrores de consola/página:', allErrors.length ? allErrors : 'ninguno');
+  if (allErrors.length) process.exitCode = 1;
+} finally {
+  await browser.close();
+}

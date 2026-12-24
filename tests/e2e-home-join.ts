@@ -26,11 +26,12 @@ await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'Jugar Tres en raya' }).waitFor();
 await page.screenshot({ path: `${SHOTS}/home-hero-desktop.png` });
 await page.getByRole('button', { name: 'En grupo', exact: true }).click();
-check((await page.getByRole('button', { name: /^Jugar / }).count()) === 2, 'Filtro En grupo debe mostrar 2 juegos');
+check((await page.getByRole('button', { name: /^Jugar / }).count()) === 3, 'Filtro En grupo debe mostrar 3 juegos');
 check((await page.getByRole('button', { name: 'Jugar Trivia familiar' }).count()) === 1, 'Trivia debe estar en En grupo');
+check((await page.getByRole('button', { name: 'Jugar Charadas' }).count()) === 1, 'Charadas debe estar en En grupo');
 check((await page.getByRole('button', { name: 'Jugar Tres en raya' }).count()) === 0, 'Tres en raya no debe estar en En grupo');
 await page.getByRole('button', { name: 'Todos', exact: true }).click();
-check((await page.getByRole('button', { name: /^Jugar / }).count()) === 9, 'Todos debe mostrar 9 juegos');
+check((await page.getByRole('button', { name: /^Jugar / }).count()) === 13, 'Todos debe mostrar 13 juegos');
 
 await page.getByRole('button', { name: 'Crear sala', exact: true }).first().click();
 const dialog = page.getByRole('dialog');

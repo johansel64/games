@@ -41,16 +41,19 @@ backend/
 │   ├── Games/
 │   │   ├── GameEngine.php     Interfaz común
 │   │   ├── AbstractGame.php   Utilidades (ranking, participantes, tipos)
+│   │   ├── GameModes.php      Matriz de modos, equipos y puntos de liga
 │   │   ├── GameRegistry.php   slug → motor
-│   │   ├── TicTacToeEngine.php
-│   │   ├── ConnectFourEngine.php
-│   │   ├── RockPaperScissorsEngine.php
+│   │   ├── TicTacToeEngine.php, ConnectFourEngine.php, RockPaperScissorsEngine.php
 │   │   ├── TriviaEngine.php + TriviaQuestionBank.php
-│   │   └── MemoryEngine.php
+│   │   ├── MemoryEngine.php, CheckersEngine.php, GuessWhoEngine.php
+│   │   ├── DrawGuessEngine.php, WordChainEngine.php
+│   │   └── HangmanEngine.php, CharadesEngine.php, TelephoneEngine.php, WhoAmIEngine.php
 │   ├── Http/               Request, Router, Response (JSON consistente)
 │   └── Support/            Constants, Validator, RateLimiter, Dates
 ├── config/                 config.example.php, config.test.example.php (locales ignorados)
-└── database/schema.sql
+└── database/
+    ├── schema.sql          Esquema completo + catálogo de 13 juegos
+    └── migrations/         SQL incremental para bases ya creadas (p. ej. 20261224_modes.sql)
 ```
 
 ### Flujo de una petición
@@ -93,10 +96,37 @@ Estados de `rooms.status`: `lobby → playing → finished → (lobby | playing 
 - **Salir**: un invitado puede abandonar en cualquier momento. En partida activa:
   - Tres en raya / Cuatro en línea: gana el rival por abandono.
   - Memoria / RPS / Trivia: el jugador sale de la partida; si quedan menos de 2, la partida termina con el jugador restante como ganador.
-- **Reiniciar** (`/restart`, solo en `playing`): cancela la sesión activa y crea una nueva con los mismos jugadores (ronda siguiente).
-- **Revancha** (`/rematch`, solo en `finished`): nueva sesión con los jugadores activos; requiere el mínimo de jugadores. Los jugadores que salieron no vuelven automáticamente.
-- **Volver a la sala** (`/lobby`): si estaba en juego, cancela la sesión; mantiene preguntas personalizadas y jugadores activos; los resultados dejan de mostrarse.
+- **Reiniciar** (`/restart`, solo en `playing`): cancela la sesión activa y crea una nueva con los mismos jugadores (ronda siguiente). No está disponible en torneo ni en liga.
+- **Revancha** (`/rematch`, solo en `finished`): nueva sesión con los jugadores activos; requiere el mínimo de jugadores. Los jugadores que salieron no vuelven automáticamente. En torneo inicia un torneo nuevo y en liga final inicia una liga nueva.
+- **Volver a la sala** (`/lobby`): si estaba en juego, cancela la sesión; mantiene preguntas personalizadas, ajustes de categoría y jugadores activos; los resultados dejan de mostrarse. Restablece el modo a `individual` y limpia equipos/configuración de modo.
 - **Cerrar** (`/close`): `status = closed`; las sesiones activas pasan a `cancelled`; los clientes reciben `410` en el siguiente sondeo.
+
+### Modos de juego
+
+`rooms.mode` puede ser `individual`, `teams`, `tournament` o `league`. Solo se puede cambiar en el lobby y únicamente se ofrecen los modos compatibles con el juego base:
+
+| Juego | Individual | Por equipos | Torneo | Liga |
+|---|---:|:---:|:---:|:---:|
+| Tres en raya | ✓ | — | ✓ | — |
+| Cuatro en línea | ✓ | — | ✓ | — |
+| Memoria | ✓ | ✓ | — | ✓ |
+| Piedra, papel o tijera | ✓ | ✓ | ✓ | ✓ |
+| Trivia familiar | ✓ | ✓ | — | ✓ |
+| Dibuja y adivina | ✓ | ✓ | — | ✓ |
+| Adivina quién | ✓ | — | ✓ | — |
+| Damas | ✓ | — | ✓ | — |
+| Palabras encadenadas | ✓ | — | — | ✓ |
+| Ahorcado | ✓ | ✓ | — | ✓ |
+| Charadas | ✓ | ✓ | — | ✓ |
+| Teléfono descompuesto | ✓ | — | — | — |
+| ¿Quién soy? | ✓ | ✓ | — | ✓ |
+
+- **Individual**: una sola sesión para todos los jugadores activos; comportamiento histórico.
+- **Por equipos (`teams`)**: dos equipos (`Equipo Coral` = 1, `Equipo Azul` = 2). Al activar el modo se reparten los jugadores activos alternando por orden de ingreso; los nuevos integrantes van al equipo con menos jugadores y el anfitrión puede mover a cualquiera con `POST /team`. El snapshot calcula `mode.teams[].score` sumando los `scores` individuales de la sesión (o de los resultados). En el panel de resultados se declara el equipo ganador o empate.
+- **Torneo (`tournament`)**: llaves de 4 u 8 jugadores guardadas en `rooms.mode_config` (`matches` con `p1`, `p2`, `winner`, `session_id`, `round`, `round_name`, `next_match`, `next_slot`, más `current`, `champion` y `last_result`). Cada partido crea una sesión solo con los 2 jugadores de la llave; el resto son espectadores (la API rechaza sus acciones y el frontend muestra aviso e inhabilita el tablero). Al terminar un partido, `GameService::persistState` llama a la resolución del modo: guarda el ganador, propaga el avance, crea automáticamente la sesión siguiente y, en la final, marca al campeón y deja la sala `finished`. Un empate repite el partido con nueva sesión; si un jugador salió, su rival avanza por walkover. Para permitir 4 u 8 participantes en juegos de 2, la capacidad de la sala en modo torneo es 8.
+- **Liga “Todos contra todos” (`league`)**: `mode_config` guarda `playlist` (2–4 slugs compatibles, con el juego base primero), `index`, `session_ids`, `standings` y `champion_player_ids`. Cada juego de la liga es una sesión independiente (con su propio `game_id`) y la sala muestra en `room.game` el juego de la sesión actual. Al finalizar cada juego se reparten puntos por posición [10, 8, 6, 5, 4, 3, 2, 1], se actualiza la tabla y la sala queda `finished` con `mode.next_game`; el anfitrión avanza con `POST /league/next`, que crea la siguiente sesión con todos los jugadores activos (validando mínimos/máximos). Al terminar el último juego se calculan los campeones (puede haber empate) y la revancha inicia una liga nueva desde cero.
+- **Ajustes**: `rooms.settings` guarda por ahora `{ "category": "animales|trabajos|anime|personas" }` para ¿Quién soy?, editable solo por el anfitrión en el lobby.
+- La resolución de modos ocurre en la misma transacción que finaliza la sesión (`GameService`), por lo que acciones, temporizadores y salidas avanzan el torneo/liga de forma consistente. `RoomService` expone `setMode`, `setTeam`, `updateSettings` y `leagueNext`, y `GameService::resolveTournamentIfNeeded` cubre el avance tras salidas.
 
 ## 5. Comunicación multijugador y sincronización
 
@@ -104,9 +134,11 @@ Estados de `rooms.status`: `lobby → playing → finished → (lobby | playing 
 
 `GET /api/rooms/{code}/state?after_reaction_id=N` devuelve un snapshot completo y ligero:
 
-- `room`: código, estado y datos del juego.
-- `players`: jugadores activos con presencia (`online`), rol y si eres tú.
+- `room`: código, estado y datos del juego (en liga, el juego de la sesión actual).
+- `players`: jugadores activos con presencia (`online`), rol, `team` y si eres tú.
 - `viewer`: id de jugador y si es anfitrión.
+- `mode`: tipo de modo, capacidades (`min_players`, `max_players`), si se puede iniciar/revancha y motivo, `supported_modes`, equipos con puntaje, playlist e índice de liga, tabla de posiciones, llaves de torneo, campeones, `last_result` y categorías de ¿Quién soy?.
+- `settings`: ajustes de la sala (por ejemplo `category` de ¿Quién soy?).
 - `session`: número de partida, versión, estado **saneado para el espectador**.
 - `results`: solo si la partida terminó.
 - `custom_questions`: preguntas de trivia (el índice correcto solo se envía al anfitrión).
@@ -178,6 +210,10 @@ results(array $state): array
 | Adivina quién | 2 | `asking ↔ deciding → finished` | Secretos, descartes propios y respuestas aún no hechas | 1/0 |
 | Dibuja y adivina | 2–8 | `choosing` 20 s → `drawing` 60 s → `reveal` 5 s → … → `finished` (mín. jugadores, máx. 5 rondas) | Palabra y opciones para adivinadores; solo el dibujante ve la palabra | +100 al que acierta, +50 al dibujante |
 | Palabras encadenadas | 2–6 | `playing` (25 s por turno) → `finished` | Ninguna (diccionario de 438 palabras incluido) | 2 puntos por letra; 3 vidas |
+| Ahorcado | 2–6 | `playing → finished` (sin temporizador; 6 fallos compartidos) | Palabra secreta y su forma normalizada hasta terminar; categoría como pista | +10 por letra acertada, +20 por completar; acertar mantiene turno |
+| Charadas | 2–8 | `choosing` 15 s → `acting` 60 s → `reveal` 5 s → … → `finished` (mín. jugadores, máx. 5 rondas) | Palabra y opciones solo para quien actúa; adivinadores ven guiones | +100 al que acierta, +50 a quien actúa |
+| Teléfono descompuesto | 3–8 | `collecting` con pasos alternos frase/dibujo (45 s / 60 s) → `finished` (5, 7 o 9 pasos) | Cadena completa: cada actor solo ve el paso anterior; se revela todo al final | Sin puntaje; resultado coral (todos empate) |
+| ¿Quién soy? | 2–8 | `playing` (180 s globales) → `finished` | Personaje propio, secretos ajenos hasta acusar, historial y candidatos propios | 100, 80, 65, 50, 40, 30, 25, 20 por orden de acierto |
 
 Detalles importantes:
 
@@ -188,6 +224,10 @@ Detalles importantes:
 - **Adivina quién**: 24 personajes definidos en el motor con tres atributos (piel, pelo, accesorio) y 16 preguntas de sí/no. Cada jugador recibe un secreto distinto; el servidor responde automáticamente las preguntas según el secreto rival. Los descartes (`eliminated`) son privados por jugador; el historial de preguntas y acusaciones es público. Acusar mal cede el turno; acertar gana. Los secretos solo se revelan al terminar.
 - **Dibuja y adivina**: el estado guarda `word_options`, `word` y los trazos vectoriales (`color`, `size`, `points` normalizados 0–1000, máximo 240 trazos). `sanitizeState` oculta opciones/palabra a los adivinadores y solo entrega un patrón de guiones; el dibujante ve la palabra y las opciones. Un acierto pasa a `reveal` (5 s), suma 100/50 y la palabra se hace pública. Si el dibujante abandona durante `choosing`/`drawing`, la ronda se reinicia con el siguiente jugador; si queda uno solo, termina la partida.
 - **Palabras encadenadas**: diccionario público de 438 palabras normalizadas (sin acentos, ñ→n). Cada palabra debe empezar por la última letra de la anterior, existir en el diccionario y no repetirse. Cada acierto suma 2 puntos por letra. Al vencer los 25 s se pierde una vida (3 iniciales) y pasa el turno; al quedarse sin vidas el jugador queda eliminado y gana el último con vidas. El estado incluye `chain` para mostrar la cadena y `dictionary` para las ideas clicables.
+- **Ahorcado**: banco de 58 palabras con categoría (Animales, Comida, Naturaleza, Casa, Lugares, Fantasía). El servidor normaliza acentos/ü para comparar letras (A–Z y Ñ) pero muestra la grafía original en el patrón. `sanitizeState` nunca envía la palabra hasta `finished`. Al completar la palabra o llegar a 6 fallos se guarda el ranking por puntaje.
+- **Charadas**: banco de 71 charadas con categoría (Acciones, Animales, Oficios, Objetos, Fantasía). Quien actúa elige una de 3 opciones (las otras personas no las ven), actúa y los demás escriben su intento; solo el primer acierto puntúa. Si el actor sale durante `choosing`/`acting`, se reinicia la ronda con el siguiente jugador.
+- **Teléfono descompuesto**: `total_steps` es impar (5 para 3–5 jugadores, 7 para 6–7, 9 para 8) para empezar y terminar con frase. El estado guarda `entries` en el servidor pero `sanitizeState` solo entrega `previous_entry` al actor actual y todas las entradas al finalizar; el polling intermedio es ligero. Los pasos vencidos se completan solos (frase “Un pingüino patinando” al inicio, “No se entendió el dibujo” en interpretaciones y dibujo vacío). Si sale el actor actual, el siguiente asume el paso.
+- **¿Quién soy?**: cuatro categorías con combinaciones de atributos únicas: Animales (24 personajes, 15 preguntas), Trabajos (24, 18), Anime (24 personajes originales sin personajes con copyright, 17) y Personas (35 figuras históricas/contemporáneas, 17). Cada jugador recibe un secreto distinto que no ve; `sanitizeState` envía `others_secrets` (personajes de los demás), `questions`, `characters`, el historial propio y `candidates` calculado por el servidor a partir de las respuestas. Acusar mal bloquea 6 s; acertar asigna puntos por orden y termina la partida cuando todos aciertan o vence el tiempo.
 - **Temporizadores**: los plazos son marcas UTC en milisegundos; el cliente calcula la cuenta atrás con el desfase `server_time - Date.now()` del snapshot. Cuando un plazo vence, el siguiente sondeo (de cualquier miembro) ejecuta `advanceTimersIfNeeded` dentro de una transacción y persiste el nuevo estado; si termina la partida, guarda resultados.
 - **Resultados**: al finalizar se insertan filas en `game_results` con posición, puntaje, resultado (`win/draw/loss`) y detalles; el snapshot los devuelve ordenados.
 
@@ -195,10 +235,11 @@ Detalles importantes:
 
 1. Crear una clase en `backend/src/Games/` que implemente `GameEngine`.
 2. Registrarla en `GameRegistry`.
-3. Añadir la fila del juego en `backend/database/schema.sql` (o `INSERT` equivalente) con `status = 'available'`.
-4. Crear el componente React en `frontend/src/games/<slug>/` y enlazarlo en `GameStage.tsx`.
-5. Añadir ilustración en `GameArt.tsx`, textos/ícono en `GAMES_ICONS` si es nuevo, y ajustar `scoreText` si aplica.
-6. Añadir pruebas de API para sus reglas y flujos.
+3. Si el juego admite equipos, torneo o liga, añadirlo a las listas correspondientes en `GameModes`.
+4. Añadir la fila del juego en `backend/database/schema.sql` (o `INSERT` equivalente) con `status = 'available'`.
+5. Crear el componente React en `frontend/src/games/<slug>/` y enlazarlo en `GameStage.tsx`.
+6. Añadir ilustración en `GameArt.tsx`, textos/ícono en `GAME_ICONS` si es nuevo, y ajustar `scoreText` si aplica.
+7. Añadir pruebas de API y unitarias para sus reglas y flujos.
 
 No se necesita tocar salas, autenticación, polling, reacciones ni permisos.
 
@@ -210,8 +251,8 @@ No se necesita tocar salas, autenticación, polling, reacciones ni permisos.
 |---|---|
 | `games` | Catálogo y metadatos (disponible/próximamente, jugadores, tema, ícono) |
 | `guest_players` | Identidad de invitado: hash del token, apodo, avatar, últimas fechas |
-| `rooms` | Sala: código único, juego, anfitrión, estado, versión, expiración |
-| `room_players` | Participantes: rol, estado (`active/left/kicked`), apodo/avatar, presencia |
+| `rooms` | Sala: código único, juego base, anfitrión, estado, **modo** (`mode`), configuración del modo (`mode_config JSON`), **ajustes** (`settings JSON`), versión y expiración |
+| `room_players` | Participantes: rol, estado (`active/left/kicked`), apodo/avatar, presencia y **equipo** (`team` 1/2 o NULL) |
 | `game_sessions` | Partida: ronda, estado `active/finished/cancelled`, `state JSON`, versión |
 | `game_moves` | Registro de jugadas y eventos automáticos; idempotencia por `client_move_id` |
 | `game_results` | Resultados finales por participante con instantánea de apodo/avatar |
@@ -233,9 +274,11 @@ Relaciones principales:
 - **Vite + React 19 + TypeScript estricto**; Tailwind CSS 4 con tokens en `src/index.css` (colores, fuentes, sombras, animaciones).
 - **Rutas**: `/` (inicio), `/unirse` y `/unirse/:code` (entrada), `/sala/:code` (sala), `*` (404).
 - **`useRoomState(code, onReactions)`**: concentra carga inicial, sondeo, reintentos, desfase de reloj, deduplicación de reacciones y protección contra respuestas obsoletas.
-- **`RoomPage`**: alterna lobby / juego / resultados; ejecuta mutaciones con bloqueo para evitar dobles clics; gestiona confirmaciones, menú del anfitrión, reacciones flotantes y sonidos.
+- **`RoomPage`**: alterna lobby / juego / resultados; ejecuta mutaciones con bloqueo para evitar dobles clics; gestiona confirmaciones, menú del anfitrión (oculta “Reiniciar” en torneo y liga), reacciones flotantes y sonidos. En `telefono-descompuesto` no se abre el overlay estándar de resultados: el componente revela la cadena y `RoomPage` muestra una barra inline con revancha/volver a la sala.
+- **`ModePanel`**: en el lobby permite al anfitrión elegir modo, gestionar equipos, editar la playlist de liga y elegir la categoría de ¿Quién soy?; los invitados ven la configuración en solo lectura.
+- **`ModePanels`**: `TeamScoreBar` (marcador por equipos), `TournamentPanel` (llave con partidos, ganadores, walkovers y aviso de espectador) y `LeaguePanel` (progreso de playlist y tabla de posiciones).
 - **Componentes de juego desacoplados**: reciben `{ snapshot, clockOffset, onAction }` y gestionan solo su interacción local y animaciones. Ninguno calcula reglas.
-- **Resultados**: panel superpuesto con confeti (`canvas-confetti`), clasificación, revancha, vuelta a la sala y salida; si se oculta (“Ver tablero”), queda un botón para recuperarlo.
+- **Resultados**: panel superpuesto con confeti (`canvas-confetti`), clasificación, revancha, vuelta a la sala y salida; si se oculta (“Ver tablero”), queda un botón para recuperarlo. Se adapta a equipos (marcador y equipo ganador), torneo (campeón y “Jugar otro torneo”), liga intermedia (tabla y “Siguiente juego”) y liga final (campeones y “Jugar nueva liga”).
 - **Accesibilidad**: foco atrapado en modales, cierre con Escape, etiquetas ARIA en botones/roles, estados `aria-pressed`/`aria-expanded`, contraste cuidado y respeto por `prefers-reduced-motion`.
 - **Sonido opcional**: secuencias cortas con Web Audio API; preferencia en `localStorage` (`gamehub.sound`). Si el navegador bloquea el audio, no afecta al juego.
 - **Sin recursos externos**: fuentes empaquetadas con `@fontsource-variable`, ilustraciones en JSX/CSS, sin CDNs ni imágenes remotas.

@@ -8,7 +8,9 @@ use GameHub\ApiException;
 use GameHub\Clock;
 use GameHub\Config;
 use GameHub\Database;
+use GameHub\Games\GameModes;
 use GameHub\Games\TriviaEngine;
+use GameHub\Games\WhoAmIEngine;
 use GameHub\Http\Request;
 use GameHub\Support\Constants;
 use GameHub\Support\Dates;
@@ -153,7 +155,11 @@ final class RoomService
             'game' => $this->gameFromJoined($row),
             'host' => $host ? ['nickname' => (string) $host['nickname'], 'avatar' => (string) $host['avatar']] : null,
             'players_count' => (int) $row['active_count'],
-            'max_players' => (int) $row['g_max_players'],
+            'max_players' => $this->roomPlayerCapacity(
+                $this->roomMode($row),
+                (string) $row['g_slug'],
+                (int) $row['g_max_players']
+            ),
         ];
     }
 
@@ -201,6 +207,9 @@ final class RoomService
                          WHERE id = ?'
                     );
                     $upd->execute([$nickname, $avatar, (int) $existing['id']]);
+                    if (($room['mode'] ?? GameModes::INDIVIDUAL) === GameModes::TEAMS) {
+                        $this->assignTeamToNewMember($roomId, (int) $existing['id']);
+                    }
                     $this->touchRoomLobby($roomId);
                 } else {
                     // Ya es miembro activo: reconexión o actualización de perfil.
@@ -223,7 +232,7 @@ final class RoomService
             $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM room_players WHERE room_id = ? AND status = \'active\'');
             $stmt->execute([$roomId]);
             $activeCount = (int) $stmt->fetchColumn();
-            $max = (int) $game['max_players'];
+            $max = $this->roomPlayerCapacity($this->roomMode($room), (string) $game['slug'], (int) $game['max_players']);
             if ($activeCount >= $max) {
                 throw new ApiException(409, 'ROOM_FULL', 'La sala está completa (máximo ' . $max . ' jugadores).');
             }
@@ -234,6 +243,9 @@ final class RoomService
                  VALUES (?, ?, ?, ?, \'player\', \'active\', NOW(), NOW())'
             );
             $stmt->execute([$roomId, $guestId, $nickname, $avatar]);
+            if (($room['mode'] ?? GameModes::INDIVIDUAL) === GameModes::TEAMS) {
+                $this->assignTeamToNewMember($roomId, (int) $this->pdo->lastInsertId());
+            }
             $this->touchRoomLobby($roomId);
             return ['guestId' => $guestId, 'token' => $resolved['token']];
         });
@@ -321,7 +333,7 @@ final class RoomService
         $stmt->execute([$selfId]);
 
         $stmt = $this->pdo->prepare(
-            'SELECT id, nickname, avatar, role, joined_at,
+            'SELECT id, nickname, avatar, role, team, joined_at,
                     (TIMESTAMPDIFF(SECOND, last_seen_at, NOW()) <= ?) AS is_online
              FROM room_players
              WHERE room_id = ? AND status = \'active\'
@@ -343,6 +355,7 @@ final class RoomService
                 'nickname' => (string) $player['nickname'],
                 'avatar' => (string) $player['avatar'],
                 'role' => (string) $player['role'],
+                'team' => $player['team'] !== null ? (int) $player['team'] : null,
                 'is_host' => $isHost,
                 'is_you' => (int) $player['id'] === $selfId,
                 'online' => (bool) $player['is_online'],
@@ -354,14 +367,39 @@ final class RoomService
             throw new ApiException(410, 'ROOM_CLOSED', 'Esta sala ya no está disponible.');
         }
 
-        $game = $this->gameFromJoined($row);
+        $stmt = $this->pdo->prepare('SELECT id, nickname, avatar, status, team FROM room_players WHERE room_id = ?');
+        $stmt->execute([$roomId]);
+        $allPlayersById = [];
+        foreach ($stmt->fetchAll() as $playerRow) {
+            $allPlayersById[(int) $playerRow['id']] = $playerRow;
+        }
+
+        $mode = (string) ($row['mode'] ?? GameModes::INDIVIDUAL);
+        if (!GameModes::isValid($mode)) {
+            $mode = GameModes::INDIVIDUAL;
+        }
+        $modeConfig = $this->decodeJsonArray($row['mode_config'] ?? null);
+        $settings = $this->decodeJsonArray($row['settings'] ?? null);
+        $baseGame = $this->gameFromJoined($row);
+        if ($baseGame['slug'] === 'quien-soy' && !isset($settings['category'])) {
+            $settings['category'] = WhoAmIEngine::DEFAULT_CATEGORY;
+        }
+
+        $game = $baseGame;
         $viewerIsHost = $membership['role'] === 'host';
         $snapshotSession = null;
         $results = null;
+        $sessionRow = null;
+        $rawState = null;
 
         if ($row['status'] !== 'lobby') {
             $sessionRow = $this->games->latestSessionRow($roomId);
             if ($sessionRow && in_array($sessionRow['status'], ['active', 'finished'], true)) {
+                if ($mode === GameModes::LEAGUE) {
+                    // En liga la sala muestra el juego de la sesión actual.
+                    $sessionGame = $this->games->gameById((int) $sessionRow['game_id']);
+                    $game = $this->serializeGame($sessionGame);
+                }
                 $engine = $this->games->engine($game['slug']);
                 $rawState = $this->games->decodeState((string) $sessionRow['state']);
                 $publicState = $engine->sanitizeState($rawState, $selfId);
@@ -395,6 +433,19 @@ final class RoomService
                 }
             }
         }
+
+        $modeInfo = $this->buildModeSnapshot(
+            $row,
+            $baseGame,
+            $game,
+            $mode,
+            $modeConfig,
+            $settings,
+            $playerRows,
+            $allPlayersById,
+            $rawState,
+            $results,
+        );
 
         $customQuestions = [];
         if ($game['slug'] === 'trivia-familiar') {
@@ -463,6 +514,8 @@ final class RoomService
                 'player_id' => $selfId,
                 'is_host' => $viewerIsHost,
             ],
+            'mode' => $modeInfo,
+            'settings' => $settings,
             'session' => $snapshotSession,
             'results' => $results,
             'custom_questions' => $customQuestions,
@@ -526,14 +579,72 @@ final class RoomService
             if ($room['status'] !== 'lobby') {
                 throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La partida ya comenzó.');
             }
+            $roomId = (int) $room['id'];
             $game = $this->games->gameById((int) $room['game_id']);
-            $players = $this->games->activePlayers((int) $room['id']);
-            $questions = $game['slug'] === 'trivia-familiar' ? $this->customQuestionRows((int) $room['id']) : [];
-            $this->games->createSession($room, $game, $players, $questions);
-            $stmt = $this->pdo->prepare(
-                'UPDATE rooms SET status = \'playing\', version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
-            );
-            $stmt->execute([Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
+            $players = $this->games->activePlayers($roomId);
+            $mode = $this->roomMode($room);
+            $questions = $game['slug'] === 'trivia-familiar' ? $this->customQuestionRows($roomId) : [];
+            $config = $this->decodeJsonArray($room['mode_config'] ?? null);
+
+            if ($mode === GameModes::INDIVIDUAL) {
+                $this->games->createSession($room, $game, $players, $questions);
+                $this->markRoomPlaying($roomId, null);
+                return;
+            }
+
+            if ($mode === GameModes::TEAMS) {
+                if (!GameModes::supports((string) $game['slug'], GameModes::TEAMS)) {
+                    throw new ApiException(409, 'MODE_NOT_SUPPORTED', 'Este juego no admite el modo por equipos.');
+                }
+                $this->ensureTeamsAssigned($roomId, $players);
+                $this->games->createSession($room, $game, $players, $questions);
+                $this->markRoomPlaying($roomId, null);
+                return;
+            }
+
+            if ($mode === GameModes::TOURNAMENT) {
+                if (!GameModes::supports((string) $game['slug'], GameModes::TOURNAMENT)) {
+                    throw new ApiException(409, 'MODE_NOT_SUPPORTED', 'Este juego no admite torneos.');
+                }
+                $size = GameModes::tournamentSize(count($players));
+                if ($size === null) {
+                    throw new ApiException(
+                        409,
+                        'NOT_ENOUGH_PLAYERS',
+                        'El torneo necesita exactamente 4 u 8 jugadores (hay ' . count($players) . ').'
+                    );
+                }
+                [$config, $sessionId] = $this->startTournamentLocked($room, $game, $players);
+                $this->markRoomPlaying($roomId, $config);
+                return;
+            }
+
+            // Liga "Todos contra todos".
+            if (!GameModes::supports((string) $game['slug'], GameModes::LEAGUE)) {
+                throw new ApiException(409, 'MODE_NOT_SUPPORTED', 'Este juego no admite el modo liga.');
+            }
+            $playlist = $this->playlistFromConfig($config);
+            if (count($playlist) < GameModes::LEAGUE_MIN_GAMES || count($playlist) > GameModes::LEAGUE_MAX_GAMES
+                || $playlist[0] !== (string) $game['slug']) {
+                throw new ApiException(409, 'INVALID_MODE_CONFIG', 'La playlist de la liga no es válida. Vuelve a configurarla.');
+            }
+            $playlistGames = $this->assertPlaylistPlayable($playlist, count($players));
+            $firstGame = $playlistGames[0];
+            $firstQuestions = $firstGame['slug'] === 'trivia-familiar' ? $this->customQuestionRows($roomId) : [];
+            $sessionId = $this->games->createSession($room, $firstGame, $players, $firstQuestions);
+            $standings = [];
+            foreach ($players as $player) {
+                $standings[(string) (int) $player['id']] = ['points' => 0, 'games_played' => 0];
+            }
+            $config = [
+                'playlist' => $playlist,
+                'index' => 0,
+                'session_ids' => [0 => $sessionId],
+                'standings' => $standings,
+                'champion_player_ids' => [],
+                'last_result' => null,
+            ];
+            $this->markRoomPlaying($roomId, $config);
         });
         return $this->snapshotForGuest($code, $guestId);
     }
@@ -554,20 +665,78 @@ final class RoomService
             if ($room['status'] !== 'finished') {
                 throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La partida todavía no ha terminado.');
             }
+            $roomId = (int) $room['id'];
             $game = $this->games->gameById((int) $room['game_id']);
-            $players = $this->games->activePlayers((int) $room['id']);
-            $questions = $game['slug'] === 'trivia-familiar' ? $this->customQuestionRows((int) $room['id']) : [];
-            $this->games->createSession($room, $game, $players, $questions);
-            $stmt = $this->pdo->prepare(
-                'UPDATE rooms SET status = \'playing\', version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
-            );
-            $stmt->execute([Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
+            $players = $this->games->activePlayers($roomId);
+            $mode = $this->roomMode($room);
+            $config = $this->decodeJsonArray($room['mode_config'] ?? null);
+            $questions = $game['slug'] === 'trivia-familiar' ? $this->customQuestionRows($roomId) : [];
+
+            if ($mode === GameModes::INDIVIDUAL) {
+                $this->games->createSession($room, $game, $players, $questions);
+                $this->markRoomPlaying($roomId, null);
+                return;
+            }
+
+            if ($mode === GameModes::TEAMS) {
+                if (!GameModes::supports((string) $game['slug'], GameModes::TEAMS)) {
+                    throw new ApiException(409, 'MODE_NOT_SUPPORTED', 'Este juego no admite el modo por equipos.');
+                }
+                $this->ensureTeamsAssigned($roomId, $players);
+                $this->games->createSession($room, $game, $players, $questions);
+                $this->markRoomPlaying($roomId, null);
+                return;
+            }
+
+            if ($mode === GameModes::TOURNAMENT) {
+                if (!GameModes::supports((string) $game['slug'], GameModes::TOURNAMENT)) {
+                    throw new ApiException(409, 'MODE_NOT_SUPPORTED', 'Este juego no admite torneos.');
+                }
+                if (GameModes::tournamentSize(count($players)) === null) {
+                    throw new ApiException(
+                        409,
+                        'NOT_ENOUGH_PLAYERS',
+                        'El torneo necesita exactamente 4 u 8 jugadores (hay ' . count($players) . ').'
+                    );
+                }
+                [$newConfig] = $this->startTournamentLocked($room, $game, $players);
+                $this->markRoomPlaying($roomId, $newConfig);
+                return;
+            }
+
+            // Liga: la revancha inicia una liga nueva con la misma playlist.
+            if (!GameModes::supports((string) $game['slug'], GameModes::LEAGUE)) {
+                throw new ApiException(409, 'MODE_NOT_SUPPORTED', 'Este juego no admite el modo liga.');
+            }
+            $playlist = $this->playlistFromConfig($config);
+            if (count($playlist) < GameModes::LEAGUE_MIN_GAMES || count($playlist) > GameModes::LEAGUE_MAX_GAMES
+                || $playlist[0] !== (string) $game['slug']) {
+                throw new ApiException(409, 'INVALID_MODE_CONFIG', 'La playlist de la liga no es válida. Vuelve a configurarla.');
+            }
+            $playlistGames = $this->assertPlaylistPlayable($playlist, count($players));
+            $firstGame = $playlistGames[0];
+            $firstQuestions = $firstGame['slug'] === 'trivia-familiar' ? $this->customQuestionRows($roomId) : [];
+            $sessionId = $this->games->createSession($room, $firstGame, $players, $firstQuestions);
+            $standings = [];
+            foreach ($players as $player) {
+                $standings[(string) (int) $player['id']] = ['points' => 0, 'games_played' => 0];
+            }
+            $newConfig = [
+                'playlist' => $playlist,
+                'index' => 0,
+                'session_ids' => [0 => $sessionId],
+                'standings' => $standings,
+                'champion_player_ids' => [],
+                'last_result' => null,
+            ];
+            $this->markRoomPlaying($roomId, $newConfig);
         });
         return $this->snapshotForGuest($code, $guestId);
     }
 
     /**
      * Reinicia la partida en curso con los mismos jugadores (crea una sesión nueva).
+     * No está disponible en torneo ni en liga.
      *
      * @return array<string, mixed>
      */
@@ -584,9 +753,16 @@ final class RoomService
             if ($room['status'] !== 'playing') {
                 throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'No hay una partida en curso para reiniciar.');
             }
+            $mode = $this->roomMode($room);
+            if ($mode === GameModes::TOURNAMENT || $mode === GameModes::LEAGUE) {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'No se puede reiniciar la partida en este modo.');
+            }
             $roomId = (int) $room['id'];
             $game = $this->games->gameById((int) $room['game_id']);
             $players = $this->games->activePlayers($roomId);
+            if ($mode === GameModes::TEAMS) {
+                $this->ensureTeamsAssigned($roomId, $players);
+            }
             $questions = $game['slug'] === 'trivia-familiar' ? $this->customQuestionRows($roomId) : [];
             $stmt = $this->pdo->prepare(
                 'UPDATE game_sessions SET status = \'cancelled\', updated_at = NOW() WHERE room_id = ? AND status = \'active\''
@@ -622,10 +798,224 @@ final class RoomService
                 'UPDATE game_sessions SET status = \'cancelled\', updated_at = NOW() WHERE room_id = ? AND status = \'active\''
             );
             $stmt->execute([$roomId]);
+            $stmt = $this->pdo->prepare('UPDATE room_players SET team = NULL WHERE room_id = ?');
+            $stmt->execute([$roomId]);
             $stmt = $this->pdo->prepare(
-                'UPDATE rooms SET status = \'lobby\', version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
+                'UPDATE rooms
+                 SET status = \'lobby\', mode = \'individual\', mode_config = NULL, version = version + 1,
+                     updated_at = NOW(), expires_at = ?
+                 WHERE id = ?'
             );
             $stmt->execute([Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS), $roomId]);
+        });
+        return $this->snapshotForGuest($code, $guestId);
+    }
+
+    /**
+     * Cambia el modo de juego de la sala (solo anfitrión, en la sala de espera).
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function setMode(string $rawCode, int $guestId, array $body): array
+    {
+        $code = Validator::roomCode($rawCode);
+        $mode = $body['mode'] ?? null;
+        if (!is_string($mode) || !GameModes::isValid($mode)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Elige un modo de juego válido.', ['field' => 'mode']);
+        }
+
+        Database::transaction($this->pdo, function () use ($code, $guestId, $mode, $body): void {
+            $room = $this->games->lockRoom($code);
+            $this->games->assertRoomOpen($room);
+            $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
+            if ($host['role'] !== 'host') {
+                throw new ApiException(403, 'FORBIDDEN', 'Solo el anfitrión puede cambiar el modo de juego.');
+            }
+            if ($room['status'] !== 'lobby') {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'El modo solo se puede cambiar en la sala de espera.');
+            }
+            $roomId = (int) $room['id'];
+            $game = $this->games->gameById((int) $room['game_id']);
+            if (!GameModes::supports((string) $game['slug'], $mode)) {
+                throw new ApiException(422, 'MODE_NOT_SUPPORTED', 'Este juego no admite ese modo.');
+            }
+
+            $oldMode = $this->roomMode($room);
+            $config = null;
+            if ($mode === GameModes::LEAGUE) {
+                $playlist = $this->validateLeaguePlaylist($body['playlist'] ?? null, $game);
+                $config = [
+                    'playlist' => $playlist,
+                    'index' => 0,
+                    'session_ids' => [],
+                    'standings' => [],
+                    'champion_player_ids' => [],
+                    'last_result' => null,
+                ];
+            }
+
+            if ($mode === GameModes::TEAMS) {
+                if ($oldMode !== GameModes::TEAMS) {
+                    $this->assignTeamsBalanced($roomId);
+                }
+            } else {
+                $stmt = $this->pdo->prepare('UPDATE room_players SET team = NULL WHERE room_id = ?');
+                $stmt->execute([$roomId]);
+            }
+
+            $stmt = $this->pdo->prepare(
+                'UPDATE rooms
+                 SET mode = ?, mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ?
+                 WHERE id = ?'
+            );
+            $stmt->execute([
+                $mode,
+                $config !== null ? $this->encodeJson($config) : null,
+                Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                $roomId,
+            ]);
+        });
+        return $this->snapshotForGuest($code, $guestId);
+    }
+
+    /**
+     * Asigna o cambia el equipo de un jugador (solo anfitrión, en la sala de espera).
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function setTeam(string $rawCode, int $guestId, array $body): array
+    {
+        $code = Validator::roomCode($rawCode);
+        $targetId = Validator::integer($body['player_id'] ?? null, 'player_id', 1, PHP_INT_MAX);
+        $team = Validator::integer($body['team'] ?? null, 'team', 1, 2);
+
+        Database::transaction($this->pdo, function () use ($code, $guestId, $targetId, $team): void {
+            $room = $this->games->lockRoom($code);
+            $this->games->assertRoomOpen($room);
+            $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
+            if ($host['role'] !== 'host') {
+                throw new ApiException(403, 'FORBIDDEN', 'Solo el anfitrión puede organizar los equipos.');
+            }
+            if ($room['status'] !== 'lobby') {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Los equipos solo se pueden cambiar en la sala de espera.');
+            }
+            if ($this->roomMode($room) !== GameModes::TEAMS) {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Activa el modo por equipos primero.');
+            }
+            $stmt = $this->pdo->prepare(
+                'SELECT * FROM room_players WHERE id = ? AND room_id = ? AND status = \'active\' LIMIT 1 FOR UPDATE'
+            );
+            $stmt->execute([$targetId, (int) $room['id']]);
+            $target = $stmt->fetch();
+            if (!$target) {
+                throw new ApiException(404, 'PLAYER_NOT_FOUND', 'Ese jugador ya no está en la sala.');
+            }
+            $stmt = $this->pdo->prepare('UPDATE room_players SET team = ? WHERE id = ?');
+            $stmt->execute([$team, $targetId]);
+            $this->touchRoomLobby((int) $room['id']);
+        });
+        return $this->snapshotForGuest($code, $guestId);
+    }
+
+    /**
+     * Guarda ajustes de la sala. Por ahora solo la categoría de ¿Quién soy?.
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function updateSettings(string $rawCode, int $guestId, array $body): array
+    {
+        $code = Validator::roomCode($rawCode);
+        $category = $body['category'] ?? null;
+        Database::transaction($this->pdo, function () use ($code, $guestId, $category): void {
+            $room = $this->games->lockRoom($code);
+            $this->games->assertRoomOpen($room);
+            $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
+            if ($host['role'] !== 'host') {
+                throw new ApiException(403, 'FORBIDDEN', 'Solo el anfitrión puede cambiar los ajustes.');
+            }
+            if ($room['status'] !== 'lobby') {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Los ajustes solo se pueden cambiar en la sala de espera.');
+            }
+            $game = $this->games->gameById((int) $room['game_id']);
+            if ($game['slug'] !== 'quien-soy') {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Este juego no tiene categorías configurables.');
+            }
+            if (!is_string($category) || !WhoAmIEngine::categoryExists($category)) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una categoría válida.', ['field' => 'category']);
+            }
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $settings['category'] = $category;
+            $stmt = $this->pdo->prepare(
+                'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
+            );
+            $stmt->execute([
+                $this->encodeJson($settings),
+                Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                (int) $room['id'],
+            ]);
+        });
+        return $this->snapshotForGuest($code, $guestId);
+    }
+
+    /**
+     * Pasa al siguiente juego de la liga (solo anfitrión, tras terminar el juego actual).
+     *
+     * @return array<string, mixed>
+     */
+    public function leagueNext(string $rawCode, int $guestId): array
+    {
+        $code = Validator::roomCode($rawCode);
+        Database::transaction($this->pdo, function () use ($code, $guestId): void {
+            $room = $this->games->lockRoom($code);
+            $this->games->assertRoomOpen($room);
+            $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
+            if ($host['role'] !== 'host') {
+                throw new ApiException(403, 'FORBIDDEN', 'Solo el anfitrión puede avanzar al siguiente juego.');
+            }
+            if ($this->roomMode($room) !== GameModes::LEAGUE) {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La sala no está en modo liga.');
+            }
+            if ($room['status'] !== 'finished') {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Primero debe terminar el juego actual de la liga.');
+            }
+            $roomId = (int) $room['id'];
+            $config = $this->decodeJsonArray($room['mode_config'] ?? null);
+            $playlist = $this->playlistFromConfig($config);
+            $currentIndex = max(0, (int) ($config['index'] ?? 0));
+            $nextIndex = $currentIndex + 1;
+            if (!isset($playlist[$nextIndex])) {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La liga ya terminó. Inicia una liga nueva o vuelve a la sala.');
+            }
+            $players = $this->games->activePlayers($roomId);
+            $nextGame = $this->gameBySlug($playlist[$nextIndex]);
+            if ($nextGame['status'] !== 'available') {
+                throw new ApiException(409, 'GAME_UNAVAILABLE', 'El siguiente juego no está disponible.');
+            }
+            if (count($players) < (int) $nextGame['min_players']) {
+                throw new ApiException(
+                    409,
+                    'NOT_ENOUGH_PLAYERS',
+                    sprintf('«%s» necesita al menos %d jugadores para continuar la liga.', (string) $nextGame['name'], (int) $nextGame['min_players'])
+                );
+            }
+            if (count($players) > (int) $nextGame['max_players']) {
+                throw new ApiException(
+                    409,
+                    'TOO_MANY_PLAYERS',
+                    sprintf('«%s» admite como máximo %d jugadores.', (string) $nextGame['name'], (int) $nextGame['max_players'])
+                );
+            }
+            $questions = $nextGame['slug'] === 'trivia-familiar' ? $this->customQuestionRows($roomId) : [];
+            $sessionId = $this->games->createSession($room, $nextGame, $players, $questions);
+            $sessionIds = is_array($config['session_ids'] ?? null) ? $config['session_ids'] : [];
+            $sessionIds[$nextIndex] = $sessionId;
+            $config['playlist'] = $playlist;
+            $config['index'] = $nextIndex;
+            $config['session_ids'] = $sessionIds;
+            $this->markRoomPlaying($roomId, $config);
         });
         return $this->snapshotForGuest($code, $guestId);
     }
@@ -684,7 +1074,7 @@ final class RoomService
             if ($room['status'] === 'playing') {
                 $session = $this->games->activeSessionRow($roomId, true);
                 if ($session !== null) {
-                    $game = $this->games->gameById((int) $room['game_id']);
+                    $game = $this->games->gameById((int) $session['game_id']);
                     $engine = $this->games->engine((string) $game['slug']);
                     $state = $this->games->decodeState((string) $session['state']);
                     $newState = $engine->onPlayerLeave($state, $playerId, Clock::nowMs());
@@ -703,6 +1093,7 @@ final class RoomService
                         $stmt->execute([Clock::sqlAfter(Constants::GAME_TTL_SECONDS), $roomId]);
                     }
                 }
+                $this->games->resolveTournamentIfNeeded($roomId);
             } else {
                 $ttl = $room['status'] === 'finished' ? Constants::GAME_TTL_SECONDS : Constants::LOBBY_TTL_SECONDS;
                 $this->touchRoom($roomId, $ttl);
@@ -856,6 +1247,581 @@ final class RoomService
             ],
             'last_reaction_id' => $id,
         ];
+    }
+
+    // ------------------------------------------------------------------
+    // Ayudas de modos (equipos, torneo, liga) y snapshot
+    // ------------------------------------------------------------------
+
+    /** @param array<string, mixed> $room */
+    private function roomMode(array $room): string
+    {
+        $mode = (string) ($room['mode'] ?? GameModes::INDIVIDUAL);
+        return GameModes::isValid($mode) ? $mode : GameModes::INDIVIDUAL;
+    }
+
+    private function roomPlayerCapacity(string $mode, string $baseSlug, int $baseMax): int
+    {
+        // En torneo cada partido es 1v1 y el resto mira: la sala admite hasta 8 participantes.
+        if ($mode === GameModes::TOURNAMENT && GameModes::supports($baseSlug, GameModes::TOURNAMENT)) {
+            return 8;
+        }
+        return $baseMax;
+    }
+
+    /** @return array<string, mixed> */
+    private function decodeJsonArray(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+        if (!is_string($value) || $value === '') {
+            return [];
+        }
+        $decoded = json_decode($value, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /** @param array<string, mixed> $value */
+    private function encodeJson(array $value): string
+    {
+        return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
+    private function markRoomPlaying(int $roomId, ?array $config): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE rooms
+             SET status = \'playing\', mode_config = ?, version = version + 1, updated_at = NOW(), expires_at = ?
+             WHERE id = ?'
+        );
+        $stmt->execute([
+            $config !== null ? $this->encodeJson($config) : null,
+            Clock::sqlAfter(Constants::GAME_TTL_SECONDS),
+            $roomId,
+        ]);
+    }
+
+    private function assignTeamsBalanced(int $roomId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id FROM room_players WHERE room_id = ? AND status = \'active\' ORDER BY id ASC'
+        );
+        $stmt->execute([$roomId]);
+        $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        $update = $this->pdo->prepare('UPDATE room_players SET team = ? WHERE id = ?');
+        foreach ($ids as $index => $playerId) {
+            $update->execute([$index % 2 === 0 ? 1 : 2, $playerId]);
+        }
+    }
+
+    private function assignTeamToNewMember(int $roomId, int $playerId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT team, COUNT(*) AS total
+             FROM room_players
+             WHERE room_id = ? AND status = \'active\' AND id <> ? AND team IN (1, 2)
+             GROUP BY team'
+        );
+        $stmt->execute([$roomId, $playerId]);
+        $counts = [1 => 0, 2 => 0];
+        foreach ($stmt->fetchAll() as $row) {
+            $counts[(int) $row['team']] = (int) $row['total'];
+        }
+        $team = $counts[1] <= $counts[2] ? 1 : 2;
+        $stmt = $this->pdo->prepare('UPDATE room_players SET team = ? WHERE id = ?');
+        $stmt->execute([$team, $playerId]);
+    }
+
+    /** @param list<array<string, mixed>> $players */
+    private function ensureTeamsAssigned(int $roomId, array $players): void
+    {
+        $missing = false;
+        foreach ($players as $player) {
+            $team = $player['team'] ?? null;
+            if ($team === null || !in_array((int) $team, [1, 2], true)) {
+                $missing = true;
+                break;
+            }
+        }
+        if ($missing) {
+            $this->assignTeamsBalanced($roomId);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $baseGame
+     * @return list<string>
+     */
+    private function validateLeaguePlaylist(mixed $rawPlaylist, array $baseGame): array
+    {
+        if (!is_array($rawPlaylist)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Elige entre 2 y 4 juegos para la liga.', ['field' => 'playlist']);
+        }
+        $slugs = [];
+        foreach ($rawPlaylist as $item) {
+            if (!is_string($item) || trim($item) === '') {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'La playlist contiene un juego inválido.', ['field' => 'playlist']);
+            }
+            $slugs[] = trim($item);
+        }
+        if (count($slugs) < GameModes::LEAGUE_MIN_GAMES || count($slugs) > GameModes::LEAGUE_MAX_GAMES) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'La liga debe tener entre 2 y 4 juegos.', ['field' => 'playlist']);
+        }
+        if (count(array_unique($slugs)) !== count($slugs)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'No repitas juegos en la liga.', ['field' => 'playlist']);
+        }
+        if ($slugs[0] !== (string) $baseGame['slug']) {
+            throw new ApiException(
+                422,
+                'VALIDATION_ERROR',
+                'La playlist debe empezar por el juego de la sala.',
+                ['field' => 'playlist']
+            );
+        }
+        foreach ($slugs as $slug) {
+            if (!in_array($slug, GameModes::LEAGUE_GAMES, true)) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Ese juego no se puede jugar en liga.', ['field' => 'playlist']);
+            }
+            $game = $this->gameBySlug($slug);
+            if ($game['status'] !== 'available') {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Ese juego no está disponible para la liga.', ['field' => 'playlist']);
+            }
+        }
+        return $slugs;
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @return list<string>
+     */
+    private function playlistFromConfig(array $config): array
+    {
+        $raw = $config['playlist'] ?? null;
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach ($raw as $item) {
+            if (is_string($item) && $item !== '') {
+                $out[] = $item;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * @param list<string> $playlist
+     * @return list<array<string, mixed>>
+     */
+    private function assertPlaylistPlayable(array $playlist, int $playerCount): array
+    {
+        $games = [];
+        foreach ($playlist as $slug) {
+            $game = $this->gameBySlug($slug);
+            if ($game['status'] !== 'available') {
+                throw new ApiException(409, 'GAME_UNAVAILABLE', 'Uno de los juegos de la liga no está disponible.');
+            }
+            if ($playerCount < (int) $game['min_players']) {
+                throw new ApiException(
+                    409,
+                    'NOT_ENOUGH_PLAYERS',
+                    sprintf('«%s» necesita al menos %d jugadores para la liga.', (string) $game['name'], (int) $game['min_players'])
+                );
+            }
+            if ($playerCount > (int) $game['max_players']) {
+                throw new ApiException(
+                    409,
+                    'TOO_MANY_PLAYERS',
+                    sprintf('«%s» admite como máximo %d jugadores.', (string) $game['name'], (int) $game['max_players'])
+                );
+            }
+            $games[] = $game;
+        }
+        return $games;
+    }
+
+    /**
+     * @param list<int> $playerIds
+     * @return array<string, mixed>
+     */
+    private function buildTournamentConfig(array $playerIds): array
+    {
+        $ids = array_values(array_map('intval', $playerIds));
+        shuffle($ids);
+        $size = count($ids);
+        $rounds = $size === 8 ? 3 : 2;
+        $matches = [];
+        $roundStart = [];
+        $counter = 0;
+        for ($round = 1; $round <= $rounds; $round++) {
+            $roundStart[$round] = $counter;
+            $count = (int) ($size / (2 ** $round));
+            for ($i = 0; $i < $count; $i++) {
+                $matches[] = [
+                    'index' => $counter,
+                    'round' => $round,
+                    'round_name' => GameModes::roundName($size, $round),
+                    'p1' => null,
+                    'p2' => null,
+                    'winner' => null,
+                    'session_id' => null,
+                    'next_match' => null,
+                    'next_slot' => null,
+                ];
+                $counter++;
+            }
+        }
+        for ($i = 0; $i < (int) ($size / 2); $i++) {
+            $matches[$i]['p1'] = $ids[$i * 2] ?? null;
+            $matches[$i]['p2'] = $ids[$i * 2 + 1] ?? null;
+        }
+        for ($round = 1; $round <= $rounds; $round++) {
+            $start = $roundStart[$round];
+            $count = (int) ($size / (2 ** $round));
+            if ($round < $rounds) {
+                $nextStart = $roundStart[$round + 1];
+                for ($i = 0; $i < $count; $i++) {
+                    $idx = $start + $i;
+                    $matches[$idx]['next_match'] = $nextStart + intdiv($i, 2);
+                    $matches[$idx]['next_slot'] = $i % 2 === 0 ? 'p1' : 'p2';
+                }
+            }
+        }
+        return [
+            'size' => $size,
+            'matches' => $matches,
+            'current' => 0,
+            'champion' => null,
+            'last_result' => null,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $room
+     * @param array<string, mixed> $game
+     * @param list<array<string, mixed>> $players
+     * @return array{0: array<string, mixed>, 1: int}
+     */
+    private function startTournamentLocked(array $room, array $game, array $players): array
+    {
+        $ids = array_map(static fn (array $p): int => (int) $p['id'], $players);
+        $config = $this->buildTournamentConfig($ids);
+        $playersById = [];
+        foreach ($players as $player) {
+            $playersById[(int) $player['id']] = $player;
+        }
+        $first = $config['matches'][0];
+        $matchPlayers = [
+            $playersById[(int) $first['p1']],
+            $playersById[(int) $first['p2']],
+        ];
+        $sessionId = $this->games->createSession($room, $game, $matchPlayers, []);
+        $config['matches'][0]['session_id'] = $sessionId;
+        return [$config, $sessionId];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $baseGame
+     * @param array<string, mixed> $game
+     * @param array<string, mixed> $config
+     * @param array<string, mixed> $settings
+     * @param list<array<string, mixed>> $playerRows
+     * @param array<int, array<string, mixed>> $allPlayersById
+     * @param array<string, mixed>|null $rawState
+     * @param list<array<string, mixed>>|null $results
+     * @return array<string, mixed>
+     */
+    private function buildModeSnapshot(
+        array $row,
+        array $baseGame,
+        array $game,
+        string $mode,
+        array $config,
+        array $settings,
+        array $playerRows,
+        array $allPlayersById,
+        ?array $rawState,
+        ?array $results,
+    ): array {
+        $baseSlug = (string) $baseGame['slug'];
+        $status = (string) $row['status'];
+        $supported = GameModes::supportedModes($baseSlug);
+        $activeIds = [];
+        foreach ($playerRows as $player) {
+            $activeIds[(int) $player['id']] = true;
+        }
+        $playerCount = count($playerRows);
+
+        // Catálogo de juegos disponibles para una liga.
+        $leagueGames = [];
+        if (in_array($baseSlug, GameModes::LEAGUE_GAMES, true)) {
+            $placeholders = implode(',', array_fill(0, count(GameModes::LEAGUE_GAMES), '?'));
+            $stmt = $this->pdo->prepare(
+                "SELECT * FROM games WHERE status = 'available' AND slug IN ($placeholders) ORDER BY sort_order ASC, id ASC"
+            );
+            $stmt->execute(GameModes::LEAGUE_GAMES);
+            foreach ($stmt->fetchAll() as $gameRow) {
+                $leagueGames[] = $this->serializeGame($gameRow);
+            }
+        }
+
+        $playlistSlugs = [];
+        $playlistGames = [];
+        $index = 0;
+        $total = 0;
+        $nextGame = null;
+        $standings = [];
+        if ($mode === GameModes::LEAGUE) {
+            $playlistSlugs = $this->playlistFromConfig($config);
+            if ($playlistSlugs === []) {
+                $playlistSlugs = [$baseSlug];
+            }
+            foreach ($playlistSlugs as $slug) {
+                try {
+                    $playlistGames[] = $this->serializeGame($this->gameBySlug($slug));
+                } catch (\Throwable) {
+                    // Un juego retirado del catálogo no debe tumbar la sala.
+                }
+            }
+            $index = max(0, (int) ($config['index'] ?? 0));
+            $total = count($playlistGames);
+            if ($index < $total - 1) {
+                $nextGame = $playlistGames[$index + 1];
+            }
+            $rawStandings = is_array($config['standings'] ?? null) ? $config['standings'] : [];
+            if ($rawStandings === []) {
+                foreach ($playerRows as $player) {
+                    $rawStandings[(string) (int) $player['id']] = ['points' => 0, 'games_played' => 0];
+                }
+            }
+            foreach ($rawStandings as $pid => $srow) {
+                if (!is_array($srow)) {
+                    continue;
+                }
+                $pidInt = (int) $pid;
+                $info = $allPlayersById[$pidInt] ?? null;
+                $standings[] = [
+                    'player_id' => $pidInt,
+                    'nickname' => (string) ($info['nickname'] ?? 'Jugador'),
+                    'avatar' => (string) ($info['avatar'] ?? 'zorro'),
+                    'points' => (int) ($srow['points'] ?? 0),
+                    'games_played' => (int) ($srow['games_played'] ?? 0),
+                    'active' => isset($activeIds[$pidInt]),
+                ];
+            }
+            usort($standings, static function (array $a, array $b): int {
+                return $b['points'] <=> $a['points'] ?: $a['player_id'] <=> $b['player_id'];
+            });
+            $prevPoints = null;
+            $prevPosition = 0;
+            foreach ($standings as $i => &$standing) {
+                if ($prevPoints !== null && $standing['points'] === $prevPoints) {
+                    $standing['position'] = $prevPosition;
+                } else {
+                    $standing['position'] = $i + 1;
+                    $prevPoints = $standing['points'];
+                    $prevPosition = $standing['position'];
+                }
+            }
+            unset($standing);
+        }
+
+        $teams = [];
+        $winningTeamIds = [];
+        if ($mode === GameModes::TEAMS) {
+            $scoreByPlayer = [];
+            if (is_array($rawState['scores'] ?? null)) {
+                foreach ($rawState['scores'] as $pid => $score) {
+                    $scoreByPlayer[(int) $pid] = (int) $score;
+                }
+            }
+            if ($results !== null) {
+                foreach ($results as $result) {
+                    $scoreByPlayer[(int) $result['player_id']] = (int) $result['score'];
+                }
+            }
+            foreach ([1, 2] as $tid) {
+                $members = [];
+                $score = 0;
+                foreach ($playerRows as $player) {
+                    $team = $player['team'] ?? null;
+                    if ($team !== null && (int) $team === $tid) {
+                        $pid = (int) $player['id'];
+                        $members[] = $pid;
+                        $score += $scoreByPlayer[$pid] ?? 0;
+                    }
+                }
+                $teams[] = [
+                    'id' => $tid,
+                    'name' => GameModes::teamName($tid),
+                    'player_ids' => $members,
+                    'score' => $score,
+                ];
+            }
+            if ($status === 'finished') {
+                $s1 = $teams[0]['score'];
+                $s2 = $teams[1]['score'];
+                if ($s1 === $s2) {
+                    $winningTeamIds = [1, 2];
+                } else {
+                    $winningTeamIds = $s1 > $s2 ? [1] : [2];
+                }
+            }
+        }
+
+        $matches = [];
+        $currentMatchIndex = null;
+        $championPlayerId = null;
+        if ($mode === GameModes::TOURNAMENT && is_array($config['matches'] ?? null)) {
+            foreach (array_values($config['matches']) as $i => $match) {
+                $out = [
+                    'index' => (int) ($match['index'] ?? $i),
+                    'round' => (int) ($match['round'] ?? 1),
+                    'round_name' => (string) ($match['round_name'] ?? ''),
+                    'p1' => isset($match['p1']) && $match['p1'] !== null ? (int) $match['p1'] : null,
+                    'p2' => isset($match['p2']) && $match['p2'] !== null ? (int) $match['p2'] : null,
+                    'winner' => isset($match['winner']) && $match['winner'] !== null ? (int) $match['winner'] : null,
+                    'session_id' => isset($match['session_id']) && $match['session_id'] !== null ? (int) $match['session_id'] : null,
+                    'next_match' => isset($match['next_match']) && $match['next_match'] !== null ? (int) $match['next_match'] : null,
+                    'next_slot' => $match['next_slot'] ?? null,
+                    'walkover' => (bool) ($match['walkover'] ?? false),
+                    'replays' => (int) ($match['replays'] ?? 0),
+                ];
+                foreach (['p1', 'p2', 'winner'] as $slot) {
+                    $pid = $out[$slot];
+                    $info = $pid !== null ? ($allPlayersById[$pid] ?? null) : null;
+                    $out[$slot . '_name'] = $pid !== null ? (string) ($info['nickname'] ?? 'Jugador') : null;
+                    $out[$slot . '_avatar'] = $pid !== null ? (string) ($info['avatar'] ?? 'zorro') : null;
+                }
+                $matches[] = $out;
+            }
+            $currentMatchIndex = isset($config['current']) ? (int) $config['current'] : null;
+            if (isset($config['champion']) && $config['champion'] !== null) {
+                $championPlayerId = (int) $config['champion'];
+            }
+        }
+
+        $championIds = [];
+        if ($mode === GameModes::LEAGUE && is_array($config['champion_player_ids'] ?? null)) {
+            $championIds = array_values(array_map('intval', $config['champion_player_ids']));
+        }
+        $lastResult = is_array($config['last_result'] ?? null) ? $config['last_result'] : null;
+
+        [$evaluationOk, $blockReason] = $this->evaluateModeStart($baseSlug, $mode, $baseGame, $playlistGames, $playerCount);
+        $startLabel = match ($mode) {
+            GameModes::TEAMS => 'Empezar por equipos',
+            GameModes::TOURNAMENT => 'Iniciar torneo',
+            GameModes::LEAGUE => 'Iniciar liga',
+            default => 'Empezar partida',
+        };
+        $isLobby = $status === 'lobby';
+
+        $categories = [];
+        $selectedCategory = null;
+        if ($baseSlug === 'quien-soy') {
+            $categories = WhoAmIEngine::availableCategories();
+            $selectedCategory = (string) ($settings['category'] ?? WhoAmIEngine::DEFAULT_CATEGORY);
+        }
+
+        $minPlayers = (int) $baseGame['min_players'];
+        $maxPlayers = (int) $baseGame['max_players'];
+        if ($mode === GameModes::TOURNAMENT) {
+            $minPlayers = 4;
+            $maxPlayers = 8;
+        } elseif ($mode === GameModes::LEAGUE && $playlistGames !== []) {
+            $minPlayers = 0;
+            $maxPlayers = 99;
+            foreach ($playlistGames as $playlistGame) {
+                $minPlayers = max($minPlayers, (int) $playlistGame['min_players']);
+                $maxPlayers = min($maxPlayers, (int) $playlistGame['max_players']);
+            }
+            if ($minPlayers === 0) {
+                $minPlayers = (int) $baseGame['min_players'];
+            }
+            if ($maxPlayers === 99) {
+                $maxPlayers = (int) $baseGame['max_players'];
+            }
+        }
+
+        return [
+            'type' => $mode,
+            'min_players' => $minPlayers,
+            'max_players' => $maxPlayers,
+            'can_start' => $isLobby && $evaluationOk,
+            'block_reason' => $evaluationOk ? null : $blockReason,
+            'start_label' => $startLabel,
+            'can_rematch' => $status === 'finished' && $evaluationOk,
+            'rematch_block_reason' => $evaluationOk ? null : $blockReason,
+            'supported_modes' => $supported,
+            'teams' => $teams,
+            'winning_team_ids' => $winningTeamIds,
+            'playlist_games' => $playlistGames,
+            'league_games' => $leagueGames,
+            'index' => $index,
+            'total' => $total,
+            'next_game' => $nextGame,
+            'league_standings' => $standings,
+            'champion_player_ids' => $championIds,
+            'matches' => $matches,
+            'current_match_index' => $currentMatchIndex,
+            'champion_player_id' => $championPlayerId,
+            'last_result' => $lastResult,
+            'categories' => $categories,
+            'selected_category' => $selectedCategory,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $baseGame
+     * @param list<array<string, mixed>> $playlistGames
+     * @return array{0: bool, 1: ?string}
+     */
+    private function evaluateModeStart(
+        string $baseSlug,
+        string $mode,
+        array $baseGame,
+        array $playlistGames,
+        int $playerCount,
+    ): array {
+        if ($mode !== GameModes::INDIVIDUAL && !GameModes::supports($baseSlug, $mode)) {
+            return [false, 'Este juego no admite ese modo.'];
+        }
+        if ($mode === GameModes::INDIVIDUAL || $mode === GameModes::TEAMS) {
+            $min = (int) $baseGame['min_players'];
+            $max = (int) $baseGame['max_players'];
+            if ($playerCount < $min) {
+                $missing = $min - $playerCount;
+                return [false, sprintf('Faltan %d %s para empezar (mínimo %d).', $missing, $missing === 1 ? 'jugador' : 'jugadores', $min)];
+            }
+            if ($playerCount > $max) {
+                return [false, sprintf('Hay más jugadores de los permitidos (máximo %d).', $max)];
+            }
+            return [true, null];
+        }
+        if ($mode === GameModes::TOURNAMENT) {
+            if (GameModes::tournamentSize($playerCount) === null) {
+                return [false, sprintf('El torneo necesita exactamente 4 u 8 jugadores (hay %d).', $playerCount)];
+            }
+            return [true, null];
+        }
+        if ($mode === GameModes::LEAGUE) {
+            $total = count($playlistGames);
+            if ($total < GameModes::LEAGUE_MIN_GAMES || $total > GameModes::LEAGUE_MAX_GAMES) {
+                return [false, 'Elige entre 2 y 4 juegos para la liga.'];
+            }
+            foreach ($playlistGames as $g) {
+                if ($playerCount < (int) $g['min_players']) {
+                    return [false, sprintf('«%s» necesita al menos %d jugadores.', (string) $g['name'], (int) $g['min_players'])];
+                }
+                if ($playerCount > (int) $g['max_players']) {
+                    return [false, sprintf('«%s» admite como máximo %d jugadores.', (string) $g['name'], (int) $g['max_players'])];
+                }
+            }
+            return [true, null];
+        }
+        return [false, 'Modo no disponible.'];
     }
 
     public function cleanupExpired(): void

@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
-import { Circle, Sparkles, Search, X } from 'lucide-react';
+import { Circle, Drama, Phone, Puzzle, Sparkles, Search, UserRound, X } from 'lucide-react';
 import { getGameTheme } from '../lib/games';
 
 interface GameArtProps {
@@ -54,9 +55,42 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
         {slug === 'adivina-quien' && <GuessWhoArt />}
         {slug === 'damas' && <CheckersArt />}
         {slug === 'palabras' && <WordsArt />}
-        {!['tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar', 'dibuja-y-adivina', 'adivina-quien', 'damas', 'palabras'].includes(slug) && (
+        {slug === 'quien-soy' && <IconCardArt icon={<UserRound className="size-11" strokeWidth={2.4} />} badge="?" tone="bg-grape" />}
+        {slug === 'charadas' && <IconCardArt icon={<Drama className="size-11" strokeWidth={2.4} />} badge="🎭" tone="bg-sun" dark />}
+        {slug === 'telefono-descompuesto' && <IconCardArt icon={<Phone className="size-11" strokeWidth={2.4} />} badge="💬" tone="bg-rose" />}
+        {slug === 'ahorcado' && <IconCardArt icon={<Puzzle className="size-11" strokeWidth={2.4} />} badge="A?" tone="bg-sky" dark />}
+        {![
+          'tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar',
+          'dibuja-y-adivina', 'adivina-quien', 'damas', 'palabras',
+          'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado',
+        ].includes(slug) && (
           <Sparkles className="size-16 text-white" />
         )}
+      </div>
+    </div>
+  );
+}
+
+function IconCardArt({
+  icon,
+  badge,
+  tone,
+  dark = false,
+}: {
+  icon: ReactNode;
+  badge: string;
+  tone: string;
+  dark?: boolean;
+}) {
+  return (
+    <div className="relative">
+      <span className={clsx('absolute -right-8 -top-4 grid size-9 -rotate-6 place-items-center rounded-2xl px-1 text-sm font-extrabold shadow-[0_8px_18px_-8px_rgba(43,36,64,0.4)]', tone, dark ? 'text-ink' : 'text-white')}>
+        {badge}
+      </span>
+      <div className="grid size-24 -rotate-3 place-items-center rounded-[26px] bg-white text-ink shadow-[0_18px_25px_-14px_rgba(43,36,64,0.45)]">
+        <span className={clsx('grid size-16 place-items-center rounded-[20px]', tone, dark ? 'text-ink' : 'text-white')}>
+          {icon}
+        </span>
       </div>
     </div>
   );

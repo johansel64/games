@@ -8,6 +8,10 @@ import { CheckersGame } from './checkers/CheckersGame';
 import { GuessWhoGame } from './guesswho/GuessWhoGame';
 import { DrawGuessGame } from './drawguess/DrawGuessGame';
 import { WordChainGame } from './wordchain/WordChainGame';
+import { AhorcadoGame } from './ahorcado/AhorcadoGame';
+import { CharadesGame } from './charades/CharadesGame';
+import { TelephoneGame } from './telephone/TelephoneGame';
+import { WhoAmIGame } from './whoami/WhoAmIGame';
 
 export function GameStage(props: GameComponentProps) {
   switch (props.snapshot.room.game.slug) {
@@ -29,6 +33,14 @@ export function GameStage(props: GameComponentProps) {
       return <DrawGuessGame {...props} />;
     case 'palabras':
       return <WordChainGame {...props} />;
+    case 'ahorcado':
+      return <AhorcadoGame {...props} />;
+    case 'charadas':
+      return <CharadesGame {...props} />;
+    case 'telefono-descompuesto':
+      return <TelephoneGame {...props} />;
+    case 'quien-soy':
+      return <WhoAmIGame {...props} />;
     default:
       return (
         <div className="card mx-auto max-w-lg p-8 text-center">

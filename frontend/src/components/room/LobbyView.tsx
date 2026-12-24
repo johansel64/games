@@ -16,11 +16,12 @@ import {
   UserMinus,
   Users,
 } from 'lucide-react';
-import type { CustomQuestion, Player, Snapshot } from '../../types';
+import type { CustomQuestion, GameModeType, Player, Snapshot } from '../../types';
 import { getGameTheme, playersLabel } from '../../lib/games';
 import { useToast } from '../../contexts/ToastContext';
 import { Avatar } from '../Avatar';
 import { Spinner } from '../Spinner';
+import { ModePanel } from './ModePanel';
 
 interface LobbyViewProps {
   snapshot: Snapshot;
@@ -29,6 +30,9 @@ interface LobbyViewProps {
   onStart: () => void;
   onAddQuestion: () => void;
   onDeleteQuestion: (question: CustomQuestion) => void;
+  onSetMode: (mode: GameModeType, playlist?: string[]) => void;
+  onSetTeam: (playerId: number, team: number) => void;
+  onUpdateCategory: (category: string) => void;
 }
 
 function fallbackCopy(text: string): boolean {
@@ -56,6 +60,9 @@ export function LobbyView({
   onStart,
   onAddQuestion,
   onDeleteQuestion,
+  onSetMode,
+  onSetTeam,
+  onUpdateCategory,
 }: LobbyViewProps) {
   const { toast } = useToast();
   const game = snapshot.room.game;
@@ -104,10 +111,21 @@ export function LobbyView({
   const host = snapshot.players.find((player) => player.is_host);
   const hostName = host?.nickname ?? 'el anfitrión';
   const players = snapshot.players;
-  const maxPlayers = game.max_players;
+  const mode = snapshot.mode;
+  const maxPlayers = mode?.max_players ?? game.max_players;
+  const minPlayers = mode?.min_players ?? game.min_players;
   const emptySlots = Math.max(0, maxPlayers - players.length);
-  const missing = Math.max(0, game.min_players - players.length);
-  const canStart = players.length >= game.min_players;
+  const missing = Math.max(0, minPlayers - players.length);
+  const canStart = mode ? mode.can_start : missing === 0;
+  const startLabel = mode?.start_label ?? 'Empezar partida';
+  const startTitle = canStart
+    ? '¡Todo listo para jugar!'
+    : missing > 0 && mode?.type !== 'tournament' && mode?.type !== 'league'
+      ? `Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`
+      : 'Aún no se puede empezar';
+  const startHelp = canStart
+    ? `Cuando quieras, inicia ${mode?.type === 'tournament' ? 'el torneo' : mode?.type === 'league' ? 'la liga' : game.name}.`
+    : mode?.block_reason ?? `Se necesitan al menos ${game.min_players} jugadores. Comparte la invitación para que se unan.`;
   const busy = actionPending !== null;
   const isTrivia = game.slug === 'trivia-familiar';
   const questions = snapshot.custom_questions ?? [];
@@ -197,7 +215,7 @@ export function LobbyView({
                 Jugadores en la sala
               </h2>
               <p className="mt-1 text-sm font-semibold text-muted">
-                {playersLabel(game.min_players, game.max_players)} · Ya entraron {players.length}
+                {mode?.type === 'tournament' ? '4 u 8 jugadores' : playersLabel(minPlayers, maxPlayers)} · Ya entraron {players.length}
               </p>
             </div>
             <span className="pill shrink-0 bg-cream text-ink">
@@ -221,6 +239,16 @@ export function LobbyView({
                     <span className="truncate">{player.nickname}</span>
                     {player.is_you && (
                       <span className="pill shrink-0 bg-white px-2 py-0.5 text-[10px] text-muted">Tú</span>
+                    )}
+                    {mode?.type === 'teams' && player.team !== null && (
+                      <span
+                        className={clsx(
+                          'pill shrink-0 px-2 py-0.5 text-[9px]',
+                          player.team === 1 ? 'bg-coral-soft text-coral-dark' : 'bg-sky-soft text-sky-dark',
+                        )}
+                      >
+                        {player.team === 1 ? 'Coral' : 'Azul'}
+                      </span>
                     )}
                   </p>
                   <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-bold text-muted">
@@ -284,18 +312,21 @@ export function LobbyView({
         </section>
       </div>
 
+      {/* Modo de juego y ajustes */}
+      <ModePanel
+        snapshot={snapshot}
+        actionPending={actionPending}
+        onSetMode={onSetMode}
+        onSetTeam={onSetTeam}
+        onUpdateCategory={onUpdateCategory}
+      />
+
       {/* Acción principal */}
       {isHost ? (
         <section className="card mt-5 flex flex-col items-center gap-4 p-5 sm:flex-row sm:p-6">
           <div className="flex-1 text-center sm:text-left">
-            <p className="font-display text-xl font-bold leading-tight text-ink sm:text-2xl">
-              {canStart ? '¡Todo listo para jugar!' : `Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`}
-            </p>
-            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-muted">
-              {canStart
-                ? `Cuando quieras, inicia la partida de ${game.name}.`
-                : `Se necesitan al menos ${game.min_players} jugadores. Comparte la invitación para que se unan.`}
-            </p>
+            <p className="font-display text-xl font-bold leading-tight text-ink sm:text-2xl">{startTitle}</p>
+            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-muted">{startHelp}</p>
           </div>
           <button
             type="button"
@@ -304,7 +335,7 @@ export function LobbyView({
             className="btn btn-mint btn-lg w-full sm:w-auto sm:min-w-[235px]"
           >
             {actionPending === 'start' ? <Spinner className="size-5" /> : <Play className="size-5 fill-current" aria-hidden />}
-            {actionPending === 'start' ? 'Iniciando…' : 'Empezar partida'}
+            {actionPending === 'start' ? 'Iniciando…' : startLabel}
           </button>
         </section>
       ) : (

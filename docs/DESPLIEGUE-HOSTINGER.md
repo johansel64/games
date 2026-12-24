@@ -64,7 +64,7 @@ Después del `deploy:git`:
 
 ### Cambios de base de datos
 
-El despliegue Git solo reemplaza archivos. Si una versión futura modifica el esquema, importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo.
+El despliegue Git solo reemplaza archivos. Si una versión futura modifica el esquema, importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo, pero **no añade columnas nuevas a tablas existentes**: para la etapa de modos hay que aplicar `backend/database/migrations/20261224_modes.sql` (`rooms.mode`, `rooms.mode_config`, `rooms.settings`, `room_players.team`) y luego reimportar `schema.sql` para actualizar el catálogo a 13 juegos. En una instalación nueva basta con `schema.sql`.
 
 ---
 
@@ -104,8 +104,8 @@ La API envía además `Cache-Control: no-store`, `X-Content-Type-Options`, `Refe
 ### Base de datos
 - Base y usuario: `u690046906_gamehub`.
 - Host para PHP en Hostinger: `localhost` (el `srv1280.hstgr.io` que muestra hPanel es solo para conexiones externas).
-- Esquema importado: 10 tablas y 9 juegos en el catálogo.
-- Se puede importar `backend/database/schema.sql` desde phpMyAdmin.
+- Esquema importado: 10 tablas y 13 juegos en el catálogo (incluidas las columnas de modos en `rooms` y `room_players.team`).
+- Se puede importar `backend/database/schema.sql` desde phpMyAdmin; en bases existentes, aplicar antes `backend/database/migrations/20261224_modes.sql`.
 
 ### `gamehub-config.php`
 
@@ -154,7 +154,7 @@ Orden de búsqueda de la configuración en la API:
 | Comprobación | Resultado esperado |
 |---|---|
 | `GET https://cuddly-ghostwhite-deer-47.hostingersite.com/api/health` | `200` con `{"ok":true,...,"status":"ok","database":"ok"}` |
-| `GET https://.../api/games` | `200` con 9 juegos disponibles (sin Bingo) |
+| `GET https://.../api/games` | `200` con 13 juegos disponibles (sin Bingo) |
 | `GET https://.../` | `200` con el título “Game Hub · Juegos para compartir en familia” |
 | `GET https://.../sala/CODIGO` | `200` (lo sirve `index.html` para React Router) |
 | `GET https://.../gamehub-config.php` | `200` pero devuelve la SPA (`<!doctype html>`), **no** el PHP de configuración |
@@ -166,7 +166,7 @@ Prueba manual recomendada:
 2. Crear una sala desde el celular y compartir el enlace por WhatsApp.
 3. Entrar desde otro dispositivo con el enlace y con el código manual.
 4. Jugar una partida completa, pedir revancha y volver a la sala.
-5. Probar los 9 juegos (incluidos Damas, Adivina quién, Dibuja y adivina y Palabras encadenadas) y las reacciones.
+5. Probar los 13 juegos (incluidos Ahorcado, Charadas, Teléfono descompuesto y ¿Quién soy?) y los modos por equipos, torneo y liga.
 
 ---
 
@@ -226,7 +226,8 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 | `git push` falla por credenciales | Sesión de Git caducada | Vuelve a autenticarte con Git Credential Manager / `gh auth login` o usa un token de GitHub. |
 | Error de conexión a base de datos | Host incorrecto o usuario sin permisos | Usa `localhost`; confirma que la base `u690046906_gamehub` está asignada al sitio. |
 | “Tu sesión de invitado no es válida” | `localStorage` borrado o base recreada | Vuelve a entrar desde el enlace de invitación. |
-| No carga el catálogo | Esquema no importado o base incorrecta | Verifica que `games` tenga 9 filas y que `db.name` sea `u690046906_gamehub`. |
+| No carga el catálogo | Esquema no importado o base incorrecta | Verifica que `games` tenga 13 filas y que `db.name` sea `u690046906_gamehub`. |
+| Error SQL por columna `mode`, `mode_config`, `settings` o `team` desconocida | Falta la migración de modos en una base existente | Aplica `backend/database/migrations/20261224_modes.sql` y recarga. |
 
 Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La API no muestra trazas si `debug` es `false`.
 
@@ -237,7 +238,7 @@ Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La A
 - [x] Sitio creado en Hostinger con subdominio gratuito.
 - [x] SSL activo y redirección HTTPS.
 - [x] Base de datos `u690046906_gamehub` creada y asignada al sitio.
-- [x] Esquema importado (10 tablas, 9 juegos).
+- [x] Esquema importado (10 tablas, 13 juegos) y migración de modos aplicada en la base existente.
 - [x] `gamehub-config.php` creado fuera de `public_html`, con `debug => false`.
 - [x] Rama `production` con el build en la raíz, desplegada y con auto-deploy activo.
 - [x] `GET /api/health` responde `ok` y `database: ok`.

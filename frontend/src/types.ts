@@ -30,15 +30,88 @@ export interface Game {
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
+export type GameModeType = 'individual' | 'teams' | 'tournament' | 'league';
+
 export interface Player {
   id: number;
   nickname: string;
   avatar: string;
   role: 'host' | 'player';
+  team: number | null;
   is_host: boolean;
   is_you: boolean;
   online: boolean;
   joined_at: string | null;
+}
+
+export interface TeamInfo {
+  id: number;
+  name: string;
+  player_ids: number[];
+  score: number;
+}
+
+export interface LeagueStanding {
+  player_id: number;
+  nickname: string;
+  avatar: string;
+  points: number;
+  games_played: number;
+  position: number;
+  active: boolean;
+}
+
+export interface TournamentMatch {
+  index: number;
+  round: number;
+  round_name: string;
+  p1: number | null;
+  p2: number | null;
+  winner: number | null;
+  session_id: number | null;
+  next_match: number | null;
+  next_slot: 'p1' | 'p2' | null;
+  walkover: boolean;
+  replays: number;
+  p1_name: string | null;
+  p2_name: string | null;
+  winner_name: string | null;
+  p1_avatar: string | null;
+  p2_avatar: string | null;
+  winner_avatar: string | null;
+}
+
+export interface ModeCategory {
+  id: string;
+  label: string;
+  emoji: string;
+}
+
+export interface ModeInfo {
+  type: GameModeType;
+  min_players: number;
+  max_players: number;
+  can_start: boolean;
+  block_reason: string | null;
+  start_label: string;
+  can_rematch: boolean;
+  rematch_block_reason: string | null;
+  supported_modes: GameModeType[];
+  teams: TeamInfo[];
+  winning_team_ids: number[];
+  playlist_games: Game[];
+  league_games: Game[];
+  index: number;
+  total: number;
+  next_game: Game | null;
+  league_standings: LeagueStanding[];
+  champion_player_ids: number[];
+  matches: TournamentMatch[];
+  current_match_index: number | null;
+  champion_player_id: number | null;
+  last_result: Record<string, any> | null;
+  categories: ModeCategory[];
+  selected_category: string | null;
 }
 
 export interface GameSession {
@@ -97,6 +170,8 @@ export interface Snapshot {
     player_id: number;
     is_host: boolean;
   };
+  mode: ModeInfo;
+  settings: Record<string, any>;
   session: GameSession | null;
   results: GameResult[] | null;
   custom_questions: CustomQuestion[];

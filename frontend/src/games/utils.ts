@@ -12,6 +12,7 @@ const FALLBACK_PLAYER: Player = {
   nickname: 'Jugador',
   avatar: 'zorro',
   role: 'player',
+  team: null,
   is_host: false,
   is_you: false,
   online: false,

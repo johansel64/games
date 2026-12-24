@@ -29,10 +29,14 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 | POST | `/rooms/{code}/kick` | Sí (anfitrión) | Expulsa a un jugador en lobby o al finalizar |
 | POST | `/rooms/{code}/start` | Sí (anfitrión) | Inicia la partida desde el lobby |
 | POST | `/rooms/{code}/rematch` | Sí (anfitrión) | Nueva partida tras finalizar |
-| POST | `/rooms/{code}/restart` | Sí (anfitrión) | Reinicia la partida en curso |
-| POST | `/rooms/{code}/lobby` | Sí (anfitrión) | Vuelve a la sala de espera |
+| POST | `/rooms/{code}/restart` | Sí (anfitrión) | Reinicia la partida en curso (no en torneo/liga) |
+| POST | `/rooms/{code}/lobby` | Sí (anfitrión) | Vuelve a la sala de espera y restablece el modo |
 | POST | `/rooms/{code}/close` | Sí (anfitrión) | Cierra la sala para todos |
 | POST | `/rooms/{code}/leave` | Sí | Sale de la sala (el anfitrión la cierra) |
+| POST | `/rooms/{code}/mode` | Sí (anfitrión) | Cambia el modo de juego en el lobby (`teams`, `tournament`, `league`, `individual`) |
+| POST | `/rooms/{code}/team` | Sí (anfitrión) | Asigna o cambia el equipo de un jugador en modo por equipos |
+| POST | `/rooms/{code}/settings` | Sí (anfitrión) | Guarda ajustes de la sala (categoría de ¿Quién soy?) |
+| POST | `/rooms/{code}/league/next` | Sí (anfitrión) | Avanza al siguiente juego de la liga tras finalizar el actual |
 | POST | `/rooms/{code}/questions` | Sí (anfitrión) | Agrega pregunta personalizada de trivia en lobby |
 | DELETE | `/rooms/{code}/questions/{id}` | Sí (anfitrión) | Elimina pregunta personalizada en lobby |
 | POST | `/rooms/{code}/reactions` | Sí | Envía un emoji o mensaje rápido |
@@ -48,7 +52,7 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 ### GET `/games`
 `data.games[]`: `id`, `slug`, `name`, `description`, `category`, `min_players`, `max_players`, `status` (`available` | `coming_soon`), `icon`, `theme`, `sort_order`.
 
-Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`. Los 9 están en estado `available` (no hay juegos `coming_soon`). **Bingo no existe en el catálogo** por la política de Hostinger.
+Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`, `quien-soy`, `charadas`, `telefono-descompuesto`, `ahorcado`. Los 13 están en estado `available` (no hay juegos `coming_soon`). **Bingo no existe en el catálogo** por la política de Hostinger.
 
 ### POST `/rooms`
 Crea una sala con el anfitrión como primer jugador.
@@ -71,7 +75,7 @@ Respuesta (`data`):
 ```
 
 ### GET `/rooms/{code}/preview`
-Respuesta (`data`): `code`, `status` (`lobby` | `playing` | `finished`), `game`, `host` (`nickname`, `avatar`), `players_count`, `max_players`.
+Respuesta (`data`): `code`, `status` (`lobby` | `playing` | `finished`), `game`, `host` (`nickname`, `avatar`), `players_count`, `max_players` (en modo torneo la capacidad es 8).
 
 Errores: `404 ROOM_NOT_FOUND`, `410 ROOM_CLOSED`.
 
@@ -82,9 +86,10 @@ Errores: `404 ROOM_NOT_FOUND`, `410 ROOM_CLOSED`.
 
 - Si el token corresponde a un miembro activo, lo reconecta/actualiza (permitido también en partida en curso).
 - Si es un invitado nuevo o que salió, solo puede entrar si la sala está en `lobby`; hay cupo y el apodo no está ocupado.
+- En modo por equipos, al entrar se asigna automáticamente el equipo con menos jugadores activos.
 - Si el invitado fue expulsado: `403 KICKED`.
 - Partida iniciada/terminada para alguien que no estaba: `409 ROOM_IN_PROGRESS`.
-- Sala llena: `409 ROOM_FULL`. Apodo duplicado: `409 NICKNAME_TAKEN`.
+- Sala llena: `409 ROOM_FULL` (la capacidad en modo torneo es 8 aunque el juego base sea de 2). Apodo duplicado: `409 NICKNAME_TAKEN`.
 
 Respuesta (`data`): `{ code, token, snapshot }`.
 
@@ -100,9 +105,36 @@ Respuesta (`data`): snapshot.
   "server_time": 1798057889149,
   "room": { "code": "K7M2QX", "status": "playing", "game": { }, "host_player_id": 12, "created_at": "2026-12-23T14:00:00Z" },
   "players": [
-    { "id": 12, "nickname": "Mamá", "avatar": "zorro", "role": "host", "is_host": true, "is_you": true, "online": true, "joined_at": "..." }
+    { "id": 12, "nickname": "Mamá", "avatar": "zorro", "role": "host", "team": null, "is_host": true, "is_you": true, "online": true, "joined_at": "..." }
   ],
   "viewer": { "player_id": 12, "is_host": true },
+  "mode": {
+    "type": "individual",
+    "min_players": 2,
+    "max_players": 8,
+    "can_start": true,
+    "block_reason": null,
+    "start_label": "Empezar partida",
+    "can_rematch": false,
+    "rematch_block_reason": null,
+    "supported_modes": ["individual", "teams", "league"],
+    "teams": [],
+    "winning_team_ids": [],
+    "playlist_games": [],
+    "league_games": [],
+    "index": 0,
+    "total": 0,
+    "next_game": null,
+    "league_standings": [],
+    "champion_player_ids": [],
+    "matches": [],
+    "current_match_index": null,
+    "champion_player_id": null,
+    "last_result": null,
+    "categories": [],
+    "selected_category": null
+  },
+  "settings": {},
   "session": {
     "round_number": 1,
     "version": 3,
@@ -118,7 +150,14 @@ Respuesta (`data`): snapshot.
 }
 ```
 
-- `results` solo tiene filas cuando la partida terminó: `player_id`, `nickname`, `avatar`, `score`, `position`, `outcome` (`win` | `draw` | `loss`), `is_you`, `details`.
+- `players[].team`: `1` (Equipo Coral), `2` (Equipo Azul) o `null`.
+- `mode.type`: `individual` | `teams` | `tournament` | `league`.
+- `mode.teams[]`: `{ id, name, player_ids, score }`; el puntaje suma los puntos individuales de la sesión actual (o de los resultados al terminar).
+- `mode` en torneo incluye `matches[]` (`index`, `round`, `round_name`, `p1`, `p2`, `winner`, `session_id`, `next_match`, `next_slot`, `walkover`, `replays` y nombres/avatares), `current_match_index`, `champion_player_id` y `last_result`.
+- `mode` en liga incluye `playlist_games[]`, `league_games[]`, `index` (0-based), `total`, `next_game` (`Game` o `null`), `league_standings[]` (`player_id`, `nickname`, `avatar`, `points`, `games_played`, `position`, `active`), `champion_player_ids[]` y `last_result`.
+- `mode.categories[]` (solo ¿Quién soy?) lista `{ id, label, emoji }`; `selected_category` refleja `settings.category`.
+- `settings`: ajustes de sala; hoy `{ "category": "animales" | "trabajos" | "anime" | "personas" }` para ¿Quién soy?.
+- `results` solo tiene filas cuando la partida terminó: `player_id`, `nickname`, `avatar`, `score`, `position`, `outcome` (`win` | `draw` | `loss`), `is_you`, `details`. En liga intermedia, `room.status = finished` con los resultados del juego actual y `mode.next_game` disponible para avanzar.
 - `custom_questions` solo aparece con datos en `trivia-familiar`; `correct_index` solo se incluye si el espectador es el anfitrión.
 - `session.state` está **saneado para el espectador**: nunca contiene elecciones ajenas ocultas, respuestas correctas durante la pregunta, ni iconos de cartas boca abajo.
 
@@ -130,10 +169,14 @@ Todas las siguientes devuelven el **snapshot actualizado** en `data`, salvo `clo
 | Endpoint | Body | Notas |
 |---|---|---|
 | `POST /kick` | `{ "player_id": 15 }` | Solo anfitrión; estado `lobby` o `finished`; no a sí mismo |
-| `POST /start` | — | Solo anfitrión; `lobby`; mínimo de jugadores del juego |
-| `POST /rematch` | — | Solo anfitrión; `finished`; jugadores activos suficientes |
-| `POST /restart` | — | Solo anfitrión; `playing`; misma cantidad de jugadores |
-| `POST /lobby` | — | Solo anfitrión; `playing` o `finished`; cancela sesión activa |
+| `POST /start` | — | Solo anfitrión; `lobby`; valida jugadores y requisitos del modo activo |
+| `POST /rematch` | — | Solo anfitrión; `finished`; jugadores activos suficientes; en torneo crea un torneo nuevo y en liga final inicia una liga nueva |
+| `POST /restart` | — | Solo anfitrión; `playing`; misma cantidad de jugadores; `409 ACTION_NOT_ALLOWED` en torneo o liga |
+| `POST /lobby` | — | Solo anfitrión; `playing` o `finished`; cancela sesión activa, restablece modo `individual` y limpia equipos |
+| `POST /mode` | `{ "mode": "individual"\|"teams"\|"tournament"\|"league", "playlist": ["ahorcado","charadas"]? }` | Solo anfitrión; `lobby`; el modo debe estar en `mode.supported_modes`; `league` exige playlist de 2–4 juegos compatibles con el juego base primero |
+| `POST /team` | `{ "player_id": 15, "team": 1\|2 }` | Solo anfitrión; `lobby`; modo `teams`; jugador activo de la sala |
+| `POST /settings` | `{ "category": "animales"\|"trabajos"\|"anime"\|"personas" }` | Solo anfitrión; `lobby`; solo juego `quien-soy` |
+| `POST /league/next` | — | Solo anfitrión; modo `league`; sala `finished` con `mode.next_game`; valida jugadores del siguiente juego |
 | `POST /close` | — | Solo anfitrión; devuelve `{ "closed": true }` |
 | `POST /leave` | — | Devuelve `{ "left": true, "closed": boolean }`; si es anfitrión, cierra la sala |
 | `POST /questions` | `{ "prompt": "...", "options": ["A","B","C"], "correct_index": 0 }` | Solo anfitrión; trivia; `lobby`; 2–4 opciones únicas; máx. 10 |
@@ -176,8 +219,21 @@ Límite de reacciones: una cada 700 ms por jugador (`429 SLOW_DOWN`).
 | Dibuja y adivina | `undo` | `{}` | Solo el dibujante en `drawing` |
 | Dibuja y adivina | `guess` | `{ "text": "palabra o frase" }` | Solo adivinadores en `drawing`; el dibujante no puede adivinar; intento fallido devuelve el estado sin cambiar de fase |
 | Palabras encadenadas | `word` | `{ "word": "agua" }` | Fuera de turno, sin vidas, tiempo agotado, letra inicial incorrecta, palabra fuera del diccionario, palabra repetida |
+| Ahorcado | `guess_letter` | `{ "letter": "a" }` (`a-z` o `ñ`) | Fuera de turno, letra repetida, letra inválida, partida terminada |
+| Charadas | `choose_word` | `{ "word_index": 0..2 }` | Solo quien actúa en `choosing`; índice inválido |
+| Charadas | `guess` | `{ "text": "nadar" }` | Solo adivinadores en `acting`; quien actúa no puede adivinar |
+| Charadas | `skip` | `{}` | Solo quien actúa en `acting`; pasa a `reveal` sin puntos |
+| Teléfono descompuesto | `submit_phrase` | `{ "text": "frase de 3 a 100 caracteres" }` | Solo el actor actual en paso `phrase`; texto fuera de rango |
+| Teléfono descompuesto | `submit_drawing` | `{ "strokes": [{ "color": "#FF6B5E", "size": 8\|16\|28, "points": [[x,y], …] }] }` (1–80 trazos, ≤120 puntos por trazo, paleta permitida) | Solo el actor actual en paso `drawing`; color/grosor/trazo inválido |
+| ¿Quién soy? | `ask` | `{ "question_id": "hab_selva" … }` | Pregunta de la categoría, no repetida, jugador sin resolver |
+| ¿Quién soy? | `guess` | `{ "character_id": 1..35 según categoría }` | Bloqueo de 6 s tras fallar, jugador ya resuelto, personaje inválido |
 
 Notas de estado para los juegos nuevos:
+
+- **Ahorcado**: `sanitizeState` entrega `category`, `pattern`, `length`, `guessed_letters`, `wrong_letters`, `mistakes`, `max_mistakes`, `turn_player_id`, `last_action` y `word: null` hasta `finished`. Al completar o agotar 6 fallos, `results` ordena por puntaje.
+- **Charadas**: `sanitizeState` entrega `phase`, `round`, `total_rounds`, `actor_player_id`, `is_actor`, plazos, `guessed_player_id`, `round_reason`, `word_pattern`, `word_count`; `word` y `word_options` solo se muestran a quien actúa (y la palabra se revela a todos en `reveal`/`finished`).
+- **Teléfono descompuesto**: `sanitizeState` entrega `total_steps`, `step_index`, `current_type`, `current_player_id`, `is_current_actor`, `palette`, `brush_sizes`, `max_strokes`, `max_text_length`; `previous_entry` solo al actor actual y `entries[]` completo únicamente en `finished`.
+- **¿Quién soy?**: `sanitizeState` entrega `category`, `category_label`, `characters`, `questions`, `scores`, `solved`, `solved_order`, `deadline_at`, `duration_ms`, `others_secrets`, `candidates`, `history`, `your_solved`, `your_score`, `your_character_id` (solo si está resuelto) y `your_guess_blocked_until`. Los personajes secretos propios no se incluyen hasta acertar.
 
 - **Damas**: `sanitizeState` incluye `legal_moves` (`from`, `to`, `captured`, `promotes`, `capture`). El estado incluye `forced_piece_index` cuando hay una cadena de capturas pendiente y `last_move`.
 - **Adivina quién**: el estado saneado incluye `characters` (24), `questions` (16), `your_secret_id`, `eliminated` (solo los descartes del espectador), `history` (preguntas y acusaciones públicas) y `phase` (`asking`, `deciding`, `finished`). `opponent_secret_id` solo aparece al terminar.
@@ -197,10 +253,10 @@ Respuesta (`data`): snapshot actualizado. La acción puede finalizar la partida;
 | 403 | `KICKED` | El invitado fue expulsado |
 | 404 | `ROOM_NOT_FOUND`, `PLAYER_NOT_FOUND`, `QUESTION_NOT_FOUND`, `NOT_FOUND` | Recurso inexistente |
 | 405 | `METHOD_NOT_ALLOWED` | Ruta existe con otro método |
-| 409 | `INVALID_MOVE`, `NO_ACTIVE_GAME`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`, `ACTION_NOT_ALLOWED`, `ROOM_FULL`, `ROOM_IN_PROGRESS`, `NICKNAME_TAKEN`, `QUESTION_LIMIT` | Conflictos de estado/reglas |
+| 409 | `INVALID_MOVE`, `NO_ACTIVE_GAME`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`, `ACTION_NOT_ALLOWED`, `INVALID_MODE_CONFIG`, `ROOM_FULL`, `ROOM_IN_PROGRESS`, `NICKNAME_TAKEN`, `QUESTION_LIMIT` | Conflictos de estado/reglas |
 | 410 | `ROOM_CLOSED` | Sala cerrada o expirada |
 | 413 | `PAYLOAD_TOO_LARGE` | Cuerpo > 64 KB |
-| 422 | `VALIDATION_ERROR`, `UNKNOWN_ACTION`, `GAME_UNAVAILABLE`, `GAME_NOT_FOUND` | Datos inválidos o juego no disponible |
+| 422 | `VALIDATION_ERROR`, `UNKNOWN_ACTION`, `GAME_UNAVAILABLE`, `GAME_NOT_FOUND`, `MODE_NOT_SUPPORTED` | Datos inválidos, modo no compatible o juego no disponible |
 | 429 | `RATE_LIMITED`, `SLOW_DOWN` | Demasiadas peticiones |
 | 500 | `SERVER_ERROR` | Error interno (se registra en el log; mensaje genérico en producción) |
 

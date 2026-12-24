@@ -12,11 +12,12 @@ interface RoomTopBarProps {
   code: string;
   status: RoomStatus;
   isHost: boolean;
+  canRestart?: boolean;
   pendingAction: string | null;
   onAction: (action: RoomMenuAction) => void;
 }
 
-export function RoomTopBar({ code, status, isHost, pendingAction, onAction }: RoomTopBarProps) {
+export function RoomTopBar({ code, status, isHost, canRestart = true, pendingAction, onAction }: RoomTopBarProps) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -41,7 +42,7 @@ export function RoomTopBar({ code, status, isHost, pendingAction, onAction }: Ro
   const items: Array<{ action: RoomMenuAction; label: string; icon: typeof RotateCcw; danger?: boolean }> = [];
   if (isHost) {
     if (status === 'playing') {
-      items.push({ action: 'restart', label: 'Reiniciar partida', icon: RotateCcw });
+      if (canRestart) items.push({ action: 'restart', label: 'Reiniciar partida', icon: RotateCcw });
       items.push({ action: 'lobby', label: 'Volver a la sala', icon: Users });
     } else if (status === 'finished') {
       items.push({ action: 'lobby', label: 'Volver a la sala', icon: Users });

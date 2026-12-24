@@ -121,13 +121,13 @@ async function state(code: string, token: string, after: number | null = null): 
 console.log(`\nGame Hub · Pruebas de API contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
-await test('Salud y catálogo de juegos (9 disponibles, sin bingo)', async () => {
+await test('Salud y catálogo de juegos (13 disponibles, sin bingo)', async () => {
   const health = expectOk(await api('GET', '/health'), 'health');
   eq(health.status, 'ok', 'health.status');
   eq(health.database, 'ok', 'health.database');
 
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 9, 'cantidad de juegos');
+  eq(games.length, 13, 'cantidad de juegos');
   const available = games.filter((g) => g.status === 'available').map((g) => g.slug);
   eq(
     JSON.stringify(available),
@@ -141,6 +141,10 @@ await test('Salud y catálogo de juegos (9 disponibles, sin bingo)', async () =>
       'adivina-quien',
       'damas',
       'palabras',
+      'quien-soy',
+      'charadas',
+      'telefono-descompuesto',
+      'ahorcado',
     ]),
     'disponibles',
   );

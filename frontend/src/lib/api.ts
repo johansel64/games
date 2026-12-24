@@ -135,6 +135,31 @@ export const api = {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/restart`, { method: 'POST' });
   },
 
+  setMode(code: string, payload: { mode: string; playlist?: string[] }): Promise<Snapshot> {
+    return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/mode`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  setTeam(code: string, payload: { player_id: number; team: number }): Promise<Snapshot> {
+    return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/team`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  updateSettings(code: string, payload: { category: string }): Promise<Snapshot> {
+    return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/settings`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  leagueNext(code: string): Promise<Snapshot> {
+    return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/league/next`, { method: 'POST' });
+  },
+
   backToLobby(code: string): Promise<Snapshot> {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/lobby`, { method: 'POST' });
   },

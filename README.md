@@ -14,7 +14,7 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 
 ### Etapa 1 · Base, identidad y salas
 - Página principal responsive con identidad visual propia (Fredoka + Nunito, paleta coral/sol/menta/cielo/uva, ilustraciones CSS/SVG, animaciones suaves).
-- Catálogo conectado a MySQL con filtros por categoría y 9 juegos disponibles.
+- Catálogo conectado a MySQL con filtros por categoría y 13 juegos disponibles.
 - Creación de sala con apodo + avatar (12 avatares), sin cuenta.
 - Ingreso por enlace `/unirse/CODIGO` o escribiendo el código de 6 caracteres.
 - Sala de espera con código, enlace para copiar, botón de WhatsApp, lista de jugadores, presencia en línea, expulsión y cierre.
@@ -43,6 +43,37 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - Idempotencia de jugadas (`client_move_id`), prevención de dobles envíos, control de permisos y expiración de salas.
 - Pruebas de integración de API y pruebas E2E con navegador real (escritorio + móvil).
 - Paquete de despliegue para Hostinger Unlimited y guía paso a paso.
+
+### Etapa 5 · Nuevos juegos y modos de juego
+- **Ahorcado** · 2 a 6 jugadores. Palabra secreta con categoría como pista, teclado A–Z + Ñ, 6 fallos compartidos; acertar suma 10 puntos y mantiene el turno, fallar pasa el turno, completar la palabra da 20 puntos extra.
+- **Charadas** · 2 a 8 jugadores. Quien actúa elige una de 3 opciones y la representa sin hablar; los demás escriben su respuesta en la app. Acierto: +100 para quien adivina y +50 para quien actúa; hasta 5 rondas, con opción de rendirse.
+- **Teléfono descompuesto** · 3 a 8 jugadores. Cadena secreta de 5, 7 o 9 pasos que alterna frase → dibujo → frase… Cada persona solo ve el paso anterior cuando le toca; al terminar se revela toda la cadena (sin el panel estándar de resultados). Tiempo agotado completa el paso automáticamente.
+- **¿Quién soy?** · 2 a 8 jugadores. Cada persona tiene un personaje secreto que no ve, pero sí ve el de los demás. Preguntas de sí/no respondidas por el servidor, candidatos filtrados por servidor, acusación con bloqueo de 6 s si falla, puntos por orden de acierto (100, 80, 65, 50…) y temporizador global de 180 s. El anfitrión elige la categoría en el lobby: **Animales**, **Trabajos**, **Anime** o **Personas**.
+- **Modos de juego reales** (no botones decorativos):
+  - **Individual**: cada persona suma para sí misma (todos los juegos).
+  - **Por equipos**: Equipo Coral contra Equipo Azul, con asignación equilibrada automática y cambio de equipo por el anfitrión; el puntaje del equipo suma los puntos de sus integrantes.
+  - **Torneo**: llaves eliminatorias de 4 u 8 jugadores para duelos 1v1; solo juegan los dos de cada llave y el resto mira, avance automático del ganador, repetición en empate, walkover si alguien sale y campeón al final.
+  - **Todos contra todos (liga)**: liga de 2 a 4 juegos compatibles (el juego base abre la playlist); puntos por posición 10, 8, 6, 5, 4, 3, 2, 1; tabla de posiciones, overlay intermedio con “Siguiente juego” y campeones al finalizar.
+
+#### Matriz de modos compatibles
+
+| Juego | Individual | Por equipos | Torneo (1v1) | Liga |
+|---|---:|:---:|:---:|:---:|
+| Tres en raya | ✓ | — | ✓ | — |
+| Cuatro en línea | ✓ | — | ✓ | — |
+| Memoria | ✓ | ✓ | — | ✓ |
+| Piedra, papel o tijera | ✓ | ✓ | ✓ | ✓ |
+| Trivia familiar | ✓ | ✓ | — | ✓ |
+| Dibuja y adivina | ✓ | ✓ | — | ✓ |
+| Adivina quién | ✓ | — | ✓ | — |
+| Damas | ✓ | — | ✓ | — |
+| Palabras encadenadas | ✓ | — | — | ✓ |
+| Ahorcado | ✓ | ✓ | — | ✓ |
+| Charadas | ✓ | ✓ | — | ✓ |
+| Teléfono descompuesto | ✓ | — | — | — |
+| ¿Quién soy? | ✓ | ✓ | — | ✓ |
+
+- El lobby solo ofrece los modos compatibles con el juego de la sala. En torneo la sala admite hasta 8 participantes aunque el juego base sea de 2; en liga se valida que todos los juegos de la playlist permitan la cantidad de jugadores activa.
 
 ---
 
@@ -73,7 +104,7 @@ game-hub/
 │   ├── src/
 │   │   ├── pages/            HomePage, JoinPage, RoomPage
 │   │   ├── components/       UI, sala, resultados, reacciones, modales
-│   │   ├── games/            Un módulo por juego (tictactoe, connect4, rps, trivia, memory)
+│   │   ├── games/            13 módulos de juego + componentes de sala por equipos/torneo/liga
 │   │   ├── hooks/            useRoomState (polling), useCountdown
 │   │   ├── contexts/         SoundContext, ToastContext
 │   │   ├── lib/              api, avatares, temas, sonido, perfiles
@@ -83,18 +114,19 @@ game-hub/
 │   ├── public/               index.php (front controller) y router.php (solo dev)
 │   ├── src/
 │   │   ├── Controllers/      Catálogo y salas
-│   │   ├── Services/         GuestService, RoomService, GameService
-│   │   ├── Games/            GameEngine + 5 motores + registro
+│   │   ├── Services/         GuestService, RoomService, GameService (modos y avance automático)
+│   │   ├── Games/            13 motores + GameEngine, AbstractGame, GameModes y registro
 │   │   ├── Http/             Request, Router, Response
 │   │   └── Support/          Validator, RateLimiter, Constants, Dates
 │   ├── config/               config.example.php (local: config.local.php, ignorado)
-│   ├── database/schema.sql   Esquema + catálogo de juegos
+│   ├── database/schema.sql   Esquema + catálogo de 13 juegos
+│   ├── database/migrations/  Migración de columnas de modos para bases existentes
 │   └── bin/setup-database.php
 ├── hostinger/
 │   ├── README.md             Instrucciones de la carpeta de despliegue
 │   └── public_html/          Build de producción versionado
 ├── scripts/                  dev.ts, build.ts, check.ts, build-deploy.ts, publish.ts
-├── tests/                    api.ts + pruebas E2E Playwright
+├── tests/                    API, unitarias PHP y E2E Playwright
 ├── docs/                     Arquitectura, API, despliegue, pruebas
 ├── .github/workflows/ci.yml  CI: lint PHP, TypeScript, build y pruebas de API
 ├── deploy/                   Respaldo manual y ZIP (generado, ignorado por Git)
@@ -130,8 +162,9 @@ game-hub/
    ```bash
    php backend/bin/setup-database.php
    ```
-   El script crea la base si no existe e importa `backend/database/schema.sql` (9 juegos disponibles).  
+   El script crea la base si no existe e importa `backend/database/schema.sql` (13 juegos disponibles).  
    Alternativa: crea la base desde tu gestor MySQL e importa `backend/database/schema.sql` (por ejemplo con phpMyAdmin).
+   Si actualizas una base existente de una versión anterior, aplica también `backend/database/migrations/20261224_modes.sql` (agrega `rooms.mode`, `rooms.mode_config`, `rooms.settings` y `room_players.team`).
 
 4. Arranca API y frontend juntos:
    ```bash
@@ -191,7 +224,7 @@ git push origin main
 bun run deploy:git
 ```
 
-`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build, las pruebas de API (11 + 4 juegos nuevos) y las comprobaciones unitarias del motor de Damas.
+`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build, las pruebas de API (11 base + 4 de la etapa anterior + 12 de juegos nuevos y modos) y las comprobaciones unitarias de los motores.
 
 Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 
@@ -212,8 +245,8 @@ Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTIN
 - No se guardan correos, teléfonos, nombres reales ni direcciones IP en claro. Los límites de frecuencia usan un hash de la IP con el secreto de la aplicación.
 - Todas las consultas usan **PDO con sentencias preparadas**; el estado real de cada partida vive en el servidor.
 - Las acciones se serializan bloqueando la fila de la sala (`SELECT … FOR UPDATE`) dentro de transacciones; cada jugada lleva un `client_move_id` único para evitar duplicados por reintentos.
-- Los permisos del anfitrión se validan en el servidor (iniciar, reiniciar, revancha, expulsar, cerrar, preguntas).
-- Los estados con información oculta (elecciones de piedra/papel/tijera, respuestas de trivia, cartas de memoria, respuestas correctas personalizadas) se **sanean por jugador** antes de enviarse.
+- Los permisos del anfitrión se validan en el servidor (iniciar, reiniciar, revancha, expulsar, cerrar, preguntas y configuración de modo, equipos, categoría y avance de liga).
+- Los estados con información oculta (elecciones de piedra/papel/tijera, respuestas de trivia, cartas de memoria, palabras de ahorcado/charadas, cadena del teléfono descompuesto, personajes y candidatos de ¿Quién soy?) se **sanean por jugador** antes de enviarse.
 - Límites de frecuencia por IP cifrada para crear/unir salas y límite por jugador para reacciones.
 - Salas abandonadas: lobby 3 h, partida 6 h, sala cerrada visible 15 min; limpieza oportunista al crear salas.
 
@@ -222,5 +255,4 @@ Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTIN
 - **Bingo** (restricción de Hostinger para este despliegue).
 - Chatt libre, videollamada, cuentas, recuperación de contraseña, pagos, rankings globales o notificaciones push.
 - WebSockets propios: el sondeo AJAX es suficiente para el alcance familiar y la arquitectura deja preparado el cambio (ver arquitectura).
-#   g a m e s  
- 
+#

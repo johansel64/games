@@ -2,13 +2,17 @@ import {
   Brain,
   CircleDot,
   Columns3,
+  Drama,
   Gamepad2,
   Grid3x3,
   Hand,
   LayoutGrid,
   Pencil,
+  Phone,
+  Puzzle,
   Search,
   SpellCheck,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -100,6 +104,10 @@ const GAME_ICONS: Record<string, LucideIcon> = {
   search: Search,
   'circle-dot': CircleDot,
   'spell-check': SpellCheck,
+  'user-round': UserRound,
+  drama: Drama,
+  phone: Phone,
+  puzzle: Puzzle,
 };
 
 export function getGameIcon(icon: string): LucideIcon {
@@ -129,6 +137,9 @@ export function scoreText(slug: string, score: number): string | null {
     case 'dibuja-y-adivina':
       return `${score} ${score === 1 ? 'punto' : 'puntos'}`;
     case 'palabras':
+    case 'ahorcado':
+    case 'charadas':
+    case 'quien-soy':
       return `${score} ${score === 1 ? 'punto' : 'puntos'}`;
     default:
       return null;
