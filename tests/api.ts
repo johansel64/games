@@ -539,7 +539,10 @@ await test('Trivia familiar: preguntas personalizadas, respuestas ocultas, tiemp
     eq(answer.points, choices[actor.playerId] === correctOption ? 100 : 0, `puntos de ${actor.nickname}`);
     eq(snap.session.state.scores[actor.playerId], answer.points, `marcador de ${actor.nickname}`);
   }
-  assert([0, 1, 2].includes(correctOption), 'la respuesta correcta debe ser una de las enviadas (0, 1 o 2)');
+  assert(
+    Number.isInteger(correctOption) && correctOption >= 0 && correctOption < s0.question.options.length,
+    'la respuesta correcta debe ser una opción válida de la pregunta',
+  );
 
   await sleep(4300);
   snap = await state(code, hugo.token);
