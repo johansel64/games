@@ -174,7 +174,7 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | `tests/e2e-social.ts` contra la URL pública | Aprobado |
 | `tests/e2e-modes.ts` contra la URL pública | Aprobado (Ahorcado por equipos, Charadas, Teléfono descompuesto, ¿Quién soy?, Torneo 4 jugadores y Liga con avance) |
 | Auto-deploy de Hostinger tras push a `production` | Aprobado (commit `ad30c39` del build de `main` `b8f304c`, estado `completed`) |
-| GitHub Actions CI en `main` | Aprobado (`conclusion: success` para `878fb53`; corrige una suposición frágil de la prueba de trivia detectada en la primera pasada) |
+| GitHub Actions CI en `main` | Aprobado (`conclusion: success` para `878fb53` y `d80e613`; se corrigieron dos pruebas frágiles detectadas en CI: la pregunta de trivia con 4 opciones y la salida del anfitrión en la prueba de walkover) |
 | Catálogo en producción actualizado | 13 juegos `available`, 0 `coming_soon` |
 | Limpieza de datos de prueba | Salas, invitados, sesiones, movimientos, resultados y rate limits en 0; 13 juegos disponibles intactos |
 
