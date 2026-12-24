@@ -597,9 +597,10 @@ await test('Torneo: walkover automático cuando un jugador sale de la llave', as
   let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: p1.token }), 'iniciar torneo walkover');
   const match0 = snap.mode.matches[0];
   const match1 = snap.mode.matches[1];
-  // Sale un jugador de la segunda semifinal (que aún no se juega).
-  const leaverId = match1.p1;
-  const stayerId = match1.p2;
+  // Sale un jugador (nunca el anfitrión, porque cerraría la sala) de la segunda semifinal, que aún no se juega.
+  const hostId = p1.playerId;
+  const leaverId = match1.p1 !== hostId ? match1.p1 : match1.p2;
+  const stayerId = leaverId === match1.p1 ? match1.p2 : match1.p1;
   expectOk(await api('POST', `/rooms/${code}/leave`, { token: actors.get(leaverId)!.token }), 'sale jugador de semifinal futura');
 
   // Se juega la primera semifinal; match1 debe resolverse por walkover y arrancar la final.
@@ -634,8 +635,9 @@ await test('Torneo: si un semifinalista sale en pleno partido, el rival avanza',
   ]);
   let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: p1.token }), 'iniciar torneo salida');
   const match0 = snap.mode.matches[0];
-  const leaver = match0.p1;
-  const stayer = match0.p2;
+  const hostId = p1.playerId;
+  const leaver = match0.p1 !== hostId ? match0.p1 : match0.p2;
+  const stayer = leaver === match0.p1 ? match0.p2 : match0.p1;
   expectOk(await api('POST', `/rooms/${code}/leave`, { token: actors.get(leaver)!.token }), 'semifinalista abandona');
   snap = await state(code, p1.token);
   eq(snap.room.status, 'playing', 'el torneo continúa');
