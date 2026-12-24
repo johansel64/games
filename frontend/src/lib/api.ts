@@ -1,4 +1,4 @@
-import type { Game, ReactionResponse, RoomEntryResponse, RoomPreview, Snapshot } from '../types';
+import type { BotDifficulty, Game, ReactionResponse, RoomEntryResponse, RoomPreview, Snapshot } from '../types';
 
 const TOKEN_KEY = 'gamehub.guest_token';
 
@@ -96,7 +96,13 @@ export const api = {
     return request<RoomPreview>(`/rooms/${encodeURIComponent(code)}/preview`);
   },
 
-  async createRoom(payload: { game_slug: string; nickname: string; avatar: string; bot?: boolean }): Promise<RoomEntryResponse> {
+  async createRoom(payload: {
+    game_slug: string;
+    nickname: string;
+    avatar: string;
+    bot?: boolean;
+    bot_difficulty?: BotDifficulty;
+  }): Promise<RoomEntryResponse> {
     const data = await request<RoomEntryResponse>('/rooms', { method: 'POST', body: payload });
     saveReturnedToken(data);
     return data;
@@ -160,7 +166,7 @@ export const api = {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/league/next`, { method: 'POST' });
   },
 
-  setBot(code: string, payload: { enabled: boolean }): Promise<Snapshot> {
+  setBot(code: string, payload: { enabled: boolean; difficulty?: BotDifficulty }): Promise<Snapshot> {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/bot`, {
       method: 'POST',
       body: payload,

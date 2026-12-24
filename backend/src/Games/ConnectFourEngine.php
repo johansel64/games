@@ -166,28 +166,54 @@ final class ConnectFourEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
         $ids = $state['player_ids'];
         $opponentId = (int) ($this->withoutPlayer($ids, $botPlayerId)[0] ?? 0);
         $board = $state['board'];
         $columnOrder = [3, 2, 4, 1, 5, 0, 6];
-        $bestScore = -PHP_INT_MAX;
-        $bestColumn = null;
+        $legal = [];
         foreach ($columnOrder as $column) {
             $row = $this->firstEmptyRow($board, $column);
-            if ($row === null) {
-                continue;
+            if ($row !== null) {
+                $legal[] = ['column' => $column, 'row' => $row];
             }
+        }
+        if ($legal === []) {
+            return null;
+        }
+        foreach ($legal as $option) {
+            $column = $option['column'];
+            $row = $option['row'];
             $index = $row * self::COLS + $column;
             $board[$index] = $botPlayerId;
-            if ($this->findWinningLine($board, $row, $column, $botPlayerId) !== null) {
+            $wins = $this->findWinningLine($board, $row, $column, $botPlayerId) !== null;
+            $board[$index] = null;
+            if ($wins) {
                 return ['type' => 'move', 'column' => $column];
             }
-            $score = $this->connectMinimax($board, $botPlayerId, $opponentId, 4, false, -PHP_INT_MAX, PHP_INT_MAX);
+        }
+        if ($difficulty === BotDifficulty::EASY) {
+            $option = $legal[random_int(0, count($legal) - 1)];
+            return ['type' => 'move', 'column' => $option['column']];
+        }
+        $depth = $difficulty === BotDifficulty::HARD ? 5 : 4;
+        $bestScore = -PHP_INT_MAX;
+        $bestColumn = null;
+        foreach ($legal as $option) {
+            $column = $option['column'];
+            $row = $option['row'];
+            $index = $row * self::COLS + $column;
+            $board[$index] = $botPlayerId;
+            $score = $this->connectMinimax($board, $botPlayerId, $opponentId, $depth, false, -PHP_INT_MAX, PHP_INT_MAX);
             $board[$index] = null;
             if ($score > $bestScore) {
                 $bestScore = $score;

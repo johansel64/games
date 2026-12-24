@@ -166,31 +166,61 @@ final class TicTacToeEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
         $ids = $state['player_ids'];
         $opponentId = (int) ($this->withoutPlayer($ids, $botPlayerId)[0] ?? 0);
         $board = $state['board'];
         $order = [4, 0, 2, 6, 8, 1, 3, 5, 7];
+        $empty = [];
         foreach ($order as $index) {
-            if ($board[$index] !== null) {
-                continue;
+            if ($board[$index] === null) {
+                $empty[] = $index;
             }
+        }
+        if ($empty === []) {
+            return null;
+        }
+
+        // Ganar de inmediato siempre que se pueda, en cualquier nivel.
+        foreach ($empty as $index) {
             $board[$index] = $botPlayerId;
             if ($this->findWinningLine($board) !== null) {
                 return ['type' => 'move', 'index' => $index];
             }
             $board[$index] = null;
         }
+
+        if ($difficulty === BotDifficulty::EASY) {
+            return ['type' => 'move', 'index' => $empty[random_int(0, count($empty) - 1)]];
+        }
+
+        if ($difficulty === BotDifficulty::NORMAL) {
+            // Bloquear siempre un remate rival y luego elegir con minimax el 75% de las veces.
+            foreach ($empty as $index) {
+                $board[$index] = $opponentId;
+                $wins = $this->findWinningLine($board) !== null;
+                $board[$index] = null;
+                if ($wins) {
+                    return ['type' => 'move', 'index' => $index];
+                }
+            }
+            if (random_int(1, 100) > 75) {
+                return ['type' => 'move', 'index' => $empty[random_int(0, count($empty) - 1)]];
+            }
+        }
+
         $bestScore = -2;
         $bestMove = null;
-        foreach ($order as $index) {
-            if ($board[$index] !== null) {
-                continue;
-            }
+        foreach ($empty as $index) {
             $board[$index] = $botPlayerId;
             $score = $this->minimax($board, $botPlayerId, $opponentId, false);
             $board[$index] = null;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { AlertCircle, ArrowRight, RefreshCw, Users } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, RefreshCw, Users } from 'lucide-react';
 import type { Game, Snapshot } from '../types';
 import { api, ApiError } from '../lib/api';
 import { getGameIcon, getGameTheme, isAvailable, playersLabel } from '../lib/games';
@@ -73,6 +73,66 @@ export function ChangeGameModal({ open, snapshot, pending, onClose, onSelect }: 
     if (ok) onClose();
   };
 
+  const evaluated = games.map((game) => ({ game, ...eligibility(game) }));
+  const compatible = evaluated.filter((item) => item.ok);
+  const unavailable = evaluated.filter((item) => !item.ok);
+  const playersWord = activeCount === 1 ? 'jugador' : 'jugadores';
+
+  const renderGame = (game: Game, ok: boolean, reason: string | null) => {
+    const theme = getGameTheme(game.theme);
+    const Icon = getGameIcon(game.icon);
+    const isPicking = picking === game.slug;
+    return (
+      <button
+        key={game.slug}
+        type="button"
+        disabled={!ok || busy}
+        onClick={() => void handlePick(game)}
+        className={clsx(
+          'group flex w-full items-center gap-4 rounded-[24px] border-2 p-3.5 text-left transition-all',
+          ok
+            ? 'border-ink/[0.06] bg-white hover:-translate-y-0.5 hover:border-mint/50 hover:shadow-card disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:border-ink/[0.06] disabled:hover:shadow-none'
+            : 'cursor-not-allowed border-transparent bg-cream/50 opacity-60',
+          isPicking && 'border-mint/60 bg-mint-soft/30',
+        )}
+      >
+        <span className={clsx('grid size-12 shrink-0 place-items-center rounded-2xl', theme.soft, theme.text)}>
+          <Icon className="size-6" strokeWidth={2.3} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-display text-lg font-bold leading-tight text-ink sm:text-xl">{game.name}</span>
+            {game.supports_bot && (
+              <span className="pill bg-mint-soft px-2 py-0.5 text-[9px] text-mint-dark">Con IA</span>
+            )}
+            {ok && (
+              <span className="pill bg-sky-soft px-2 py-0.5 text-[9px] text-sky-dark">Compatible</span>
+            )}
+          </span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-extrabold text-muted">
+            <Users className="size-3.5" aria-hidden />
+            {playersLabel(game.min_players, game.max_players)}
+            <span className="text-muted/40">·</span>
+            {game.category}
+            {!ok && reason && (
+              <>
+                <span className="text-muted/40">·</span>
+                <span className="text-coral-dark">{reason}</span>
+              </>
+            )}
+          </span>
+        </span>
+        {isPicking ? (
+          <Spinner className="size-5 shrink-0 text-mint-dark" />
+        ) : ok ? (
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/5 text-ink transition group-hover:translate-x-0.5 group-hover:bg-mint group-hover:text-white">
+            <ArrowRight className="size-4" strokeWidth={2.8} aria-hidden />
+          </span>
+        ) : null}
+      </button>
+    );
+  };
+
   return (
     <Modal
       open={open}
@@ -108,60 +168,27 @@ export function ChangeGameModal({ open, snapshot, pending, onClose, onSelect }: 
             </button>
           </div>
         )}
-        {!loading &&
-          !error &&
-          games.map((game) => {
-            const theme = getGameTheme(game.theme);
-            const Icon = getGameIcon(game.icon);
-            const { ok, reason } = eligibility(game);
-            const isPicking = picking === game.slug;
-            return (
-              <button
-                key={game.slug}
-                type="button"
-                disabled={!ok || busy}
-                onClick={() => void handlePick(game)}
-                className={clsx(
-                  'group flex w-full items-center gap-4 rounded-[24px] border-2 p-3.5 text-left transition-all',
-                  ok
-                    ? 'border-ink/[0.06] bg-white hover:-translate-y-0.5 hover:border-mint/50 hover:shadow-card disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:border-ink/[0.06] disabled:hover:shadow-none'
-                    : 'cursor-not-allowed border-transparent bg-cream/50 opacity-60',
-                  isPicking && 'border-mint/60 bg-mint-soft/30',
-                )}
-              >
-                <span className={clsx('grid size-12 shrink-0 place-items-center rounded-2xl', theme.soft, theme.text)}>
-                  <Icon className="size-6" strokeWidth={2.3} aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-lg font-bold leading-tight text-ink sm:text-xl">{game.name}</span>
-                    {game.supports_bot && (
-                      <span className="pill bg-mint-soft px-2 py-0.5 text-[9px] text-mint-dark">Con IA</span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-extrabold text-muted">
-                    <Users className="size-3.5" aria-hidden />
-                    {playersLabel(game.min_players, game.max_players)}
-                    <span className="text-muted/40">·</span>
-                    {game.category}
-                    {!ok && reason && (
-                      <>
-                        <span className="text-muted/40">·</span>
-                        <span className="text-coral-dark">{reason}</span>
-                      </>
-                    )}
-                  </span>
-                </span>
-                {isPicking ? (
-                  <Spinner className="size-5 shrink-0 text-mint-dark" />
-                ) : ok ? (
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/5 text-ink transition group-hover:translate-x-0.5 group-hover:bg-mint group-hover:text-white">
-                    <ArrowRight className="size-4" strokeWidth={2.8} aria-hidden />
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+        {!loading && !error && compatible.length > 0 && (
+          <div>
+            <p className="mb-2 flex items-center gap-2 px-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
+              <span className="grid size-5 place-items-center rounded-full bg-mint-soft text-mint-dark">
+                <Check className="size-3" strokeWidth={3} aria-hidden />
+              </span>
+              Listos para {activeCount} {playersWord} · {compatible.length}
+            </p>
+            <div className="space-y-2.5">{compatible.map(({ game }) => renderGame(game, true, null))}</div>
+          </div>
+        )}
+        {!loading && !error && unavailable.length > 0 && (
+          <div>
+            <p className="mb-2 px-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
+              No disponibles · {unavailable.length}
+            </p>
+            <div className="space-y-2.5">
+              {unavailable.map(({ game, reason }) => renderGame(game, false, reason))}
+            </div>
+          </div>
+        )}
       </div>
     </Modal>
   );

@@ -55,6 +55,7 @@ final class RockPaperScissorsEngine extends AbstractGame
             'choose_ms' => self::CHOOSE_MS,
             'reveal_ms' => self::REVEAL_MS,
             'deadline_at' => $nowMs + self::CHOOSE_MS,
+            'history' => [],
         ];
     }
 
@@ -208,15 +209,40 @@ final class RockPaperScissorsEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'choosing' || $nowMs >= (int) $state['deadline_at']) {
             return null;
         }
         if (!in_array($botPlayerId, $state['player_ids'], true) || isset($state['choices'][$botPlayerId])) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
         $choices = self::CHOICES;
+        if ($difficulty === BotDifficulty::HARD && is_array($state['history'] ?? null) && $state['history'] !== []) {
+            // Nivel difícil: anticipa que el rival suele repetir o responder a la última jugada visible.
+            $opponentId = null;
+            foreach ($state['player_ids'] as $id) {
+                if ((int) $id !== $botPlayerId) {
+                    $opponentId = (int) $id;
+                    break;
+                }
+            }
+            $history = $state['history'];
+            $lastRound = end($history);
+            $lastChoice = is_array($lastRound) ? ($lastRound['choices'][$opponentId] ?? null) : null;
+            if (is_string($lastChoice) && in_array($lastChoice, self::CHOICES, true) && random_int(1, 100) <= 65) {
+                foreach (self::BEATS as $candidate => $beaten) {
+                    if ($beaten === $lastChoice) {
+                        return ['type' => 'choose', 'choice' => $candidate];
+                    }
+                }
+            }
+        }
         return ['type' => 'choose', 'choice' => $choices[random_int(0, count($choices) - 1)]];
     }
 
@@ -289,6 +315,16 @@ final class RockPaperScissorsEngine extends AbstractGame
             'winners' => $winners,
             'is_draw' => $maxGain === 0,
         ];
+        if (!is_array($state['history'] ?? null)) {
+            $state['history'] = [];
+        }
+        $state['history'][] = [
+            'round' => (int) $state['round'],
+            'choices' => $revealed,
+        ];
+        if (count($state['history']) > 20) {
+            $state['history'] = array_slice($state['history'], -20);
+        }
         $state['phase'] = 'reveal';
         $state['choices'] = [];
         $state['deadline_at'] = $nowMs + (int) $state['reveal_ms'];

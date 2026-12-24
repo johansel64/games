@@ -277,8 +277,12 @@ final class TriviaEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'question' || $nowMs >= (int) $state['deadline_at']) {
             return null;
         }
@@ -290,9 +294,15 @@ final class TriviaEngine extends AbstractGame
         if (!is_array($question) || $question['options'] === []) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
+        $accuracy = match ($difficulty) {
+            BotDifficulty::EASY => 35,
+            BotDifficulty::HARD => 85,
+            default => 65,
+        };
         $optionCount = count($question['options']);
         $correct = max(0, min($optionCount - 1, (int) $question['correct']));
-        if (random_int(1, 100) <= 65) {
+        if (random_int(1, 100) <= $accuracy) {
             $choice = $correct;
         } else {
             $choice = random_int(0, $optionCount - 1);

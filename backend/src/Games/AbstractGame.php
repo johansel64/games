@@ -125,8 +125,12 @@ abstract class AbstractGame implements GameEngine
     }
 
     /** @param array<string, mixed> $state */
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         return null;
     }
 }

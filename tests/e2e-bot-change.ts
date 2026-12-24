@@ -58,12 +58,23 @@ async function waitForApi(code: string, token: string, predicate: (snap: any) =>
   throw new Error(`Timeout esperando estado: ${label}`);
 }
 
-async function createRoomViaUi(page: Page, gameName: string, nickname: string, avatar: string, solo = false): Promise<string> {
+async function createRoomViaUi(
+  page: Page,
+  gameName: string,
+  nickname: string,
+  avatar: string,
+  solo = false,
+  difficulty?: string,
+): Promise<string> {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: `Jugar ${gameName}` }).click();
-  await page.getByRole('dialog').waitFor();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
   if (solo) {
     await page.getByRole('checkbox', { name: /Jugar solo contra la IA/ }).check();
+    if (difficulty) {
+      await dialog.getByRole('radio', { name: new RegExp(difficulty) }).click();
+    }
   }
   await page.getByLabel('Tu apodo').fill(nickname);
   await page.getByRole('radio', { name: avatar }).click();
@@ -95,13 +106,19 @@ try {
   console.log('\n== Jugar solo contra la IA (Tres en raya) y cambiar de juego al terminar ==');
   {
     const host = (await newPage('solo-host')).page;
-    const code = await createRoomViaUi(host, 'Tres en raya', 'SoloHost', 'Zorro', true);
+    const code = await createRoomViaUi(host, 'Tres en raya', 'SoloHost', 'Zorro', true, 'Difícil');
     const hostToken = await tokenOf(host);
     const snap0 = await fetchState(code, hostToken);
     const bot = snap0.players.find((p: any) => p.is_bot);
     check(bot, 'la sala debe tener un jugador IA');
     check(snap0.players.length === 2, 'debe haber humano + IA');
+    check(snap0.mode.bot_difficulty === 'hard', 'la sala debe iniciar con dificultad difícil');
     await host.getByText('Jugador IA').waitFor({ timeout: 6000 });
+    await host.getByText('Jugador IA · Nivel difícil').waitFor({ timeout: 6000 });
+    await host.getByText('Dificultad de la IA').waitFor({ timeout: 6000 });
+    await host.getByRole('radio', { name: 'Fácil' }).click();
+    await waitForApi(code, hostToken, (s) => s.mode?.bot_difficulty === 'easy', 'dificultad cambiada a fácil');
+    await host.getByText('Jugador IA · Nivel fácil').waitFor({ timeout: 6000 });
     await host.getByRole('button', { name: /Empezar partida/ }).waitFor();
     await host.screenshot({ path: `${SHOTS}/solo-bot-lobby.png`, fullPage: true });
     await host.getByRole('button', { name: /Empezar partida/ }).click();
@@ -131,7 +148,7 @@ try {
     }
     snap = await waitForApi(code, hostToken, (s) => s.room.status === 'finished', 'partida contra IA terminada');
     await host.locator('#results-title').waitFor({ timeout: 10000 });
-    await host.getByText('IA', { exact: true }).first().waitFor({ timeout: 5000 }).catch(() => undefined);
+    await host.getByText('IA · Fácil').first().waitFor({ timeout: 6000 });
     check((await host.getByRole('button', { name: 'Cambiar de juego' }).count()) === 1, 'resultados deben ofrecer cambiar de juego');
     await host.waitForTimeout(350);
     await host.screenshot({ path: `${SHOTS}/solo-bot-results.png` });
@@ -175,6 +192,9 @@ try {
     await host.getByRole('button', { name: 'Agregar IA' }).click();
     await host.getByText('Jugador IA').waitFor({ timeout: 8000 });
     check((await host.getByRole('button', { name: 'Quitar IA' }).count()) === 1, 'debe ofrecer quitar IA');
+    await host.getByRole('radiogroup', { name: 'Dificultad de la IA' }).waitFor({ timeout: 5000 });
+    const toggleSnap = await fetchState(code, await tokenOf(host));
+    check(toggleSnap.mode.bot_difficulty === 'normal', 'la IA agregada desde el lobby usa dificultad normal');
     await host.screenshot({ path: `${SHOTS}/lobby-with-bot.png`, fullPage: true });
     await host.getByRole('button', { name: 'Quitar IA' }).click();
     await host.getByText('Jugador IA').waitFor({ state: 'detached', timeout: 8000 });

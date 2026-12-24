@@ -75,11 +75,13 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 
 - El lobby solo ofrece los modos compatibles con el juego de la sala. En torneo la sala admite hasta 8 participantes aunque el juego base sea de 2; en liga se valida que todos los juegos de la playlist permitan la cantidad de jugadores activa.
 
-### Etapa 6 · Jugar solo contra la IA y cambiar de juego
+### Etapa 6 · Jugar solo contra la IA, dificultad y cambio de juego
 - **Jugar solo contra la IA**: al crear una sala se puede marcar “Jugar solo contra la IA” en los juegos compatibles; también se puede agregar o quitar la IA desde el lobby. La sala queda con el anfitrión y un jugador “IA” y se puede empezar sin esperar a nadie. La IA responde automáticamente en su turno (las acciones humanas y el sondeo disparan su jugada).
-- **Juegos con IA**: Tres en raya (minimax perfecto), Cuatro en línea (minimax con poda alfa-beta), Damas (heurística con capturas obligatorias), Piedra, papel o tijera, Memoria (recuerda cartas vistas), Adivina quién (pregunta, descarta y acusa), Palabras encadenadas, Ahorcado y Trivia familiar. El resto de juegos (Dibuja y adivina, Charadas, Teléfono descompuesto y ¿Quién soy?) no muestran la opción de IA.
+- **Niveles de dificultad**: antes de crear la sala o desde el lobby se elige **Fácil**, **Normal** o **Difícil**. Cada nivel ajusta la estrategia del bot: en Tres en raya y Cuatro en línea cambia la profundidad/precisión de búsqueda; en Damas, Memoria, Adivina quién, Palabras, Ahorcado, Piedra, papel o tijera y Trivia también varía entre jugadas más relajadas y rivales más exigentes. La dificultad se guarda en `rooms.settings.bot_difficulty` y se muestra en el lobby y en los resultados.
+- **Turnos encadenados**: si la IA conserva el turno tras una acción (aciertos de Ahorcado, parejas de Memoria, capturas múltiples de Damas o pregunta + decisión de Adivina quién), el servidor encadena sus jugadas en la misma petición para que no tenga que esperar varios sondeos.
+- **Juegos con IA**: Tres en raya (minimax perfecto en difícil), Cuatro en línea (minimax con poda alfa-beta), Damas (heurística con capturas obligatorias y búsqueda de respuesta rival en difícil), Piedra, papel o tijera (en difícil anticipa la última elección rival), Memoria (recuerda cartas vistas), Adivina quién (pregunta, descarta y acusa), Palabras encadenadas (en difícil elige palabras que dejan pocas opciones al rival), Ahorcado (en difícil filtra palabras compatibles por categoría y pista) y Trivia familiar. El resto de juegos (Dibuja y adivina, Charadas, Teléfono descompuesto y ¿Quién soy?) no muestran la opción de IA.
 - La IA solo está disponible en modo individual; el lobby lo indica y bloquea otros modos mientras esté presente. El anfitrión puede quitarla en cualquier momento desde la sala de espera.
-- **Cambiar de juego sin perder la sala**: desde el lobby, desde el menú de opciones o desde la pantalla de resultados terminada, el anfitrión puede elegir otro juego. Se conservan todos los jugadores activos (y la IA si aplica), pero solo se habilitan los juegos compatibles con la cantidad actual de participantes: por ejemplo, con 4 jugadores se ofrecen Memoria, Trivia, Dibuja y adivina, Piedra, papel o tijera, Palabras, Ahorcado, ¿Quién soy?, Charadas o Teléfono descompuesto, y se bloquean los duelos de 2. Al cambiar se vuelve a la sala de espera con modo individual y equipos limpios.
+- **Cambiar de juego sin perder la sala**: desde el lobby, desde el menú de opciones o desde la pantalla de resultados terminada, el anfitrión puede elegir otro juego. Se conservan todos los jugadores activos (y la IA y su dificultad si aplica), pero solo se habilitan los juegos compatibles con la cantidad actual de participantes: por ejemplo, con 4 jugadores se ofrecen Memoria, Trivia, Dibuja y adivina, Piedra, papel o tijera, Palabras, Ahorcado, ¿Quién soy?, Charadas o Teléfono descompuesto, y se bloquean los duelos de 2. El modal muestra primero los juegos compatibles y agrupa los no disponibles con el motivo. Al cambiar se vuelve a la sala de espera con modo individual y equipos limpios.
 
 ---
 
@@ -113,7 +115,7 @@ game-hub/
 │   │   ├── games/            13 módulos de juego + componentes de sala por equipos/torneo/liga
 │   │   ├── hooks/            useRoomState (polling), useCountdown
 │   │   ├── contexts/         SoundContext, ToastContext
-│   │   ├── lib/              api, avatares, temas, sonido, perfiles
+│   │   ├── lib/              api, avatares, temas, sonido, perfiles, dificultad de IA
 │   │   └── types.ts
 │   └── public/
 ├── backend/                  API REST en PHP 8 sin dependencias externas
@@ -121,7 +123,7 @@ game-hub/
 │   ├── src/
 │   │   ├── Controllers/      Catálogo y salas
 │   │   ├── Services/         GuestService, RoomService, GameService (modos, IA y avance automático)
-│   │   ├── Games/            13 motores + GameEngine, AbstractGame, GameModes y registro
+│   │   ├── Games/            13 motores + GameEngine, AbstractGame, GameModes, BotDifficulty y registro
 │   │   ├── Http/             Request, Router, Response
 │   │   └── Support/          Validator, RateLimiter, Constants, Dates
 │   ├── config/               config.example.php (local: config.local.php, ignorado)

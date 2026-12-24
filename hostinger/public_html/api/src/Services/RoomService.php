@@ -8,6 +8,7 @@ use GameHub\ApiException;
 use GameHub\Clock;
 use GameHub\Config;
 use GameHub\Database;
+use GameHub\Games\BotDifficulty;
 use GameHub\Games\GameModes;
 use GameHub\Games\TriviaEngine;
 use GameHub\Games\WhoAmIEngine;
@@ -58,6 +59,10 @@ final class RoomService
             throw new ApiException(422, 'GAME_UNAVAILABLE', 'Ese juego estará disponible muy pronto.');
         }
         $wantBot = ($body['bot'] ?? false) === true;
+        if (array_key_exists('bot_difficulty', $body) && $body['bot_difficulty'] !== null && !BotDifficulty::isValid($body['bot_difficulty'])) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una dificultad válida para la IA.', ['field' => 'bot_difficulty']);
+        }
+        $botDifficulty = BotDifficulty::normalize($body['bot_difficulty'] ?? null);
         if ($wantBot && !GameModes::supportsBot((string) $game['slug'])) {
             throw new ApiException(422, 'BOT_NOT_SUPPORTED', 'Este juego todavía no tiene modo contra la IA.');
         }
@@ -70,7 +75,7 @@ final class RoomService
         $resolved = $this->guests->resolveOrCreate(Validator::token($request->header('x-guest-token')), $nickname, $avatar);
         $guestId = (int) $resolved['guest']['id'];
 
-        $code = Database::transaction($this->pdo, function () use ($game, $guestId, $resolved, $wantBot): string {
+        $code = Database::transaction($this->pdo, function () use ($game, $guestId, $resolved, $wantBot, $botDifficulty): string {
             $now = Clock::nowSql();
             $expires = Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS);
             $code = '';
@@ -115,7 +120,7 @@ final class RoomService
             ]);
             if ($wantBot) {
                 $botId = $this->addBotToRoom($roomId);
-                $settings = ['bot_player_id' => $botId];
+                $settings = ['bot_player_id' => $botId, 'bot_difficulty' => $botDifficulty];
                 $stmt = $this->pdo->prepare('UPDATE rooms SET settings = ?, version = version + 1 WHERE id = ?');
                 $stmt->execute([
                     $this->encodeJson($settings),
@@ -469,7 +474,9 @@ final class RoomService
             $rawState,
             $results,
         );
-        $modeInfo['has_bot'] = $botPlayerId > 0 && isset($allPlayersById[$botPlayerId]);
+        $hasBot = $botPlayerId > 0 && isset($allPlayersById[$botPlayerId]);
+        $modeInfo['has_bot'] = $hasBot;
+        $modeInfo['bot_difficulty'] = $hasBot ? BotDifficulty::normalize($settings['bot_difficulty'] ?? null) : null;
 
         $customQuestions = [];
         if ($game['slug'] === 'trivia-familiar') {
@@ -1010,8 +1017,15 @@ final class RoomService
         if (!is_bool($enabled)) {
             throw new ApiException(422, 'VALIDATION_ERROR', 'Indica si quieres activar o desactivar la IA.', ['field' => 'enabled']);
         }
+        $difficulty = null;
+        if (array_key_exists('difficulty', $body) && $body['difficulty'] !== null) {
+            if (!BotDifficulty::isValid($body['difficulty'])) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una dificultad válida para la IA.', ['field' => 'difficulty']);
+            }
+            $difficulty = (string) $body['difficulty'];
+        }
 
-        Database::transaction($this->pdo, function () use ($code, $guestId, $enabled): void {
+        Database::transaction($this->pdo, function () use ($code, $guestId, $enabled, $difficulty): void {
             $room = $this->games->lockRoom($code);
             $this->games->assertRoomOpen($room);
             $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
@@ -1034,6 +1048,18 @@ final class RoomService
                     throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La IA solo está disponible en el modo individual.');
                 }
                 if ($existingBotId > 0) {
+                    if ($difficulty !== null && ($settings['bot_difficulty'] ?? BotDifficulty::NORMAL) !== $difficulty) {
+                        $settings['bot_player_id'] = $existingBotId;
+                        $settings['bot_difficulty'] = $difficulty;
+                        $stmt = $this->pdo->prepare(
+                            'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
+                        );
+                        $stmt->execute([
+                            $this->encodeJson($settings),
+                            Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                            $roomId,
+                        ]);
+                    }
                     return;
                 }
                 $activeCount = count($this->games->activePlayers($roomId));
@@ -1046,6 +1072,7 @@ final class RoomService
                 }
                 $botId = $this->addBotToRoom($roomId);
                 $settings['bot_player_id'] = $botId;
+                $settings['bot_difficulty'] = $difficulty ?? BotDifficulty::NORMAL;
                 $stmt = $this->pdo->prepare(
                     'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
                 );
@@ -1072,7 +1099,17 @@ final class RoomService
                     );
                     $stmt->execute([$botGuestId, $botGuestId, $botGuestId]);
                 }
-                unset($settings['bot_player_id']);
+                unset($settings['bot_player_id'], $settings['bot_difficulty']);
+                $stmt = $this->pdo->prepare(
+                    'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
+                );
+                $stmt->execute([
+                    $settings === [] ? null : $this->encodeJson($settings),
+                    Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                    $roomId,
+                ]);
+            } elseif (isset($settings['bot_player_id']) || isset($settings['bot_difficulty'])) {
+                unset($settings['bot_player_id'], $settings['bot_difficulty']);
                 $stmt = $this->pdo->prepare(
                     'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
                 );

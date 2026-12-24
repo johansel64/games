@@ -265,13 +265,33 @@ final class HangmanEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
         $guessed = array_fill_keys($state['guessed_letters'], true);
-        $frequency = preg_split('//u', 'eaosrnidlctumpbgvyqhfzjñxkw', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $frequencyText = 'eaosrnidlctumpbgvyqhfzjñxkw';
+        $frequency = preg_split('//u', $frequencyText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($difficulty === BotDifficulty::EASY) {
+            $alphabet = preg_split('//u', 'abcdefghijklmnñopqrstuvwxyz', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $available = array_values(array_filter($alphabet, static fn (string $letter): bool => !isset($guessed[$letter])));
+            if ($available === []) {
+                return null;
+            }
+            return ['type' => 'guess_letter', 'letter' => $available[random_int(0, count($available) - 1)]];
+        }
+        if ($difficulty === BotDifficulty::HARD) {
+            $choice = $this->hardLetter($state, $guessed, $frequency);
+            if ($choice !== null) {
+                return ['type' => 'guess_letter', 'letter' => $choice];
+            }
+        }
         $choice = null;
         foreach ($frequency as $letter) {
             if ($letter !== '' && !isset($guessed[$letter])) {
@@ -289,6 +309,74 @@ final class HangmanEngine extends AbstractGame
             }
         }
         return $choice === null ? null : ['type' => 'guess_letter', 'letter' => $choice];
+    }
+
+    /**
+     * Nivel difícil: descarta las palabras compatibles con la pista y elige la letra más probable.
+     *
+     * @param array<string, mixed> $state
+     * @param array<string, bool> $guessed
+     * @param list<string> $frequency
+     */
+    private function hardLetter(array $state, array $guessed, array $frequency): ?string
+    {
+        $wordNormalized = (string) ($state['word_normalized'] ?? '');
+        $letters = preg_split('//u', $wordNormalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($letters === []) {
+            return null;
+        }
+        $wrong = array_fill_keys(array_map('strval', $state['wrong_letters'] ?? []), true);
+        $category = (string) ($state['category'] ?? '');
+        $counts = [];
+        $anyCandidate = false;
+        foreach (self::WORDS as $entry) {
+            if ($category !== '' && $entry['category'] !== $category) {
+                continue;
+            }
+            $candidate = $this->normalizeWord($entry['word']);
+            $candidateLetters = preg_split('//u', $candidate, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            if (count($candidateLetters) !== count($letters)) {
+                continue;
+            }
+            $valid = true;
+            foreach ($candidateLetters as $index => $letter) {
+                if (isset($wrong[$letter])) {
+                    $valid = false;
+                    break;
+                }
+                $revealed = isset($guessed[$letters[$index]]);
+                $candidateRevealed = isset($guessed[$letter]);
+                if ($revealed !== $candidateRevealed || ($revealed && $letter !== $letters[$index])) {
+                    $valid = false;
+                    break;
+                }
+            }
+            if (!$valid) {
+                continue;
+            }
+            $anyCandidate = true;
+            foreach (array_unique($candidateLetters) as $letter) {
+                if (!isset($guessed[$letter])) {
+                    $counts[$letter] = ($counts[$letter] ?? 0) + 1;
+                }
+            }
+        }
+        if (!$anyCandidate || $counts === []) {
+            return null;
+        }
+        $best = null;
+        $bestCount = -1;
+        $bestRank = PHP_INT_MAX;
+        $rankOrder = array_flip($frequency);
+        foreach ($counts as $letter => $count) {
+            $rank = $rankOrder[$letter] ?? 999;
+            if ($count > $bestCount || ($count === $bestCount && $rank < $bestRank)) {
+                $best = $letter;
+                $bestCount = $count;
+                $bestRank = $rank;
+            }
+        }
+        return $best === null ? null : (string) $best;
     }
 
     public function results(array $state): array

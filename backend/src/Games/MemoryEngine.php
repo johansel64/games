@@ -224,15 +224,21 @@ final class MemoryEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
             return null;
         }
+        $difficulty = BotDifficulty::normalize($difficulty);
         $deck = $state['deck'];
         $matched = $state['matched'];
         $flipped = $state['flipped'];
         $seen = is_array($state['seen_cards'] ?? null) ? $state['seen_cards'] : [];
+        $useMemory = $difficulty !== BotDifficulty::EASY || random_int(1, 100) <= 35;
 
         $open = [];
         foreach ($deck as $index => $card) {
@@ -247,30 +253,34 @@ final class MemoryEngine extends AbstractGame
         if (count($flipped) === 1) {
             $first = (int) $flipped[0];
             $icon = (string) $deck[$first]['icon'];
-            foreach ($open as $index) {
-                if ($this->seenIcon($seen, $index) === $icon) {
-                    return ['type' => 'flip', 'index' => $index];
+            if ($useMemory) {
+                foreach ($open as $index) {
+                    if ($this->seenIcon($seen, $index) === $icon) {
+                        return ['type' => 'flip', 'index' => $index];
+                    }
                 }
             }
             $unseen = array_values(array_filter($open, fn (int $index): bool => $this->seenIcon($seen, $index) === null));
-            $pool = $unseen !== [] ? $unseen : $open;
+            $pool = $useMemory && $unseen !== [] ? $unseen : $open;
             return ['type' => 'flip', 'index' => $pool[random_int(0, count($pool) - 1)]];
         }
 
         if ($flipped === []) {
-            $byIcon = [];
-            foreach ($open as $index) {
-                $icon = $this->seenIcon($seen, $index);
-                if ($icon === null) {
-                    continue;
+            if ($useMemory) {
+                $byIcon = [];
+                foreach ($open as $index) {
+                    $icon = $this->seenIcon($seen, $index);
+                    if ($icon === null) {
+                        continue;
+                    }
+                    if (isset($byIcon[$icon])) {
+                        return ['type' => 'flip', 'index' => $byIcon[$icon]];
+                    }
+                    $byIcon[$icon] = $index;
                 }
-                if (isset($byIcon[$icon])) {
-                    return ['type' => 'flip', 'index' => $byIcon[$icon]];
-                }
-                $byIcon[$icon] = $index;
             }
             $unseen = array_values(array_filter($open, fn (int $index): bool => $this->seenIcon($seen, $index) === null));
-            $pool = $unseen !== [] ? $unseen : $open;
+            $pool = $useMemory && $unseen !== [] ? $unseen : $open;
             return ['type' => 'flip', 'index' => $pool[random_int(0, count($pool) - 1)]];
         }
 

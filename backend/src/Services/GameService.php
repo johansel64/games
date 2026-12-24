@@ -7,6 +7,7 @@ namespace GameHub\Services;
 use GameHub\ApiException;
 use GameHub\Clock;
 use GameHub\Database;
+use GameHub\Games\BotDifficulty;
 use GameHub\Games\GameEngine;
 use GameHub\Games\GameModes;
 use GameHub\Games\GameRegistry;
@@ -221,7 +222,9 @@ final class GameService
     }
 
     /**
-     * Si la sala tiene un jugador IA y le toca actuar, aplica una acción automática.
+     * Si la sala tiene un jugador IA y le toca actuar, aplica una o varias acciones automáticas.
+     * Se repite dentro de la misma transacción mientras la IA conserve el turno (aciertos de
+     * ahorcado, parejas de memoria, capturas múltiples de damas, pregunta + decisión de adivina quién).
      * Se invoca tras las acciones humanas y en cada sondeo de estado.
      */
     public function playBotIfNeeded(string $code): void
@@ -244,12 +247,13 @@ final class GameService
         if ($botId <= 0) {
             return;
         }
+        $difficulty = BotDifficulty::normalize($settings['bot_difficulty'] ?? null);
         $engine = $this->engine((string) $row['slug']);
         if (!$engine->supportsBot()) {
             return;
         }
         $state = $this->decodeState((string) $row['state']);
-        $action = $engine->botAction($state, $botId, Clock::nowMs());
+        $action = $engine->botAction($state, $botId, Clock::nowMs(), $difficulty);
         if (!is_array($action) || !isset($action['type']) || !is_string($action['type'])) {
             return;
         }
@@ -280,22 +284,35 @@ final class GameService
             if ($stmt->fetch() === false) {
                 return;
             }
+            $difficulty = BotDifficulty::normalize($settings['bot_difficulty'] ?? null);
+            $roomId = (int) $room['id'];
+            $activePlayers = $this->activePlayers($roomId);
             $state = $this->decodeState((string) $session['state']);
-            $now = Clock::nowMs();
-            $action = $engine->botAction($state, $botId, $now);
-            if (!is_array($action) || !isset($action['type']) || !is_string($action['type'])) {
-                return;
+
+            // Tope defensivo: evita bucles infinitos si un motor pidiera acciones sin avanzar.
+            for ($step = 0; $step < 64; $step++) {
+                if ($engine->isFinished($state)) {
+                    break;
+                }
+                $now = Clock::nowMs();
+                $action = $engine->botAction($state, $botId, $now, $difficulty);
+                if (!is_array($action) || !isset($action['type']) || !is_string($action['type'])) {
+                    break;
+                }
+                try {
+                    $newState = $engine->handleAction($state, $botId, $action, $now);
+                } catch (ApiException $e) {
+                    // Si el estado cambió justo antes de la acción del bot, se reintentará en el próximo sondeo.
+                    break;
+                }
+                $type = 'bot_' . substr((string) preg_replace('/[^a-z_]/', '', $action['type']), 0, 24);
+                $this->insertMove((int) $session['id'], $botId, $type, $action, 'bot_' . bin2hex(random_bytes(8)));
+                $this->persistState($session, $newState, $engine, $activePlayers, $roomId);
+                if ($engine->isFinished($newState)) {
+                    break;
+                }
+                $state = $newState;
             }
-            try {
-                $newState = $engine->handleAction($state, $botId, $action, $now);
-            } catch (ApiException $e) {
-                // Si el estado cambió justo antes de la acción del bot, se reintentará en el próximo sondeo.
-                return;
-            }
-            $type = 'bot_' . substr((string) preg_replace('/[^a-z_]/', '', $action['type']), 0, 24);
-            $this->insertMove((int) $session['id'], $botId, $type, $action, 'bot_' . bin2hex(random_bytes(8)));
-            $activePlayers = $this->activePlayers((int) $room['id']);
-            $this->persistState($session, $newState, $engine, $activePlayers, (int) $room['id']);
         });
     }
 

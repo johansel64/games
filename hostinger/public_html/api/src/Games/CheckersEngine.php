@@ -249,14 +249,23 @@ final class CheckersEngine extends AbstractGame
         return true;
     }
 
-    public function botAction(array $state, int $botPlayerId, int $nowMs): ?array
-    {
+    public function botAction(
+        array $state,
+        int $botPlayerId,
+        int $nowMs,
+        string $difficulty = BotDifficulty::NORMAL,
+    ): ?array {
         if ($state['phase'] !== 'playing' || (int) $state['turn_player_id'] !== $botPlayerId) {
             return null;
         }
         $moves = $this->legalMovesForTurn($state);
         if ($moves === []) {
             return null;
+        }
+        $difficulty = BotDifficulty::normalize($difficulty);
+        if ($difficulty === BotDifficulty::EASY) {
+            $move = $moves[random_int(0, count($moves) - 1)];
+            return ['type' => 'move', 'from' => $move['from'], 'to' => $move['to']];
         }
         $ids = $state['player_ids'];
         $opponent = $this->withoutPlayer($ids, $botPlayerId)[0] ?? null;
@@ -273,7 +282,8 @@ final class CheckersEngine extends AbstractGame
             $sim['board'][$move['from']] = null;
             $sim['board'][$move['to']] = $piece;
             if ($move['captured'] !== null) {
-                $score += 12.0;
+                $capturedPiece = $state['board'][$move['captured']] ?? null;
+                $score += is_array($capturedPiece) && $capturedPiece['k'] ? 18.0 : 12.0;
                 $sim['board'][$move['captured']] = null;
             }
             if ($move['promotes']) {
@@ -298,6 +308,37 @@ final class CheckersEngine extends AbstractGame
                 }
                 if ($opponentMoves['captures'] === [] && $opponentMoves['simple'] === []) {
                     $score += 1000.0;
+                } elseif ($difficulty === BotDifficulty::HARD) {
+                    // Nivel difícil: descuenta la mejor respuesta inmediata del rival (capturas/coronación).
+                    $worstReply = 0.0;
+                    foreach (array_merge($opponentMoves['captures'], $opponentMoves['simple']) as $reply) {
+                        $replyPiece = $sim['board'][$reply['from']] ?? null;
+                        if (!is_array($replyPiece)) {
+                            continue;
+                        }
+                        $replyScore = 0.0;
+                        $replyState = $sim;
+                        $replyState['board'][$reply['from']] = null;
+                        $replyState['board'][$reply['to']] = $replyPiece;
+                        if ($reply['captured'] !== null) {
+                            $capturedByReply = $sim['board'][$reply['captured']] ?? null;
+                            $replyScore += is_array($capturedByReply) && $capturedByReply['k'] ? 18.0 : 10.0;
+                            $replyState['board'][$reply['captured']] = null;
+                        }
+                        if ($reply['promotes']) {
+                            $replyScore += 8.0;
+                            $replyState['board'][$reply['to']]['k'] = true;
+                        }
+                        if ($reply['capture'] && $this->captureMovesForPiece($replyState, $reply['to']) !== []) {
+                            $replyScore += 6.0;
+                        }
+                        if ($replyScore > $worstReply) {
+                            $worstReply = $replyScore;
+                        }
+                    }
+                    if ($worstReply > 0) {
+                        $score -= $worstReply * 0.85;
+                    }
                 }
             }
             if ($score > $bestScore) {

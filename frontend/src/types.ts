@@ -33,6 +33,8 @@ export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
 export type GameModeType = 'individual' | 'teams' | 'tournament' | 'league';
 
+export type BotDifficulty = 'easy' | 'normal' | 'hard';
+
 export interface Player {
   id: number;
   nickname: string;
@@ -94,6 +96,7 @@ export interface ModeInfo {
   min_players: number;
   max_players: number;
   has_bot: boolean;
+  bot_difficulty: BotDifficulty | null;
   can_start: boolean;
   block_reason: string | null;
   start_label: string;

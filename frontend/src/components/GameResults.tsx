@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import { Eye, ListOrdered, LogOut, RotateCcw, Shuffle, Sparkles, Trophy, Users, X } from 'lucide-react';
 import type { GameResult, Snapshot } from '../types';
 import { getGameTheme, scoreText } from '../lib/games';
+import { botDifficultyLabel } from '../lib/bot';
 import { useSound } from '../contexts/SoundContext';
 import { Avatar } from './Avatar';
 import { Spinner } from './Spinner';
@@ -389,7 +390,7 @@ export function GameResults({
                       {isBot && (
                         <span className="pill shrink-0 bg-mint-soft px-2 py-0.5 text-[9px] text-mint-dark">
                           <Sparkles className="size-3" aria-hidden />
-                          IA
+                          IA{mode?.bot_difficulty ? ` · ${botDifficultyLabel(mode.bot_difficulty)}` : ''}
                         </span>
                       )}
                       {teamBadge && (

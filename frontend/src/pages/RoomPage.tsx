@@ -5,10 +5,11 @@ import { Home, KeyRound, RefreshCw, Trophy, Users } from 'lucide-react';
 import { api, ApiError, isTerminalRoomError } from '../lib/api';
 import { newClientMoveId } from '../lib/id';
 import { getGameIcon, getGameTheme } from '../lib/games';
+import { botDifficultyLabel } from '../lib/bot';
 import { useRoomState } from '../hooks/useRoomState';
 import { useToast } from '../contexts/ToastContext';
 import { useSound } from '../contexts/SoundContext';
-import type { CustomQuestion, GameModeType, Player, Reaction, Snapshot } from '../types';
+import type { BotDifficulty, CustomQuestion, GameModeType, Player, Reaction, Snapshot } from '../types';
 import { Logo } from '../components/Logo';
 import { SoundToggle } from '../components/SoundToggle';
 import { Spinner } from '../components/Spinner';
@@ -229,6 +230,14 @@ function RoomSession({ code }: { code: string }) {
     async (enabled: boolean) => {
       const ok = await runMutation('bot', () => api.setBot(code, { enabled }));
       if (ok) toast(enabled ? 'La IA se unió a la sala.' : 'Quitaste la IA de la sala.', 'info');
+    },
+    [code, runMutation, toast],
+  );
+
+  const handleSetBotDifficulty = useCallback(
+    async (difficulty: BotDifficulty) => {
+      const ok = await runMutation('bot', () => api.setBot(code, { enabled: true, difficulty }));
+      if (ok) toast(`Dificultad de la IA: ${botDifficultyLabel(difficulty)}.`, 'info');
     },
     [code, runMutation, toast],
   );
@@ -474,6 +483,7 @@ function RoomSession({ code }: { code: string }) {
             onSetTeam={(playerId, team) => void handleSetTeam(playerId, team)}
             onUpdateCategory={(category) => void handleUpdateCategory(category)}
             onToggleBot={(enabled) => void handleToggleBot(enabled)}
+            onSetBotDifficulty={(difficulty) => void handleSetBotDifficulty(difficulty)}
             onChangeGame={() => setChangeGameOpen(true)}
           />
         ) : (

@@ -84,11 +84,16 @@ async function createRoom(
   slug: string,
   nickname: string,
   avatar: string,
-  options: { bot?: boolean } = {},
+  options: { bot?: boolean; botDifficulty?: string } = {},
 ): Promise<{ code: string; actor: Actor; snapshot: any }> {
   const data = expectOk(
     await api('POST', '/rooms', {
-      body: { game_slug: slug, nickname, avatar, ...(options.bot ? { bot: true } : {}) },
+      body: {
+        game_slug: slug,
+        nickname,
+        avatar,
+        ...(options.bot ? { bot: true, ...(options.botDifficulty ? { bot_difficulty: options.botDifficulty } : {}) } : {}),
+      },
     }),
     `crear sala ${slug}`,
   );
@@ -161,6 +166,7 @@ await test('Jugar solo contra la IA en Tres en raya: crear, jugar, revancha y re
   eq(snapshot.players.some((p: any) => p.is_host && !p.is_bot), true, 'el humano es anfitrión');
   eq(snapshot.room.game.supports_bot, true, 'el juego indica soporte de IA');
   eq(snapshot.mode.has_bot, true, 'el snapshot del modo detecta la IA');
+  eq(snapshot.mode.bot_difficulty, 'normal', 'la dificultad por defecto es normal');
   eq(snapshot.mode.can_start, true, 'se puede iniciar con humano + IA');
 
   let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar solo');
@@ -198,6 +204,78 @@ await test('Jugar solo contra la IA en Tres en raya: crear, jugar, revancha y re
   eq(snap.room.status, 'playing', 'revancha iniciada');
   eq(snap.players.filter((p: any) => p.is_bot).length, 1, 'la IA sigue en la sala');
   assert(snap.session.state.board.every((cell: any) => cell === null), 'tablero nuevo');
+  await api('POST', `/rooms/${code}/close`, { token: host.token });
+});
+
+// ---------------------------------------------------------------------------
+await test('Dificultad de la IA: se guarda, se actualiza en el lobby y se limpia al quitarla', async () => {
+  const { code, actor: host, snapshot } = await createRoom('memoria', 'DiffHost', 'zorro', {
+    bot: true,
+    botDifficulty: 'hard',
+  });
+  eq(snapshot.mode.bot_difficulty, 'hard', 'dificultad inicial guardada');
+  const botId = snapshot.players.find((p: any) => p.is_bot)?.id;
+  assert(typeof botId === 'number', 'la IA está presente');
+  const guest = await joinRoom(code, 'DiffGuest', 'panda');
+  expectError(
+    await api('POST', `/rooms/${code}/bot`, { token: guest.token, body: { enabled: true, difficulty: 'easy' } }),
+    403,
+    'FORBIDDEN',
+    'invitado cambia la dificultad',
+  );
+  expectError(
+    await api('POST', `/rooms/${code}/bot`, { token: host.token, body: { enabled: true, difficulty: 'imposible' } }),
+    422,
+    'VALIDATION_ERROR',
+    'dificultad inválida al actualizar',
+  );
+  expectError(
+    await api('POST', '/rooms', {
+      body: { game_slug: 'memoria', nickname: 'BadDiff', avatar: 'panda', bot: true, bot_difficulty: 'imposible' },
+    }),
+    422,
+    'VALIDATION_ERROR',
+    'dificultad inválida al crear',
+  );
+  let snap = expectOk(
+    await api('POST', `/rooms/${code}/bot`, { token: host.token, body: { enabled: true, difficulty: 'easy' } }),
+    'cambiar dificultad',
+  );
+  eq(snap.mode.bot_difficulty, 'easy', 'dificultad actualizada');
+  eq(snap.players.filter((p: any) => p.is_bot).length, 1, 'no se duplica la IA');
+  eq(snap.players.find((p: any) => p.is_bot)?.id, botId, 'se conserva el mismo jugador IA');
+  snap = expectOk(
+    await api('POST', `/rooms/${code}/bot`, { token: host.token, body: { enabled: false } }),
+    'quitar IA con dificultad',
+  );
+  eq(snap.mode.has_bot, false, 'sin IA');
+  eq(snap.mode.bot_difficulty, null, 'la dificultad se limpia al quitar la IA');
+  snap = expectOk(
+    await api('POST', `/rooms/${code}/bot`, { token: host.token, body: { enabled: true, difficulty: 'hard' } }),
+    'agregar IA con dificultad',
+  );
+  eq(snap.mode.has_bot, true, 'IA agregada de nuevo');
+  eq(snap.mode.bot_difficulty, 'hard', 'se respeta la dificultad al agregar');
+  await api('POST', `/rooms/${code}/close`, { token: host.token });
+});
+
+// ---------------------------------------------------------------------------
+await test('La IA encadena acciones de su turno en una sola petición (Adivina quién)', async () => {
+  const { code, actor: host, snapshot } = await createRoom('adivina-quien', 'ChainHost', 'zorro', {
+    bot: true,
+    botDifficulty: 'normal',
+  });
+  const bot = snapshot.players.find((p: any) => p.is_bot);
+  let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar adivina quién');
+  eq(snap.session.state.turn_player_id, host.playerId, 'empieza el humano');
+  snap = await act(code, host.token, 'pass', {});
+  const history: any[] = snap.session.state.history ?? [];
+  assert(history.some((event) => event.type === 'question' && event.player_id === bot.id), 'la IA hizo su pregunta');
+  eq(
+    snap.session.state.turn_player_id,
+    host.playerId,
+    'tras preguntar, la IA decide y devuelve el turno en la misma petición',
+  );
   await api('POST', `/rooms/${code}/close`, { token: host.token });
 });
 

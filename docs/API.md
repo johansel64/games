@@ -37,7 +37,7 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 | POST | `/rooms/{code}/team` | Sí (anfitrión) | Asigna o cambia el equipo de un jugador en modo por equipos |
 | POST | `/rooms/{code}/settings` | Sí (anfitrión) | Guarda ajustes de la sala (categoría de ¿Quién soy?) |
 | POST | `/rooms/{code}/league/next` | Sí (anfitrión) | Avanza al siguiente juego de la liga tras finalizar el actual |
-| POST | `/rooms/{code}/bot` | Sí (anfitrión) | Agrega o quita la IA en el lobby (`{ "enabled": true\|false }`) |
+| POST | `/rooms/{code}/bot` | Sí (anfitrión) | Agrega, quita o ajusta la IA en el lobby (`{ "enabled": true\|false, "difficulty"?: "easy"\|"normal"\|"hard" }`) |
 | POST | `/rooms/{code}/game` | Sí (anfitrión) | Cambia el juego de la sala conservando los jugadores (`{ "game_slug": "..." }`) |
 | POST | `/rooms/{code}/questions` | Sí (anfitrión) | Agrega pregunta personalizada de trivia en lobby |
 | DELETE | `/rooms/{code}/questions/{id}` | Sí (anfitrión) | Elimina pregunta personalizada en lobby |
@@ -62,10 +62,11 @@ Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-
 Crea una sala con el anfitrión como primer jugador.
 
 ```json
-{ "game_slug": "tres-en-raya", "nickname": "Mamá", "avatar": "zorro", "bot": false }
+{ "game_slug": "tres-en-raya", "nickname": "Mamá", "avatar": "zorro", "bot": true, "bot_difficulty": "normal" }
 ```
 
 - `bot`: opcional, por defecto `false`. Si es `true`, crea además un jugador IA (`nickname` “IA”, `is_bot: true`) y guarda `settings.bot_player_id`. Solo permitido en juegos con `supports_bot`; si no, `422 BOT_NOT_SUPPORTED`.
+- `bot_difficulty`: opcional, por defecto `normal`. Valores: `easy` (Fácil), `normal` (Normal) o `hard` (Difícil). Se guarda en `settings.bot_difficulty` junto con la IA; un valor inválido responde `422 VALIDATION_ERROR`.
 
 - `nickname`: 2–16 caracteres; letras (con acentos/ñ), números, espacios, `.`, `_`, `-`; debe empezar por letra o número.
 - `avatar`: `zorro`, `panda`, `rana`, `pulpo`, `leon`, `tigre`, `koala`, `pinguino`, `unicornio`, `mono`, `perro`, `gato`.
@@ -119,6 +120,7 @@ Respuesta (`data`): snapshot.
     "min_players": 2,
     "max_players": 8,
     "has_bot": false,
+    "bot_difficulty": null,
     "can_start": true,
     "block_reason": null,
     "start_label": "Empezar partida",
@@ -158,13 +160,13 @@ Respuesta (`data`): snapshot.
 ```
 
 - `players[].team`: `1` (Equipo Coral), `2` (Equipo Azul) o `null`.
-- `players[].is_bot`: `true` para el jugador controlado por la IA. `mode.has_bot` indica si la sala tiene IA.
+- `players[].is_bot`: `true` para el jugador controlado por la IA. `mode.has_bot` indica si la sala tiene IA y `mode.bot_difficulty` su nivel (`easy` | `normal` | `hard`, o `null` si no hay IA).
 - `mode.type`: `individual` | `teams` | `tournament` | `league`.
 - `mode.teams[]`: `{ id, name, player_ids, score }`; el puntaje suma los puntos individuales de la sesión actual (o de los resultados al terminar).
 - `mode` en torneo incluye `matches[]` (`index`, `round`, `round_name`, `p1`, `p2`, `winner`, `session_id`, `next_match`, `next_slot`, `walkover`, `replays` y nombres/avatares), `current_match_index`, `champion_player_id` y `last_result`.
 - `mode` en liga incluye `playlist_games[]`, `league_games[]`, `index` (0-based), `total`, `next_game` (`Game` o `null`), `league_standings[]` (`player_id`, `nickname`, `avatar`, `points`, `games_played`, `position`, `active`), `champion_player_ids[]` y `last_result`.
 - `mode.categories[]` (solo ¿Quién soy?) lista `{ id, label, emoji }`; `selected_category` refleja `settings.category`.
-- `settings`: ajustes de sala; hoy `{ "category": "animales" | "trabajos" | "anime" | "personas" }` para ¿Quién soy?.
+- `settings`: ajustes de sala: `category` para ¿Quién soy? y, si hay IA, `bot_player_id` y `bot_difficulty`.
 - `results` solo tiene filas cuando la partida terminó: `player_id`, `nickname`, `avatar`, `score`, `position`, `outcome` (`win` | `draw` | `loss`), `is_you`, `details`. En liga intermedia, `room.status = finished` con los resultados del juego actual y `mode.next_game` disponible para avanzar.
 - `custom_questions` solo aparece con datos en `trivia-familiar`; `correct_index` solo se incluye si el espectador es el anfitrión.
 - `session.state` está **saneado para el espectador**: nunca contiene elecciones ajenas ocultas, respuestas correctas durante la pregunta, ni iconos de cartas boca abajo.
@@ -185,7 +187,7 @@ Todas las siguientes devuelven el **snapshot actualizado** en `data`, salvo `clo
 | `POST /team` | `{ "player_id": 15, "team": 1\|2 }` | Solo anfitrión; `lobby`; modo `teams`; jugador activo de la sala |
 | `POST /settings` | `{ "category": "animales"\|"trabajos"\|"anime"\|"personas" }` | Solo anfitrión; `lobby`; solo juego `quien-soy` |
 | `POST /league/next` | — | Solo anfitrión; modo `league`; sala `finished` con `mode.next_game`; valida jugadores del siguiente juego |
-| `POST /bot` | `{ "enabled": true\|false }` | Solo anfitrión; `lobby`; juego con `supports_bot`; solo modo `individual`; agrega o quita al jugador IA |
+| `POST /bot` | `{ "enabled": true\|false, "difficulty"?: "easy"\|"normal"\|"hard" }` | Solo anfitrión; `lobby`; juego con `supports_bot`; solo modo `individual`; agrega o quita al jugador IA y permite cambiar su dificultad sin duplicarla (`enabled: true` + `difficulty`). Al quitarla se limpia `bot_difficulty` |
 | `POST /game` | `{ "game_slug": "memoria" }` | Solo anfitrión; sala `lobby` o `finished`; valida mínimo/máximo de jugadores activos y compatibilidad con la IA; conserva jugadores y devuelve la sala a `lobby` con modo `individual` |
 | `POST /close` | — | Solo anfitrión; devuelve `{ "closed": true }` |
 | `POST /leave` | — | Devuelve `{ "left": true, "closed": boolean }`; si es anfitrión, cierra la sala |
@@ -210,7 +212,7 @@ Límite de reacciones: una cada 700 ms por jugador (`429 SLOW_DOWN`).
 ```
 
 - `client_move_id`: 8–64 caracteres `[A-Za-z0-9_-]`. Si ya se procesó en la sesión actual (o en la última sesión finalizada), la API responde `ok` con el snapshot actual sin volver a aplicar la acción (idempotencia).
-- **Jugador IA**: si la sala tiene `bot_player_id` y el motor soporta IA, tras procesar una acción humana (y en cada `GET /state`) el servidor ejecuta automáticamente una acción del bot (`botAction`) y la persiste como jugada `bot_<tipo>`. El cliente no envía acciones por la IA.
+- **Jugador IA**: si la sala tiene `bot_player_id` y el motor soporta IA, tras procesar una acción humana (y en cada `GET /state`) el servidor ejecuta automáticamente las acciones del bot (`botAction` con la dificultad de `settings.bot_difficulty`) y las persiste como jugadas `bot_<tipo>`. Si el bot conserva el turno, encadena varias acciones en la misma petición (aciertos de Ahorcado, parejas de Memoria, capturas múltiples de Damas, pregunta + decisión de Adivina quién). El cliente no envía acciones por la IA.
 - `type` y `payload` según el juego:
 
 | Juego | `type` | `payload` | Errores de regla típicos (`409 INVALID_MOVE` / `422`) |
@@ -267,7 +269,7 @@ Respuesta (`data`): snapshot actualizado. La acción puede finalizar la partida;
 | 409 | `INVALID_MOVE`, `NO_ACTIVE_GAME`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`, `ACTION_NOT_ALLOWED`, `INVALID_MODE_CONFIG`, `ROOM_FULL`, `ROOM_IN_PROGRESS`, `NICKNAME_TAKEN`, `QUESTION_LIMIT` | Conflictos de estado/reglas |
 | 410 | `ROOM_CLOSED` | Sala cerrada o expirada |
 | 413 | `PAYLOAD_TOO_LARGE` | Cuerpo > 64 KB |
-| 422 | `VALIDATION_ERROR`, `UNKNOWN_ACTION`, `GAME_UNAVAILABLE`, `GAME_NOT_FOUND`, `MODE_NOT_SUPPORTED`, `BOT_NOT_SUPPORTED` | Datos inválidos, modo no compatible, juego sin IA o juego no disponible |
+| 422 | `VALIDATION_ERROR`, `UNKNOWN_ACTION`, `GAME_UNAVAILABLE`, `GAME_NOT_FOUND`, `MODE_NOT_SUPPORTED`, `BOT_NOT_SUPPORTED` | Datos inválidos (incluida dificultad de IA no válida), modo no compatible, juego sin IA o juego no disponible |
 | 429 | `RATE_LIMITED`, `SLOW_DOWN` | Demasiadas peticiones |
 | 500 | `SERVER_ERROR` | Error interno (se registra en el log; mensaje genérico en producción) |
 

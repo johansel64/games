@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/backend/src/bootstrap.php';
 
+use GameHub\Games\BotDifficulty;
 use GameHub\Games\CheckersEngine;
 use GameHub\Games\ConnectFourEngine;
 use GameHub\Games\GameModes;
@@ -53,6 +54,13 @@ $expectedBotGames = [
 check(GameModes::BOT_GAMES === $expectedBotGames, 'la lista de juegos con IA es la esperada');
 check(GameModes::supportsBot('tres-en-raya') && !GameModes::supportsBot('charadas'), 'supportsBot distingue juegos compatibles');
 check(!GameModes::supportsBot('telefono-descompuesto') && !GameModes::supportsBot('quien-soy'), 'juegos sin IA quedan fuera');
+check(
+    BotDifficulty::normalize('hard') === BotDifficulty::HARD
+        && BotDifficulty::normalize('raro') === BotDifficulty::NORMAL
+        && BotDifficulty::isValid('easy')
+        && !BotDifficulty::isValid('imposible'),
+    'Dificultad: normaliza valores válidos y usa normal por defecto'
+);
 
 // Tres en raya · bloquea y gana
 $ttt = new TicTacToeEngine();
@@ -66,6 +74,18 @@ check(is_array($action) && $action['type'] === 'move' && $action['index'] === 2,
 $state['board'] = [2, 2, null, 1, null, null, 1, null, null];
 $action = $ttt->botAction($state, 2, 1000);
 check(is_array($action) && $action['index'] === 2, 'Tres en raya: completa su línea para ganar');
+$freshTtt = $ttt->initState([1, 2], [], 1000);
+$freshTtt['turn_player_id'] = 2;
+$easyAction = $ttt->botAction($freshTtt, 2, 1000, BotDifficulty::EASY);
+check(
+    is_array($easyAction) && $easyAction['type'] === 'move' && $easyAction['index'] >= 0 && $easyAction['index'] <= 8,
+    'Tres en raya fácil: elige una casilla libre'
+);
+$hardAction = $ttt->botAction($freshTtt, 2, 1000, BotDifficulty::HARD);
+check(is_array($hardAction) && $hardAction['index'] === 4, 'Tres en raya difícil: abre por el centro con minimax');
+$state['board'] = [1, 1, null, null, 2, null, null, null, null];
+$hardBlock = $ttt->botAction($state, 2, 1000, BotDifficulty::HARD);
+check(is_array($hardBlock) && $hardBlock['index'] === 2, 'Tres en raya difícil: bloquea la línea rival');
 
 // Cuatro en línea · bloquea y gana
 $c4 = new ConnectFourEngine();
@@ -88,6 +108,17 @@ $fresh = $c4->initState([1, 2], [], 1000);
 $fresh['turn_player_id'] = 2;
 $action = $c4->botAction($fresh, 2, 1000);
 check(is_array($action) && $action['column'] >= 0 && $action['column'] <= 6, 'Cuatro en línea: elige columna legal al inicio');
+$easyC4 = $c4->botAction($fresh, 2, 1000, BotDifficulty::EASY);
+check(
+    is_array($easyC4) && $easyC4['type'] === 'move' && $easyC4['column'] >= 0 && $easyC4['column'] <= 6,
+    'Cuatro en línea fácil: elige una columna legal'
+);
+$state['board'] = array_fill(0, 42, null);
+for ($col = 0; $col < 3; $col++) {
+    $state['board'][5 * 7 + $col] = 1;
+}
+$hardC4 = $c4->botAction($state, 2, 1000, BotDifficulty::HARD);
+check(is_array($hardC4) && $hardC4['column'] === 3, 'Cuatro en línea difícil: bloquea 3 en raya rival');
 
 // Damas · prefiere captura y devuelve movimiento legal
 $checkers = new CheckersEngine();
@@ -107,6 +138,16 @@ check(
 );
 $legalAfter = $checkers->handleAction($state, 2, $action, 1000);
 check($legalAfter['board'][28]['p'] === 2 && $legalAfter['board'][19] === null, 'Damas: la acción del bot es válida');
+$hardCheckers = $checkers->botAction($state, 2, 1000, BotDifficulty::HARD);
+check(
+    is_array($hardCheckers) && $hardCheckers['from'] === 10 && $hardCheckers['to'] === 28,
+    'Damas difícil: elige la captura obligatoria'
+);
+$easyCheckers = $checkers->botAction($state, 2, 1000, BotDifficulty::EASY);
+check(
+    is_array($easyCheckers) && $easyCheckers['from'] === 10 && $easyCheckers['to'] === 28,
+    'Damas fácil: devuelve un movimiento legal (captura obligatoria)'
+);
 
 // Piedra, papel o tijera
 $rps = new RockPaperScissorsEngine();
@@ -116,6 +157,17 @@ $action = $rps->botAction($state, 1, 1000);
 check(is_array($action) && $action['type'] === 'choose' && in_array($action['choice'], RockPaperScissorsEngine::CHOICES, true), 'RPS: elige una opción válida');
 $state = $rps->handleAction($state, 1, $action, 1000);
 check($rps->botAction($state, 1, 1000) === null, 'RPS: no elige dos veces en la misma ronda');
+$resolved = $rps->handleAction($state, 2, ['type' => 'choose', 'choice' => 'piedra'], 1000);
+check(
+    $resolved['phase'] === 'reveal' && is_array($resolved['history'] ?? null) && count($resolved['history']) === 1,
+    'RPS: guarda el historial de rondas para la IA difícil'
+);
+$state = $rps->initState([1, 2], [], 1000);
+$hardRps = $rps->botAction($state, 1, 1000, BotDifficulty::HARD);
+check(
+    is_array($hardRps) && $hardRps['type'] === 'choose' && in_array($hardRps['choice'], RockPaperScissorsEngine::CHOICES, true),
+    'RPS difícil: elige una opción válida'
+);
 
 // Memoria · elige cartas legales y recuerda parejas vistas
 $memory = new MemoryEngine();
@@ -142,6 +194,15 @@ check(is_array($action) && $action['index'] === 3, 'Memoria: prefiere descubrir 
 $state['flipped'] = [3];
 $seenAction = $memory->botAction($state, 2, 1000);
 check(is_array($seenAction) && $seenAction['index'] === 9, 'Memoria: empareja si recuerda la pareja');
+$hardMemory = $memory->botAction($state, 2, 1000, BotDifficulty::HARD);
+check(is_array($hardMemory) && $hardMemory['index'] === 9, 'Memoria difícil: empareja si recuerda la pareja');
+$freshMemory = $memory->initState([1, 2], [], 1000);
+$freshMemory['turn_player_id'] = 2;
+$easyMemory = $memory->botAction($freshMemory, 2, 1000, BotDifficulty::EASY);
+check(
+    is_array($easyMemory) && $easyMemory['type'] === 'flip' && is_int($easyMemory['index']) && $easyMemory['index'] >= 0 && $easyMemory['index'] < 16,
+    'Memoria fácil: voltea una carta legal'
+);
 
 // Adivina quién · juega una partida completa preguntando y acusando
 $guessWho = new GuessWhoEngine();
@@ -166,6 +227,30 @@ while ($state['phase'] !== 'finished' && $guard < 80) {
 check($botAlwaysActed, 'Adivina quién: el bot siempre tiene una acción en su turno');
 check($state['phase'] === 'finished', 'Adivina quién: la partida del bot termina');
 check($state['winner_player_id'] === 1, 'Adivina quién: el bot logra acertar el personaje');
+$stateHard = $guessWho->initState([1, 2], [], 1000);
+$guardHard = 0;
+$hardBotAlwaysActed = true;
+while ($stateHard['phase'] !== 'finished' && $guardHard < 80) {
+    $guardHard++;
+    if ((int) $stateHard['turn_player_id'] === 1) {
+        $actionHard = $guessWho->botAction($stateHard, 1, 1000, BotDifficulty::HARD);
+        if ($actionHard === null) {
+            $hardBotAlwaysActed = false;
+            break;
+        }
+        $stateHard = $guessWho->handleAction($stateHard, 1, $actionHard, 1000);
+    } else {
+        $stateHard = $guessWho->handleAction($stateHard, 2, ['type' => 'pass'], 1000);
+    }
+}
+check($hardBotAlwaysActed && $stateHard['phase'] === 'finished', 'Adivina quién difícil: el bot termina la partida');
+check($stateHard['winner_player_id'] === 1, 'Adivina quién difícil: el bot acierta el personaje');
+$stateEasy = $guessWho->initState([1, 2], [], 1000);
+$easyGuessAction = $guessWho->botAction($stateEasy, 1, 1000, BotDifficulty::EASY);
+check(
+    is_array($easyGuessAction) && in_array($easyGuessAction['type'], ['ask', 'guess', 'pass'], true),
+    'Adivina quién fácil: devuelve una acción válida'
+);
 
 // Palabras encadenadas
 $wordChain = new WordChainEngine();
@@ -177,6 +262,12 @@ $newState = $wordChain->handleAction($state, 1, $action, 1000);
 check($newState['turn_player_id'] === 2 && $newState['last_player_id'] === 1, 'Palabras: la palabra del bot es válida');
 $nextAction = $wordChain->botAction($newState, 1, 1000);
 check($nextAction === null, 'Palabras: el bot espera su siguiente turno');
+$hardWord = $wordChain->botAction($state, 1, 1000, BotDifficulty::HARD);
+check(is_array($hardWord) && $hardWord['type'] === 'word' && is_string($hardWord['word']), 'Palabras difícil: devuelve una palabra');
+$newHardState = $wordChain->handleAction($state, 1, $hardWord, 1000);
+check($newHardState['turn_player_id'] === 2, 'Palabras difícil: la palabra elegida es válida');
+$easyWord = $wordChain->botAction($state, 1, 1000, BotDifficulty::EASY);
+check(is_array($easyWord) && $easyWord['type'] === 'word' && is_string($easyWord['word']), 'Palabras fácil: devuelve una palabra válida');
 
 // Ahorcado
 $hangman = new HangmanEngine();
@@ -186,6 +277,20 @@ $action = $hangman->botAction($state, 1, 1000);
 check(is_array($action) && $action['type'] === 'guess_letter' && preg_match('/^[a-zñ]$/u', $action['letter']) === 1, 'Ahorcado: propone una letra válida');
 $newState = $hangman->handleAction($state, 1, $action, 1000);
 check(in_array($action['letter'], $newState['guessed_letters'], true), 'Ahorcado: la letra del bot se registra');
+$hardHangman = $hangman->botAction($state, 1, 1000, BotDifficulty::HARD);
+check(
+    is_array($hardHangman) && $hardHangman['type'] === 'guess_letter'
+        && preg_match('/^[a-zñ]$/u', $hardHangman['letter']) === 1
+        && !in_array($hardHangman['letter'], $state['guessed_letters'], true),
+    'Ahorcado difícil: elige una letra no probada'
+);
+$easyHangman = $hangman->botAction($state, 1, 1000, BotDifficulty::EASY);
+check(
+    is_array($easyHangman) && $easyHangman['type'] === 'guess_letter'
+        && preg_match('/^[a-zñ]$/u', $easyHangman['letter']) === 1
+        && !in_array($easyHangman['letter'], $state['guessed_letters'], true),
+    'Ahorcado fácil: elige una letra no probada'
+);
 
 // Trivia
 $trivia = new TriviaEngine();
@@ -201,6 +306,16 @@ check(is_array($action) && $action['type'] === 'answer' && is_int($action['choic
 $newState = $trivia->handleAction($state, 1, $action, 1000);
 check(isset($newState['answers'][1]), 'Trivia: la respuesta del bot se guarda');
 check($trivia->botAction($newState, 1, 1000) === null, 'Trivia: el bot no responde dos veces la misma pregunta');
+$easyTrivia = $trivia->botAction($state, 1, 1000, BotDifficulty::EASY);
+check(
+    is_array($easyTrivia) && $easyTrivia['type'] === 'answer' && is_int($easyTrivia['choice']) && $easyTrivia['choice'] >= 0 && $easyTrivia['choice'] <= 3,
+    'Trivia fácil: elige una opción válida'
+);
+$hardTrivia = $trivia->botAction($state, 1, 1000, BotDifficulty::HARD);
+check(
+    is_array($hardTrivia) && $hardTrivia['type'] === 'answer' && is_int($hardTrivia['choice']) && $hardTrivia['choice'] >= 0 && $hardTrivia['choice'] <= 3,
+    'Trivia difícil: elige una opción válida'
+);
 
 echo "\nResultado: {$passed} pruebas aprobadas, {$failed} fallidas.\n";
 if ($failed > 0) {

@@ -2,8 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { AlertCircle, ArrowRight, ShieldCheck, Sparkles, Users } from 'lucide-react';
-import type { Game } from '../types';
+import type { BotDifficulty, Game } from '../types';
 import { api, ApiError } from '../lib/api';
+import { BOT_DIFFICULTIES } from '../lib/bot';
 import { getGameIcon, getGameTheme, playersLabel, isAvailable } from '../lib/games';
 import { loadProfile, saveProfile } from '../lib/profile';
 import { useToast } from '../contexts/ToastContext';
@@ -32,6 +33,7 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [playWithBot, setPlayWithBot] = useState(false);
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('normal');
 
   const initialSlug = initialGame?.slug ?? null;
 
@@ -46,6 +48,7 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
     setError(null);
     setSubmitting(false);
     setPlayWithBot(false);
+    setBotDifficulty('normal');
   }, [open, initialSlug, games]);
 
   useEffect(() => {
@@ -67,11 +70,12 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
     setSubmitting(true);
     setError(null);
     try {
+      const withBot = Boolean(selected.supports_bot && playWithBot);
       const data = await api.createRoom({
         game_slug: selected.slug,
         nickname: clean,
         avatar,
-        bot: Boolean(selected.supports_bot && playWithBot),
+        ...(withBot ? { bot: true, bot_difficulty: botDifficulty } : {}),
       });
       saveProfile({ nickname: clean, avatar });
       play('start');
@@ -193,31 +197,81 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
           />
 
           {selected.supports_bot && (
-            <label
+            <div
               className={clsx(
-                'flex cursor-pointer items-start gap-3 rounded-[22px] border-2 p-3.5 transition',
+                'rounded-[22px] border-2 p-3.5 transition',
                 playWithBot
                   ? 'border-mint bg-mint-soft/40'
                   : 'border-ink/[0.06] bg-white hover:border-mint/40',
               )}
             >
-              <input
-                type="checkbox"
-                checked={playWithBot}
-                onChange={(event) => {
-                  setPlayWithBot(event.target.checked);
-                  play('click');
-                }}
-                disabled={submitting}
-                className="mt-0.5 size-5 shrink-0 accent-[#2EC4A6]"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-extrabold text-ink">Jugar solo contra la IA</span>
-                <span className="mt-0.5 block text-xs font-semibold leading-relaxed text-muted">
-                  Se agregará un bot a la sala y podrás empezar sin esperar a nadie. También puedes invitar después.
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={playWithBot}
+                  onChange={(event) => {
+                    setPlayWithBot(event.target.checked);
+                    play('click');
+                  }}
+                  disabled={submitting}
+                  className="mt-0.5 size-5 shrink-0 accent-[#2EC4A6]"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-extrabold text-ink">Jugar solo contra la IA</span>
+                  <span className="mt-0.5 block text-xs font-semibold leading-relaxed text-muted">
+                    Se agregará un bot a la sala y podrás empezar sin esperar a nadie. También puedes invitar después.
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+              {playWithBot && (
+                <div className="mt-3 border-t border-mint/20 pt-3">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">
+                    Dificultad de la IA
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-label="Dificultad de la IA"
+                    className="mt-2 grid grid-cols-3 gap-2"
+                  >
+                    {BOT_DIFFICULTIES.map((option) => {
+                      const active = botDifficulty === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={submitting}
+                          onClick={() => {
+                            setBotDifficulty(option.id);
+                            play('click');
+                          }}
+                          title={option.hint}
+                          className={clsx(
+                            'rounded-2xl border-2 px-2 py-2 text-center transition disabled:opacity-60',
+                            active
+                              ? 'border-mint bg-white shadow-sm'
+                              : 'border-ink/[0.06] bg-white/70 hover:border-mint/50',
+                          )}
+                        >
+                          <span
+                            className={clsx(
+                              'block text-xs font-extrabold',
+                              active ? 'text-mint-dark' : 'text-ink',
+                            )}
+                          >
+                            {option.label}
+                          </span>
+                          <span className="mt-0.5 block text-[10px] font-semibold leading-tight text-muted">
+                            {option.hint}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
 
           {error && (

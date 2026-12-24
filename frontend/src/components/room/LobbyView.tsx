@@ -17,7 +17,8 @@ import {
   UserMinus,
   Users,
 } from 'lucide-react';
-import type { CustomQuestion, GameModeType, Player, Snapshot } from '../../types';
+import type { BotDifficulty, CustomQuestion, GameModeType, Player, Snapshot } from '../../types';
+import { BOT_DIFFICULTIES, botDifficultyLabel } from '../../lib/bot';
 import { getGameTheme, playersLabel } from '../../lib/games';
 import { useToast } from '../../contexts/ToastContext';
 import { Avatar } from '../Avatar';
@@ -35,6 +36,7 @@ interface LobbyViewProps {
   onSetTeam: (playerId: number, team: number) => void;
   onUpdateCategory: (category: string) => void;
   onToggleBot: (enabled: boolean) => void;
+  onSetBotDifficulty: (difficulty: BotDifficulty) => void;
   onChangeGame: () => void;
 }
 
@@ -67,6 +69,7 @@ export function LobbyView({
   onSetTeam,
   onUpdateCategory,
   onToggleBot,
+  onSetBotDifficulty,
   onChangeGame,
 }: LobbyViewProps) {
   const { toast } = useToast();
@@ -134,6 +137,8 @@ export function LobbyView({
   const busy = actionPending !== null;
   const hasBot = players.some((player) => player.is_bot);
   const botAvailable = Boolean(game.supports_bot) && mode?.type === 'individual';
+  const botDifficulty = mode?.bot_difficulty ?? 'normal';
+  const botDifficultyText = botDifficultyLabel(botDifficulty);
   const isTrivia = game.slug === 'trivia-familiar';
   const questions = snapshot.custom_questions ?? [];
   const canAddQuestion = questions.length < 10;
@@ -279,7 +284,7 @@ export function LobbyView({
                     ) : player.is_bot ? (
                       <>
                         <Sparkles className="size-3.5 text-mint-dark" aria-hidden />
-                        Jugador IA
+                        Jugador IA · Nivel {botDifficultyText.toLowerCase()}
                       </>
                     ) : player.online ? (
                       <>
@@ -329,22 +334,66 @@ export function LobbyView({
             ))}
           </div>
 
-          {botAvailable && isHost && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint-soft/45 px-3.5 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-ink">
-                <Sparkles className="size-4 shrink-0 text-mint-dark" aria-hidden />
-                {hasBot ? 'La IA ya está en la sala' : '¿Quieres jugar solo contra la IA?'}
+          {botAvailable && (isHost || hasBot) && (
+            <div className="mt-3 rounded-2xl bg-mint-soft/45 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-ink">
+                  <Sparkles className="size-4 shrink-0 text-mint-dark" aria-hidden />
+                  {hasBot ? 'La IA ya está en la sala' : '¿Quieres jugar solo contra la IA?'}
+                  {hasBot && !isHost && (
+                    <span className="pill bg-white px-2 py-0.5 text-[10px] text-mint-dark">
+                      Nivel {botDifficultyText.toLowerCase()}
+                    </span>
+                  )}
+                </div>
+                {isHost && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleBot(!hasBot)}
+                    disabled={busy || (!hasBot && players.length >= maxPlayers)}
+                    className="btn btn-white btn-sm shrink-0"
+                    title={!hasBot && players.length >= maxPlayers ? 'La sala está llena' : undefined}
+                  >
+                    {actionPending === 'bot' ? <Spinner className="size-4" /> : null}
+                    {hasBot ? 'Quitar IA' : 'Agregar IA'}
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => onToggleBot(!hasBot)}
-                disabled={busy || (!hasBot && players.length >= maxPlayers)}
-                className="btn btn-white btn-sm shrink-0"
-                title={!hasBot && players.length >= maxPlayers ? 'La sala está llena' : undefined}
-              >
-                {actionPending === 'bot' ? <Spinner className="size-4" /> : null}
-                {hasBot ? 'Quitar IA' : 'Agregar IA'}
-              </button>
+              {hasBot && isHost && (
+                <div className="mt-2.5 border-t border-mint/20 pt-2.5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">
+                    Dificultad de la IA
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-label="Dificultad de la IA"
+                    className="mt-1.5 grid grid-cols-3 gap-1.5"
+                  >
+                    {BOT_DIFFICULTIES.map((option) => {
+                      const active = botDifficulty === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={busy || active}
+                          onClick={() => onSetBotDifficulty(option.id)}
+                          title={option.hint}
+                          className={clsx(
+                            'rounded-xl border-2 px-2 py-1.5 text-center text-[11px] font-extrabold transition disabled:cursor-default',
+                            active
+                              ? 'border-mint bg-white text-mint-dark shadow-sm'
+                              : 'border-ink/[0.06] bg-white/70 text-ink hover:border-mint/50 disabled:opacity-60',
+                          )}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
