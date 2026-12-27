@@ -15,7 +15,7 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
 | Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado de la etapa anterior: build de `2db707b`, commit `37fdeb7` en `production`) |
-| Etapa 8 (rediseño + Bingo) | Desarrollada y probada en la rama `redesign-ui-bingo`; **no publicada todavía** en Hostinger. Antes de publicarla, revisa la sección 9 sobre la política de Bingo |
+| Etapa 8 (rediseño + Bingo) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `438c378`, commit de build `af5076c` en `production`). Catálogo migrado a 14 juegos; revisa la sección 9 sobre la política de Bingo |
 | Metadatos locales | `.hostinger/site.json` |
 
 > Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).
@@ -218,7 +218,8 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 
 - La etapa 8 incorpora **Bingo familiar recreativo** (2–8 jugadores, sin apuestas, dinero ni premios) en el código, el catálogo y la migración SQL, tal como se solicitó.
 - La documentación inicial del proyecto registró que **la política de Hostinger prohíbe el bingo y los juegos tipo casino en todos sus planes, incluso sin apuestas**. Esa es una limitación del proveedor de alojamiento, no técnica: el juego funciona con PHP + MySQL + polling y no requiere Node, WebSockets ni servicios de pago.
-- Antes de publicar esta rama en Hostinger, **revisa la política vigente** (Reglas de uso / Juegos y apuestas) o consulta con soporte. Si sigue prohibido, no publiques Bingo en ese plan.
+- A petición expresa del usuario, la etapa 8 se publicó en el sitio de Hostinger el 2026-12-27 con `bingo-familiar` en estado `available`. **La salvedad de política sigue vigente:** si Hostinger la aplica, el juego podría ser observado; para desactivarlo sin tocar código ejecuta el `UPDATE ... coming_soon` de las alternativas siguientes.
+- En hosting compartido, las ráfagas de muchas peticiones simultáneas pueden devolver `500` por límite de procesos/conexiones MySQL (`PDOException: Operation not permitted`). La UI normal hace acciones secuenciales y sondeos por jugador, así que no se ve afectada; la prueba E2E de Bingo rellena números de forma secuencial en producción (la concurrencia se valida en local/CI).
 
 ### Alternativas compatibles (sin tocar código)
 
@@ -231,10 +232,10 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 2. **Publicar el rediseño y Bingo en un alojamiento autorizado**: VPS de Hostinger (KVM) con el mismo stack PHP 8 + MySQL si su política para VPS lo permite, u otro proveedor que permita juegos de bingo recreativos. El paquete `hostinger/public_html` y `backend/database/schema.sql` funcionan sin cambios; solo se ajusta `gamehub-config.php` y el dominio. El modo TV sigue siendo polling público, sin procesos persistentes.
 3. **Aplicar solo las categorías nuevas sin habilitar Bingo**: si prefieres no insertar la fila, ejecuta únicamente los `UPDATE games SET category = ...` de la migración; el catálogo queda con 13 juegos y las seis categorías nuevas. La API y el frontend toleran que la fila de Bingo no exista.
 
-### Si Hostinger autoriza Bingo familiar
+### Si Hostinger autoriza Bingo familiar (estado publicado actual)
 
-- Aplica `backend/database/migrations/20261227_bingo_categorias.sql` y deja `bingo-familiar` en `available`.
-- Verifica `/api/games` (14 juegos), crea una sala de prueba, juega una partida entre dos dispositivos y abre `/tv/CODIGO` en otra pantalla.
+- La migración `backend/database/migrations/20261227_bingo_categorias.sql` ya está aplicada en `u690046906_gamehub` y `bingo-familiar` está en `available`.
+- Verificado en producción: `/api/games` devuelve 14 juegos, `/` sirve el bundle nuevo `index-DTuwfD0t.js`, y `tests/e2e-bingo.ts` pasa contra la URL pública (perfil local, recientes, lobby, partida completa, pausa/automático, Modo TV y resultados).
 - El Modo TV consulta `GET /api/rooms/{code}/tv` cada ~1,1 s sin token; no expone cartones ni datos privados. No añade WebSockets, cron ni servicios de pago.
 - No se incluyen apuestas, pagos, premios, rankings globales ni chat libre.
 

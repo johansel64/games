@@ -3,7 +3,7 @@
 **Juegos multijugador casuales para compartir en familia.**  
 Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen desde el celular o la computadora. Sin registros, sin pagos y sin rankings complicados.
 
-> Proyecto personal/familiar. Esta rama incorpora **Bingo familiar recreativo** (sin apuestas, dinero ni premios) como juego número 14. **Aviso Hostinger:** la política documentada al inicio del proyecto prohíbe el bingo en sus planes incluso sin apuestas; antes de publicar esta versión en Hostinger revisa las condiciones vigentes o mantén Bingo en `coming_soon` en la base de datos de producción. La alternativa compatible es desplegar Bingo en un VPS/alojamiento autorizado o esperar autorización; el resto de la plataforma funciona igual. Ver [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
+> Proyecto personal/familiar. Incorpora **Bingo familiar recreativo** (sin apuestas, dinero ni premios) como juego número 14. **Aviso Hostinger:** la política documentada al inicio del proyecto prohíbe el bingo en sus planes incluso sin apuestas; la etapa 8 se publicó en Hostinger a petición expresa del usuario con `bingo-familiar` habilitado. Si se necesita cumplir estrictamente esa política, ejecuta `UPDATE games SET status = 'coming_soon' WHERE slug = 'bingo-familiar';` en producción o despliega Bingo en un VPS/alojamiento autorizado; el resto de la plataforma sigue funcionando. Ver [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 
 **Sitio publicado:** https://cuddly-ghostwhite-deer-47.hostingersite.com  
 **Repositorio:** https://github.com/johansel64/games (`main` = código fuente, `production` = build desplegado automáticamente en Hostinger).

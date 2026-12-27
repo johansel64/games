@@ -86,7 +86,7 @@ async function drawUntil(
   const wanted = new Set(numbers.filter((value) => typeof value === 'number'));
   let snap = await fetchState(code, guestToken);
   let guard = 0;
-  while (guard < 70) {
+  while (guard < 80) {
     const drawn = new Set<number>(snap.session.state.drawn);
     let missing = false;
     for (const value of wanted) {
@@ -96,10 +96,9 @@ async function drawUntil(
       }
     }
     if (!missing) return snap;
-    // Lote de hasta 5 sorteos concurrentes; el servidor garantiza que no se repitan.
-    const batch = Math.min(5, 75 - drawn.size);
-    const results = await Promise.all(Array.from({ length: batch }, () => apiAction(code, hostToken, 'draw')));
-    snap = results[results.length - 1];
+    // Sorteos secuenciales como en la UI; los límites de procesos de Hostinger compartido
+    // no toleran ráfagas de conexiones simultáneas (la concurrencia se prueba en tests/api-bingo.ts).
+    snap = await apiAction(code, hostToken, 'draw');
     guard++;
   }
   throw new Error(`No se completaron los números para ${label}`);
