@@ -1,6 +1,7 @@
 import clsx from 'clsx';
-import { Check, Crown, ListOrdered, Shuffle, Swords, UserRound, Users } from 'lucide-react';
+import { Check, Crown, ListOrdered, Shuffle, Sparkles, Swords, UserRound, Users } from 'lucide-react';
 import type { GameModeType, Snapshot } from '../../types';
+import { BINGO_MODALITIES, normalizeBingoModalities, type BingoModalityId } from '../../lib/bingo';
 import { Avatar } from '../Avatar';
 import { Spinner } from '../Spinner';
 
@@ -10,6 +11,7 @@ interface ModePanelProps {
   onSetMode: (mode: GameModeType, playlist?: string[]) => void;
   onSetTeam: (playerId: number, team: number) => void;
   onUpdateCategory: (category: string) => void;
+  onUpdateBingoModalities: (modalities: BingoModalityId[]) => void;
 }
 
 const MODE_META: Record<GameModeType, { label: string; short: string; description: string; icon: typeof UserRound }> = {
@@ -39,7 +41,14 @@ const MODE_META: Record<GameModeType, { label: string; short: string; descriptio
   },
 };
 
-export function ModePanel({ snapshot, actionPending, onSetMode, onSetTeam, onUpdateCategory }: ModePanelProps) {
+export function ModePanel({
+  snapshot,
+  actionPending,
+  onSetMode,
+  onSetTeam,
+  onUpdateCategory,
+  onUpdateBingoModalities,
+}: ModePanelProps) {
   const mode = snapshot.mode;
   const game = snapshot.room.game;
   const isHost = snapshot.viewer.is_host;
@@ -83,6 +92,17 @@ export function ModePanel({ snapshot, actionPending, onSetMode, onSetTeam, onUpd
 
   const selectedCategory = mode.selected_category ?? snapshot.settings?.category ?? 'animales';
   const teamPlayer = (teamId: number) => snapshot.players.filter((player) => player.team === teamId);
+  const isBingo = game.slug === 'bingo-familiar';
+  const bingoModalities = normalizeBingoModalities(snapshot.settings?.bingo_modalities);
+  const toggleBingoModality = (id: BingoModalityId) => {
+    if (!isHost || busy) return;
+    if (bingoModalities.includes(id)) {
+      if (bingoModalities.length <= 1) return;
+      onUpdateBingoModalities(bingoModalities.filter((item) => item !== id));
+    } else {
+      onUpdateBingoModalities([...bingoModalities, id]);
+    }
+  };
 
   return (
     <div className="mt-5 space-y-5">
@@ -240,7 +260,7 @@ export function ModePanel({ snapshot, actionPending, onSetMode, onSetTeam, onUpd
             con 8 jugadores se agregan los cuartos de final. Solo juegan los dos de cada llave; si hay empate se repite el
             partido. El ganador avanza automáticamente.
             {!mode.can_start && snapshot.players.length > 0 && (
-              <p className="mt-2 rounded-xl bg-sun-soft px-3 py-2 font-extrabold text-[#7A5200]">
+              <p className="mt-2 rounded-xl bg-sun-soft px-3 py-2 font-extrabold text-sun-dark">
                 {mode.block_reason ?? 'Aún no se cumplen los requisitos para el torneo.'}
               </p>
             )}
@@ -319,13 +339,98 @@ export function ModePanel({ snapshot, actionPending, onSetMode, onSetTeam, onUpd
             )}
 
             {!mode.can_start && snapshot.players.length > 0 && (
-              <p className="mt-3 rounded-xl bg-sun-soft px-3 py-2 text-xs font-extrabold leading-snug text-[#7A5200]">
+              <p className="mt-3 rounded-xl bg-sun-soft px-3 py-2 text-xs font-extrabold leading-snug text-sun-dark">
                 {mode.block_reason ?? 'Aún no se cumplen los requisitos para la liga.'}
               </p>
             )}
           </div>
         )}
       </section>
+
+      {/* Modalidades de Bingo */}
+      {isBingo && (
+        <section className="card p-5 sm:p-7" aria-labelledby="bingo-modalities-title">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-grape-soft text-grape-dark">
+                <Sparkles className="size-5" aria-hidden />
+              </span>
+              <div>
+                <h2 id="bingo-modalities-title" className="font-display text-xl font-bold leading-tight text-ink sm:text-2xl">
+                  Modalidades de Bingo
+                </h2>
+                <p className="mt-1 max-w-xl text-sm font-semibold leading-relaxed text-muted">
+                  {isHost
+                    ? 'Elige una o varias modalidades. Se jugará una ronda por cada una, en el orden indicado.'
+                    : 'El anfitrión elige las modalidades. Se jugará una ronda por cada una.'}
+                </p>
+              </div>
+            </div>
+            <span className="pill shrink-0 bg-grape-soft text-grape-dark">
+              {bingoModalities.length} {bingoModalities.length === 1 ? 'ronda' : 'rondas'}
+            </span>
+          </div>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {BINGO_MODALITIES.map((modality) => {
+              const selected = bingoModalities.includes(modality.id);
+              const order = bingoModalities.indexOf(modality.id);
+              const locked = selected && bingoModalities.length <= 1;
+              return (
+                <button
+                  key={modality.id}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={!isHost || busy || locked}
+                  onClick={() => toggleBingoModality(modality.id)}
+                  title={locked ? 'Debe quedar al menos una modalidad seleccionada' : undefined}
+                  className={clsx(
+                    'flex items-start gap-3 rounded-[22px] border-2 p-3.5 text-left transition-all',
+                    selected
+                      ? 'border-grape/60 bg-grape-soft/50 shadow-sm'
+                      : isHost
+                        ? 'border-white/[0.07] bg-white/[0.03] hover:-translate-y-0.5 hover:border-grape/40 hover:bg-grape-soft/25 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0'
+                        : 'border-white/[0.05] bg-white/[0.02] opacity-70',
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      'grid size-7 shrink-0 place-items-center rounded-lg border-2 font-display text-xs font-bold',
+                      selected
+                        ? 'border-grape bg-grape text-white'
+                        : 'border-white/15 bg-white/[0.04] text-transparent',
+                    )}
+                    aria-hidden
+                  >
+                    {selected ? order + 1 : <Check className="size-3.5" strokeWidth={3} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-base font-bold leading-tight text-ink">{modality.label}</span>
+                      {selected && (
+                        <span className="pill bg-white/10 px-2 py-0.5 text-[9px] text-grape-dark">
+                          Ronda {order + 1}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block text-xs font-semibold leading-relaxed text-muted">
+                      {modality.description}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 rounded-2xl bg-cream/60 px-3.5 py-2.5 text-xs font-bold text-muted">
+            Bingo familiar es solo por diversión: sin apuestas, dinero ni premios.
+          </p>
+          {actionPending === 'settings' && (
+            <p className="mt-3 flex items-center gap-2 text-xs font-bold text-muted">
+              <Spinner className="size-4" />
+              Guardando modalidades…
+            </p>
+          )}
+        </section>
+      )}
 
       {/* Categoría de ¿Quién soy? */}
       {mode.categories.length > 0 && (

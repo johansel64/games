@@ -27,7 +27,7 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
   return (
     <div
       aria-hidden
-      className={clsx('relative h-full w-full overflow-hidden bg-gradient-to-br', t.gradient)}
+      className={clsx('game-art relative h-full w-full overflow-hidden bg-gradient-to-br', t.gradient)}
     >
       <div
         className={clsx(
@@ -59,10 +59,11 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
         {slug === 'charadas' && <IconCardArt icon={<Drama className="size-11" strokeWidth={2.4} />} badge="🎭" tone="bg-sun" dark />}
         {slug === 'telefono-descompuesto' && <IconCardArt icon={<Phone className="size-11" strokeWidth={2.4} />} badge="💬" tone="bg-rose" />}
         {slug === 'ahorcado' && <IconCardArt icon={<Puzzle className="size-11" strokeWidth={2.4} />} badge="A?" tone="bg-sky" dark />}
+        {slug === 'bingo-familiar' && <BingoArt />}
         {![
           'tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar',
           'dibuja-y-adivina', 'adivina-quien', 'damas', 'palabras',
-          'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado',
+          'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado', 'bingo-familiar',
         ].includes(slug) && (
           <Sparkles className="size-16 text-white" />
         )}
@@ -299,6 +300,53 @@ function CheckersArt() {
             </span>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+function BingoArt() {
+  const letters = ['B', 'I', 'N', 'G', 'O'];
+  const rows: Array<Array<number | string | null>> = [
+    [7, 19, 33, 51, 68],
+    [12, 26, '★', 57, 72],
+    [3, 22, 41, 49, 65],
+    [14, 18, 38, 60, 74],
+    [9, 30, 44, 54, 61],
+  ];
+  const marked = new Set(['7,0', '1,1', '1,2', '2,2', '3,3', '4,4', '0,4']);
+  return (
+    <div className="relative">
+      <span className="absolute -left-8 -top-4 z-10 grid size-11 -rotate-12 place-items-center rounded-full bg-coral font-display text-lg font-bold text-white shadow-[0_8px_16px_-8px_rgba(43,36,64,0.45)] ring-4 ring-white/60">
+        B
+      </span>
+      <span className="absolute -bottom-4 -right-8 z-10 grid size-12 rotate-12 place-items-center rounded-full bg-sun font-display text-lg font-bold text-ink shadow-[0_8px_16px_-8px_rgba(43,36,64,0.45)] ring-4 ring-white/60">
+        42
+      </span>
+      <div className="rotate-[-3deg] rounded-[24px] bg-white p-2.5 shadow-[0_18px_25px_-14px_rgba(43,36,64,0.45)]">
+        <div className="grid grid-cols-5 gap-1.5">
+          {letters.map((letter) => (
+            <span key={letter} className="grid h-7 place-items-center rounded-lg bg-grape font-display text-sm font-bold text-white">
+              {letter}
+            </span>
+          ))}
+          {rows.flatMap((row, r) =>
+            row.map((value, c) => {
+              const isMarked = marked.has(`${r},${c}`);
+              return (
+                <span
+                  key={`${r}-${c}`}
+                  className={clsx(
+                    'grid size-8 place-items-center rounded-lg font-display text-[11px] font-bold shadow-[inset_0_1px_3px_rgba(43,36,64,0.08)] sm:size-9',
+                    isMarked ? 'bg-mint text-white' : 'bg-[#FFF8EE] text-ink/70',
+                  )}
+                >
+                  {value}
+                </span>
+              );
+            }),
+          )}
+        </div>
       </div>
     </div>
   );

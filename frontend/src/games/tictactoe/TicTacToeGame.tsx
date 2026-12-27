@@ -154,7 +154,7 @@ export function TicTacToeGame({ snapshot, onAction }: GameComponentProps) {
                   'relative grid aspect-square place-items-center rounded-[24px] border-2 border-transparent bg-cream transition-all duration-200',
                   canPlay && 'cursor-pointer hover:-translate-y-0.5 hover:border-coral/30 hover:bg-coral-soft/45 active:translate-y-0',
                   !isMyTurn && !finished && 'cursor-default opacity-90',
-                  cell !== null && 'bg-[#FFF5E6]',
+                  cell !== null && 'bg-white/[0.04]',
                   lastMove === index && cell !== null && !finished && 'border-coral/35 bg-coral-soft/60',
                   isWinningCell && 'win-cell border-sun bg-sun-soft',
                   shake === index && 'animate-shake border-coral/50 bg-coral-soft',

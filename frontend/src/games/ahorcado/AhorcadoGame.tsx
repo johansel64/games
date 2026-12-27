@@ -36,7 +36,7 @@ export function AhorcadoGame(props: GameComponentProps) {
 }
 
 function HangmanDrawing({ mistakes }: { mistakes: number }) {
-  const stroke = '#2B2440';
+  const stroke = '#E2E8F0';
   return (
     <svg
       viewBox="0 0 220 230"
@@ -49,7 +49,7 @@ function HangmanDrawing({ mistakes }: { mistakes: number }) {
         <line x1="55" y1="212" x2="55" y2="24" />
         <line x1="55" y1="24" x2="155" y2="24" />
         <line x1="155" y1="24" x2="155" y2="48" />
-        {mistakes >= 1 && <circle cx="155" cy="70" r="22" fill="#FFF6E8" />}
+        {mistakes >= 1 && <circle cx="155" cy="70" r="22" fill="#243049" />}
         {mistakes >= 1 && (
           <>
             <circle cx="147" cy="66" r="2.6" fill={stroke} stroke="none" />

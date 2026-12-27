@@ -22,7 +22,7 @@ Resultado de la entrega: **sintaxis PHP correcta, TypeScript sin errores y build
 
 Cubren la API real contra PHP + MySQL, sin mocks:
 
-- Salud y catálogo (13 juegos, todos disponibles, sin Bingo).
+- Salud y catálogo (14 juegos, todos disponibles, incluido Bingo familiar y las seis categorías nuevas).
 - Validaciones de apodos/avatares/juegos y autenticación de invitados.
 - Creación de sala, preview público, unión, sala llena, apodo duplicado.
 - Permisos del anfitrión (iniciar, expulsar, cerrar, revancha, preguntas).
@@ -41,7 +41,7 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - **Palabras encadenadas**: turnos, validaciones (letra, diccionario, repetidas), cadena, tiempo agotado real (25 s), pérdida de vida, puntajes y abandono.
 - **`tests/checkers-engine.php`** (18 comprobaciones unitarias del motor de Damas): captura múltiple, cadena obligatoria con la misma ficha, coronación durante la cadena, captura obligatoria, reina en cuatro diagonales, victoria por bloqueo, tablas a las 80 jugadas sin captura y abandono.
 - **`tests/api-modes.ts`** (12 pruebas adicionales de juegos nuevos y modos):
-  - **Catálogo y permisos de modos**: 13 juegos disponibles, matriz de modos por juego, rechazo de modos no compatibles, ajustes solo en ¿Quién soy?.
+  - **Catálogo y permisos de modos**: 14 juegos disponibles, matriz de modos por juego, rechazo de modos no compatibles, ajustes solo en ¿Quién soy?.
   - **Ahorcado**: palabra oculta, turnos, letras inválidas/repetidas, 6 fallos compartidos, fin y revelado.
   - **Charadas**: opciones privadas del actor, palabra oculta, intento fallido, acierto 100/50, avance de ronda y rendición.
   - **Teléfono descompuesto**: cadena secreta de 5 pasos, validaciones de frase/dibujo, revelado final y reasignación del paso si sale el actor.
@@ -59,6 +59,14 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - Agregar/quitar IA en el lobby, permisos, sala llena, bloqueo de expulsión de la IA, bloqueo de modo distinto de individual y de cambio a juego sin IA.
   - Cambiar de juego con 4 jugadores: respeta mínimos/máximos (Tres en raya rechazado), conserva ids y permite ¿Quién soy?, Memoria y Teléfono descompuesto.
   - Cambiar de juego tras terminar una partida, bloqueo durante partida en curso y limpieza de modo/equipos al cambiar.
+- **`tests/api-bingo.ts`** (6 pruebas de integración de Bingo familiar):
+  - **Catálogo**: 14 juegos, Bingo en “Fiesta y reuniones”, categorías nuevas y 9 juegos con IA.
+  - **Lobby**: modalidades configurables solo por el anfitrión (mínimo una, orden canónico), rechazo de modalidades inválidas y de categorías ajenas, vista TV en lobby.
+  - **Partida completa**: cartones 5×5 válidos y distintos con centro libre, cartones ajenos nunca expuestos, permisos (invitado no sortea/pausa/avanza), BINGO inválido, marcas inválidas y toggle, sorteo sin repetidos, TV pública sin cartones, ganador de ronda, `next_round` conserva cartón y reinicia números/marcas, última modalidad finaliza con resultados y revancha.
+  - **Sorteo automático y pausa**: el polling avanza cada 4 s, la pausa detiene el sorteo y reanudar lo reprograma.
+  - **Reiniciar partida**: solo anfitrión, conserva modalidades, regenera cartones y limpia números, marcas, puntajes y pausa; TV refleja el reinicio.
+  - **Concurrencia**: 75 sorteos simultáneos sin duplicados y dos BINGO simultáneos con un único ganador y un único resultado ganador.
+- **`tests/bingo-engine.php`** (66 comprobaciones unitarias): cartones únicos por rangos B/I/N/G/O, centro libre, 8 jugadores, privacidad de cartones, marcado solo de números sorteados, sorteo manual/automático sin repetidos, pausa/reanudación, agotamiento del bombo (75), validación de las 5 modalidades, rondas múltiples, historial, empate, `next_round`, salida de jugador y reasignación del anfitrión.
 - **`tests/bot-engines.php`** (60 comprobaciones unitarias de IA): estrategia de los 9 motores compatibles y sus niveles de dificultad (normalización de dificultad; Tres en raya bloquea, gana, abre por el centro en difícil y elige casilla libre en fácil; Cuatro en línea bloquea/remata y elige columna legal en fácil; Damas prioriza captura en normal/difícil; RPS guarda historial y elige opción válida en difícil; Memoria recuerda cartas vistas, empareja en difícil y voltea carta legal en fácil; Adivina quién completa partidas en normal y difícil y devuelve acción válida en fácil; Palabras encadenadas valida palabras en normal/difícil/fácil; Ahorcado propone letras no probadas en normal/difícil/fácil; Trivia responde opciones válidas en los tres niveles).
 
 ### Preparar el entorno de pruebas
@@ -101,9 +109,9 @@ Cubren la API real contra PHP + MySQL, sin mocks:
    bun run test:api
    ```
 
-Duración aproximada: ~145 s (incluye esperas reales de temporizadores de trivia, palabras encadenadas, memoria, charadas y liga).
+Duración aproximada: ~200 s (incluye esperas reales de temporizadores de trivia, palabras encadenadas, memoria, charadas, liga, sorteo automático y concurrencia de Bingo).
 
-**Resultado de la entrega: 35/35 pruebas de API aprobadas + 163/163 comprobaciones unitarias PHP (18 Damas + 85 motores nuevos + 60 IA).** (`bun run test:api` ejecuta las 11 pruebas base, las 4 de la etapa anterior, las 12 de juegos nuevos y modos, las 8 de IA y cambio de juego, y las tres suites unitarias PHP).
+**Resultado de la entrega (etapa 8): 41/41 pruebas de API aprobadas + 229/229 comprobaciones unitarias PHP (18 Damas + 85 motores nuevos + 60 IA + 66 Bingo).** (`bun run test:api` ejecuta las 11 pruebas base, las 4 de la etapa anterior, las 12 de juegos nuevos y modos, las 8 de IA y cambio de juego, las 6 de Bingo, y las cuatro suites unitarias PHP).
 
 ---
 
@@ -138,9 +146,10 @@ Archivos:
 | `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla "Te quedaste fuera de la sala", cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
 | `tests/e2e-modes.ts` | **Ahorcado por equipos** (modo en lobby, asignación, marcador, teclado, empate y revancha); **Charadas** (elegir, actuar, fallo y acierto); **Teléfono descompuesto** (frase inicial, dibujo real en canvas, interpretación, segundo dibujo, cadena revelada de 5 pasos y barra inline sin overlay); **¿Quién soy?** (categoría Trabajos, preguntas, candidato único, acusación y 100 puntos); **Torneo** con 4 jugadores (llave visible, aviso de espectador, avance automático hasta campeón y “Jugar otro torneo”); **Liga** (playlist editable, fin del juego 1, tabla intermedia, “Siguiente juego: Charadas” y juego 2 activo). |
 | `tests/e2e-bot-change.ts` | **Jugar solo contra la IA** en Tres en raya desde el modal de creación (checkbox, selección de dificultad “Difícil”, lobby con IA y cambio de dificultad a “Fácil”, partida completa con respuestas automáticas del bot, resultados con insignia “IA · Fácil” y botón “Cambiar de juego”); **cambio de juego desde resultados** a Cuatro en línea conservando la IA; **agregar/quitar IA** en el lobby de Ahorcado con selector de dificultad; **cambio de juego con 4 jugadores** desde Trivia a Memoria, verificando que el modal agrupa compatibles y no disponibles, que los juegos incompatibles quedan deshabilitados y que los 4 jugadores se conservan. |
-| `tests/e2e-delight.ts` | **Catálogo**: filtro “Con IA” (9 juegos) y toggle de vuelta a 13, “Sorpréndeme” abre la creación con juego preseleccionado y comprobación sin scroll horizontal en móvil. **Cómo jugar**: modal con objetivo y controles del juego, cierre con “Entendido”. **Atajos de teclado reales**: tecla 5 en Tres en raya contra la IA (centro), tecla 1 en Piedra, papel o tijera (elige piedra y se revela) y tecla 4 en Cuatro en línea (ficha en columna 4). |
+| `tests/e2e-delight.ts` | **Catálogo**: filtro “Con IA” (9 juegos) y toggle de vuelta a 14, “Sorpréndeme” abre la creación con juego preseleccionado y comprobación sin scroll horizontal en móvil. **Cómo jugar**: modal con objetivo y controles del juego, cierre con “Entendido”. **Atajos de teclado reales**: tecla 5 en Tres en raya contra la IA (centro), tecla 1 en Piedra, papel o tijera (elige piedra y se revela) y tecla 4 en Cuatro en línea (ficha en columna 4). |
+| `tests/e2e-bingo.ts` | **Rediseño y perfil**: 14 juegos, home sin scroll horizontal en móvil, sección de recientes vacía sin historial, modal de perfil local (apodo + avatar) y juegos recientes reales tras crear la sala. **Bingo**: modalidades en el lobby, ingreso móvil por enlace, sorteo manual, automático y pausa sincronizados, aviso al tocar un número no sorteado, toggle de marcas, BINGO inválido y válido, Modo TV en otra pestaña (último número, tablero, jugadores, ganadores y sin cartones), cambio de ronda conservando el cartón, fin de partida con resultados y cierre. |
 
-**Resultado de la entrega:** los 8 archivos E2E pasaron sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429).
+**Resultado de la entrega (etapa 8):** los 9 archivos E2E pasaron en local contra `bun run dev` sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429). Capturas de escritorio y móvil revisadas en `SHOTS_DIR`.
 
 ### Prueba del artefacto de producción
 
@@ -156,13 +165,15 @@ hostinger-sim/
 
 Se sirvió con PHP en el puerto 8002 y se ejecutaron los 4 archivos E2E con `APP_URL=http://127.0.0.1:8002`: **todos pasaron**. También se verificó `/api/health`, la carga de una ruta SPA directa (`/sala/CODIGO`) y la descarga del bundle JS.
 
-GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (35 pruebas de API + 163 comprobaciones unitarias PHP) contra un servicio MySQL 8.4.
+GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (41 pruebas de API + 229 comprobaciones unitarias PHP) contra un servicio MySQL 8.4.
 
 > La prueba con `router-sim.php` reproduce el comportamiento de `.htaccess`; no sustituye una verificación final en el hosting real una vez publicado el dominio.
 
 ---
 
-## 3.b Verificación en producción (Hostinger)
+## 3.b Verificación en producción (Hostinger) — etapa 7 publicada
+
+> Esta sección corresponde al último despliegue publicado (build de `main` `2db707b`, commit `37fdeb7` en `production`, 13 juegos sin Bingo). La etapa 8 (rediseño oscuro + Bingo) está verificada en local y **pendiente de decisión/despliegue** por la política de Hostinger descrita en `docs/DESPLIEGUE-HOSTINGER.md`.
 
 Sitio: **https://cuddly-ghostwhite-deer-47.hostingersite.com**  
 Repositorio: `johansel64/games` · rama desplegada automáticamente: `production` · base: `u690046906_gamehub`.
@@ -205,6 +216,8 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 - Crear una sala marcando “Jugar solo contra la IA” y elegir una dificultad; comprobar que la IA responde en su turno y que el nivel se puede cambiar desde el lobby.
 - Terminar una partida y usar “Cambiar de juego” conservando a los jugadores; comprobar que los compatibles aparecen primero y que con 4 jugadores los duelos de 2 quedan deshabilitados.
 - Probar el filtro “Con IA”, el botón “Sorpréndeme”, el modal “Cómo jugar” y los atajos de teclado (1–9, 1–7, 1–3, A–D y letras del ahorcado).
+- Guardar un perfil local desde la home, crear una sala y comprobar que el juego aparece en “Tus juegos recientes” al volver a la home (y que sin historial no se muestran datos inventados).
+- En Bingo: configurar varias modalidades en el lobby, jugar una partida entre dos dispositivos, comprobar pausa/reanudar, automático, intento de marcar un número no sorteado, BINGO inválido y válido, cambio de ronda, Modo TV en otra pestaña con pantalla completa y “Reiniciar partida” desde Opciones (con confirmación).
 - Comprobar que el título de la pestaña cambia a “¡Tu turno!” y que suena el aviso al volver el turno, y que en Damas se puede deseleccionar una ficha tocándola de nuevo.
 - Comprobar que cerrar la pestaña y volver a abrir el enlace permite reconectarse mientras la sala siga activa.
 - Confirmar en hPanel que `gamehub-config.php` no es accesible por URL y que `debug` está en `false`.
@@ -215,9 +228,10 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 
 | Comprobación | Resultado |
 |---|---|
-| `bun run check` (lint PHP + TypeScript + build Vite) | Aprobado |
-| `bun run test:api` contra `gamehub_test` | **35/35 API + 18/18 unitarias de Damas + 85/85 unitarias de motores nuevos + 60/60 unitarias de IA** |
-| `tests/e2e-home-join.ts` | Aprobado |
+| `bun run check` (lint PHP + TypeScript + build Vite) | Aprobado (45 archivos PHP, TypeScript y build) |
+| `bun run test:api` contra `gamehub_test` | **41/41 API (incluye 6 de Bingo) + 229/229 unitarias PHP (18 Damas + 85 motores nuevos + 60 IA + 66 Bingo)** |
+| `bun run test:e2e` (9 archivos) | Aprobado en local (incluye `e2e-bingo.ts` con escritorio + móvil + Modo TV) |
+| `tests/e2e-home-join.ts` | Aprobado (categorías nuevas y 14 juegos) |
 | `tests/e2e-tictactoe.ts` | Aprobado |
 | `tests/e2e-other-games.ts` (4 juegos) | Aprobado |
 | `tests/e2e-new-games.ts` (Damas, Adivina quién, Dibuja y adivina, Palabras encadenadas) | Aprobado |
@@ -225,7 +239,8 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | `tests/e2e-modes.ts` (4 juegos nuevos + equipos, torneo y liga) | Aprobado |
 | `tests/e2e-bot-change.ts` (IA, dificultad, jugar solo, cambio de juego con 2 y 4 jugadores) | Aprobado |
 | `tests/e2e-delight.ts` (filtro Con IA, Sorpréndeme, modal Cómo jugar y atajos de teclado en 3 juegos) | Aprobado |
-| E2E contra carpeta de producción `hostinger/public_html` servida en local (`:8002`) | Aprobado (versión anterior; el artefacto actual se validó en el sitio real) |
-| Revisión visual de capturas escritorio/móvil | Revisada y ajustada (tarjetas de jugador en móvil, tableros sin solapar la barra de reacciones, canvas compacto, modal y lobby) |
-| Publicación en Hostinger real (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado** — https://cuddly-ghostwhite-deer-47.hostingersite.com |
-| API + E2E contra el sitio real de Hostinger (versión con 13 juegos, modos, IA con dificultad, cambio de juego y mejoras de diseño/jugabilidad) | **Aprobado** (35/35 API, 163/163 unitarias PHP y 8/8 suites E2E) |
+| `tests/e2e-bingo.ts` (perfil local, recientes, Bingo completo, TV) | Aprobado en escritorio + móvil |
+| Revisión visual de capturas escritorio/móvil etapa 8 | Revisada y ajustada (hero móvil sin solapes, cabecera compacta, lobby sin textos duplicados, Bingo, TV, resultados y juegos existentes) |
+| Publicación en Hostinger real de la etapa 7 (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado históricamente** — https://cuddly-ghostwhite-deer-47.hostingersite.com (build de `2db707b`, commit `37fdeb7`) |
+| API + E2E contra el sitio real de Hostinger de la etapa 7 (13 juegos, sin Bingo) | **Aprobado históricamente** (35/35 API, 163/163 unitarias PHP y 8/8 suites E2E) |
+| Publicación de la etapa 8 (rediseño + Bingo) en Hostinger | **Pendiente de decisión:** la política documentada prohíbe Bingo incluso sin apuestas. Alternativas y pasos en `docs/DESPLIEGUE-HOSTINGER.md` |

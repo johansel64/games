@@ -83,7 +83,7 @@ export function GameHelpModal({ open, snapshot, onClose }: GameHelpModalProps) {
                 <p className="mt-1.5 text-sm font-bold leading-relaxed text-ink/80">{help.controls}</p>
               </div>
               <div className="rounded-[22px] bg-sun-soft/65 p-4">
-                <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#8A5C00]">
+                <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-sun-dark">
                   <Trophy className="size-4" aria-hidden />
                   Puntuación
                 </p>

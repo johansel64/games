@@ -16,6 +16,7 @@ import {
 import { api, ApiError } from '../lib/api';
 import { getGameTheme } from '../lib/games';
 import { loadProfile, saveProfile } from '../lib/profile';
+import { pushRecentGame } from '../lib/recent';
 import { useSound } from '../contexts/SoundContext';
 import type { AvatarKey, RoomPreview } from '../types';
 import { Logo } from '../components/Logo';
@@ -188,6 +189,7 @@ function JoinRoomByCode({ rawCode }: { rawCode: string }) {
     try {
       const data = await api.joinRoom(code, { nickname: clean, avatar });
       saveProfile({ nickname: clean, avatar });
+      if (preview) pushRecentGame(preview.game.slug);
       play('start');
       navigate(`/sala/${data.code}`, { replace: true });
     } catch (err) {
@@ -270,10 +272,12 @@ function JoinRoomByCode({ rawCode }: { rawCode: string }) {
       <div className="card overflow-hidden">
         <div className="relative h-36 sm:h-40">
           <GameArt slug={preview.game.slug} theme={preview.game.theme} />
-          <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-2">
-            <span className={clsx('pill shadow-sm backdrop-blur-sm', theme.chip)}>{preview.game.category}</span>
-            <span className="pill bg-white/90 text-ink shadow-sm">
-              <Users className="size-3.5" aria-hidden />
+          <div className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-1.5 sm:inset-x-4">
+            <span className={clsx('pill max-w-[58%] truncate whitespace-nowrap px-2.5 py-0.5 text-[9px] shadow-sm backdrop-blur-sm sm:text-[11px]', theme.chip)}>
+              {preview.game.category}
+            </span>
+            <span className="pill whitespace-nowrap bg-white/90 px-2.5 py-0.5 text-[9px] text-ink shadow-sm sm:text-[11px]">
+              <Users className="size-3" aria-hidden />
               {preview.players_count} de {preview.max_players} jugadores
             </span>
           </div>

@@ -12,6 +12,7 @@ import { AhorcadoGame } from './ahorcado/AhorcadoGame';
 import { CharadesGame } from './charades/CharadesGame';
 import { TelephoneGame } from './telephone/TelephoneGame';
 import { WhoAmIGame } from './whoami/WhoAmIGame';
+import { BingoGame } from './bingo/BingoGame';
 
 export function GameStage(props: GameComponentProps) {
   switch (props.snapshot.room.game.slug) {
@@ -41,6 +42,8 @@ export function GameStage(props: GameComponentProps) {
       return <TelephoneGame {...props} />;
     case 'quien-soy':
       return <WhoAmIGame {...props} />;
+    case 'bingo-familiar':
+      return <BingoGame {...props} />;
     default:
       return (
         <div className="card mx-auto max-w-lg p-8 text-center">

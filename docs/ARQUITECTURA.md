@@ -47,13 +47,14 @@ backend/
 │   │   ├── TriviaEngine.php + TriviaQuestionBank.php
 │   │   ├── MemoryEngine.php, CheckersEngine.php, GuessWhoEngine.php
 │   │   ├── DrawGuessEngine.php, WordChainEngine.php
-│   │   └── HangmanEngine.php, CharadesEngine.php, TelephoneEngine.php, WhoAmIEngine.php
+│   │   ├── HangmanEngine.php, CharadesEngine.php, TelephoneEngine.php, WhoAmIEngine.php
+│   │   └── BingoEngine.php     Bingo familiar (cartones, sorteo, marcado y validación)
 │   ├── Http/               Request, Router, Response (JSON consistente)
 │   └── Support/            Constants, Validator, RateLimiter, Dates
 ├── config/                 config.example.php, config.test.example.php (locales ignorados)
 └── database/
-    ├── schema.sql          Esquema completo + catálogo de 13 juegos
-    └── migrations/         SQL incremental para bases ya creadas (p. ej. 20261224_modes.sql)
+    ├── schema.sql          Esquema completo + catálogo de 14 juegos
+    └── migrations/         SQL incremental para bases ya creadas (20261224_modes.sql, 20261227_bingo_categorias.sql)
 ```
 
 ### Flujo de una petición
@@ -134,12 +135,13 @@ Estados de `rooms.status`: `lobby → playing → finished → (lobby | playing 
 | Charadas | ✓ | ✓ | — | ✓ |
 | Teléfono descompuesto | ✓ | — | — | — |
 | ¿Quién soy? | ✓ | ✓ | — | ✓ |
+| Bingo familiar | ✓ | — | — | — |
 
 - **Individual**: una sola sesión para todos los jugadores activos; comportamiento histórico.
 - **Por equipos (`teams`)**: dos equipos (`Equipo Coral` = 1, `Equipo Azul` = 2). Al activar el modo se reparten los jugadores activos alternando por orden de ingreso; los nuevos integrantes van al equipo con menos jugadores y el anfitrión puede mover a cualquiera con `POST /team`. El snapshot calcula `mode.teams[].score` sumando los `scores` individuales de la sesión (o de los resultados). En el panel de resultados se declara el equipo ganador o empate.
 - **Torneo (`tournament`)**: llaves de 4 u 8 jugadores guardadas en `rooms.mode_config` (`matches` con `p1`, `p2`, `winner`, `session_id`, `round`, `round_name`, `next_match`, `next_slot`, más `current`, `champion` y `last_result`). Cada partido crea una sesión solo con los 2 jugadores de la llave; el resto son espectadores (la API rechaza sus acciones y el frontend muestra aviso e inhabilita el tablero). Al terminar un partido, `GameService::persistState` llama a la resolución del modo: guarda el ganador, propaga el avance, crea automáticamente la sesión siguiente y, en la final, marca al campeón y deja la sala `finished`. Un empate repite el partido con nueva sesión; si un jugador salió, su rival avanza por walkover. Para permitir 4 u 8 participantes en juegos de 2, la capacidad de la sala en modo torneo es 8.
 - **Liga “Todos contra todos” (`league`)**: `mode_config` guarda `playlist` (2–4 slugs compatibles, con el juego base primero), `index`, `session_ids`, `standings` y `champion_player_ids`. Cada juego de la liga es una sesión independiente (con su propio `game_id`) y la sala muestra en `room.game` el juego de la sesión actual. Al finalizar cada juego se reparten puntos por posición [10, 8, 6, 5, 4, 3, 2, 1], se actualiza la tabla y la sala queda `finished` con `mode.next_game`; el anfitrión avanza con `POST /league/next`, que crea la siguiente sesión con todos los jugadores activos (validando mínimos/máximos). Al terminar el último juego se calculan los campeones (puede haber empate) y la revancha inicia una liga nueva desde cero.
-- **Ajustes**: `rooms.settings` guarda `category` (`animales|trabajos|anime|personas`) para ¿Quién soy? y, si hay IA, `bot_player_id` y `bot_difficulty` (`easy|normal|hard`); editables por el anfitrión en el lobby.
+- **Ajustes**: `rooms.settings` guarda `category` (`animales|trabajos|anime|personas`) para ¿Quién soy?, `bingo_modalities` (lista no vacía y orden canónico de modalidades de Bingo) y, si hay IA, `bot_player_id` y `bot_difficulty` (`easy|normal|hard`); editables por el anfitrión en el lobby.
 - La resolución de modos ocurre en la misma transacción que finaliza la sesión (`GameService`), por lo que acciones, temporizadores y salidas avanzan el torneo/liga de forma consistente. `RoomService` expone `setMode`, `setTeam`, `updateSettings` y `leagueNext`, y `GameService::resolveTournamentIfNeeded` cubre el avance tras salidas.
 
 ## 5. Comunicación multijugador y sincronización
@@ -152,7 +154,7 @@ Estados de `rooms.status`: `lobby → playing → finished → (lobby | playing 
 - `players`: jugadores activos con presencia (`online`), rol, `team`, `is_bot` y si eres tú.
 - `viewer`: id de jugador y si es anfitrión.
 - `mode`: tipo de modo, capacidades (`min_players`, `max_players`), `has_bot`, `bot_difficulty`, si se puede iniciar/revancha y motivo, `supported_modes`, equipos con puntaje, playlist e índice de liga, tabla de posiciones, llaves de torneo, campeones, `last_result` y categorías de ¿Quién soy?.
-- `settings`: ajustes de la sala (`bot_player_id` y `bot_difficulty` si hay IA, `category` de ¿Quién soy?).
+- `settings`: ajustes de la sala (`bot_player_id` y `bot_difficulty` si hay IA, `category` de ¿Quién soy?, `bingo_modalities` de Bingo).
 - `session`: número de partida, versión, estado **saneado para el espectador**.
 - `results`: solo si la partida terminó.
 - `custom_questions`: preguntas de trivia (el índice correcto solo se envía al anfitrión).
@@ -230,6 +232,7 @@ botAction(array $state, int $botPlayerId, int $nowMs, string $difficulty = 'norm
 | Charadas | 2–8 | `choosing` 15 s → `acting` 60 s → `reveal` 5 s → … → `finished` (mín. jugadores, máx. 5 rondas) | Palabra y opciones solo para quien actúa; adivinadores ven guiones | +100 al que acierta, +50 a quien actúa |
 | Teléfono descompuesto | 3–8 | `collecting` con pasos alternos frase/dibujo (45 s / 60 s) → `finished` (5, 7 o 9 pasos) | Cadena completa: cada actor solo ve el paso anterior; se revela todo al final | Sin puntaje; resultado coral (todos empate) |
 | ¿Quién soy? | 2–8 | `playing` (180 s globales) → `finished` | Personaje propio, secretos ajenos hasta acusar, historial y candidatos propios | 100, 80, 65, 50, 40, 30, 25, 20 por orden de acierto |
+| Bingo familiar | 2–8 | `playing → (round_finished → playing)* → finished` (una ronda por modalidad; sorteo manual o automático cada 4 s) | Cartones ajenos y marcas privadas; el patrón se valida contra números cantados | +1 por ronda ganada |
 
 Detalles importantes:
 
@@ -244,6 +247,7 @@ Detalles importantes:
 - **Charadas**: banco de 71 charadas con categoría (Acciones, Animales, Oficios, Objetos, Fantasía). Quien actúa elige una de 3 opciones (las otras personas no las ven), actúa y los demás escriben su intento; solo el primer acierto puntúa. Si el actor sale durante `choosing`/`acting`, se reinicia la ronda con el siguiente jugador.
 - **Teléfono descompuesto**: `total_steps` es impar (5 para 3–5 jugadores, 7 para 6–7, 9 para 8) para empezar y terminar con frase. El estado guarda `entries` en el servidor pero `sanitizeState` solo entrega `previous_entry` al actor actual y todas las entradas al finalizar; el polling intermedio es ligero. Los pasos vencidos se completan solos (frase “Un pingüino patinando” al inicio, “No se entendió el dibujo” en interpretaciones y dibujo vacío). Si sale el actor actual, el siguiente asume el paso.
 - **¿Quién soy?**: cuatro categorías con combinaciones de atributos únicas: Animales (24 personajes, 15 preguntas), Trabajos (24, 18), Anime (24 personajes originales sin personajes con copyright, 17) y Personas (35 figuras históricas/contemporáneas, 17). Cada jugador recibe un secreto distinto que no ve; `sanitizeState` envía `others_secrets` (personajes de los demás), `questions`, `characters`, el historial propio y `candidates` calculado por el servidor a partir de las respuestas. Acusar mal bloquea 6 s; acertar asigna puntos por orden y termina la partida cuando todos aciertan o vence el tiempo.
+- **Bingo familiar**: `BingoEngine` genera cartones 5×5 únicos por jugador (columnas B 1-15, I 16-30, N 31-45, G 46-60, O 61-75, centro LIBRE y centro `null`), con 24 números únicos por cartón. El anfitrión sortea números 1–75 sin repetir (`draw`), puede activar sorteo automático (`auto`, cada 4 s mediante `needsAdvance`/`advance` del polling) y pausar/reanudar (`pause`). Cada jugador marca o desmarca (`mark`) solo números ya sorteados. `bingo` no confía en las marcas del cliente: comprueba el patrón de la modalidad actual (línea horizontal, vertical, diagonal, cuatro esquinas o cartón lleno) contra los números cantados y el centro libre; si falta responde `409 INVALID_BINGO`. Al ganar una ronda intermedia el estado pasa a `round_finished` y el anfitrión avanza con `next_round` (reinicia números y marcas, conserva cartón y puntajes); en la última ronda la partida termina con `finished`, se guardan resultados (score = rondas ganadas) y la revancha/`restart` crea una sesión nueva. `sanitizeState` solo entrega `your_card`, `your_marks`, números cantados, estado público y marcador. La vista pública `GET /rooms/{code}/tv` expone solo datos públicos para el Modo TV sin cartones ni marcas.
 - **Temporizadores**: los plazos son marcas UTC en milisegundos; el cliente calcula la cuenta atrás con el desfase `server_time - Date.now()` del snapshot. Cuando un plazo vence, el siguiente sondeo (de cualquier miembro) ejecuta `advanceTimersIfNeeded` dentro de una transacción y persiste el nuevo estado; si termina la partida, guarda resultados.
 - **Resultados**: al finalizar se insertan filas en `game_results` con posición, puntaje, resultado (`win/draw/loss`) y detalles; el snapshot los devuelve ordenados.
 
@@ -259,7 +263,7 @@ Detalles importantes:
 
 No se necesita tocar salas, autenticación, polling, reacciones ni permisos.
 
-> **Bingo**: no existe motor, tabla, endpoint ni dato de catálogo de Bingo en este repositorio/despliegue. La política de Hostinger prohíbe el bingo y los juegos tipo casino en todos sus planes (incluso sin apuestas), por lo que se excluye del sitio publicado. La arquitectura sigue siendo modular para añadirlo solo en un alojamiento autorizado, sin modificar el núcleo.
+> **Bingo y Hostinger**: Bingo familiar recreativo (sin apuestas ni premios) está implementado desde la etapa 8 sin tablas nuevas: reutiliza `game_sessions.state`, `game_moves`, `game_results` y `rooms.settings`, y solo agrega la fila del catálogo con la migración `20261227_bingo_categorias.sql`. La política de Hostinger documentada al inicio del proyecto prohíbe el bingo en todos sus planes incluso sin apuestas; por eso, antes de publicarlo allí debe revisarse la política vigente. Si no se permite, la fila `bingo-familiar` puede quedar en `coming_soon` en producción (el catálogo, las rutas de creación y el frontend lo ocultan sin cambios de código) o desplegar Bingo en un VPS/alojamiento autorizado.
 
 ## 7. Base de datos
 
@@ -288,12 +292,14 @@ Relaciones principales:
 ## 8. Frontend
 
 - **Vite + React 19 + TypeScript estricto**; Tailwind CSS 4 con tokens en `src/index.css` (colores, fuentes, sombras, animaciones).
-- **Rutas**: `/` (inicio), `/unirse` y `/unirse/:code` (entrada), `/sala/:code` (sala), `*` (404).
+- **Rutas**: `/` (inicio), `/unirse` y `/unirse/:code` (entrada), `/sala/:code` (sala), `/tv/:code` (Modo TV público de Bingo, sin sesión) y `*` (404).
 - **`useRoomState(code, onReactions)`**: concentra carga inicial, sondeo, reintentos, desfase de reloj, deduplicación de reacciones y protección contra respuestas obsoletas.
 - **`RoomPage`**: alterna lobby / juego / resultados; ejecuta mutaciones con bloqueo para evitar dobles clics; gestiona confirmaciones, menú del anfitrión (oculta “Reiniciar” en torneo y liga), reacciones flotantes y sonidos. En `telefono-descompuesto` no se abre el overlay estándar de resultados: el componente revela la cadena y `RoomPage` muestra una barra inline con revancha/volver a la sala. Añade un fondo ambiental con los colores del juego activo y una cabecera con su icono; reproduce `start` al pasar de lobby/fin a partida para todos, `turn` cuando el turno vuelve al espectador (si hay `turn_player_id`) y mantiene el título de la pestaña (`¡Tu turno!`, `En partida`, `Resultados`, `Sala de espera`) restaurándolo al salir.
+- **Rediseño oscuro (etapa 8)**: tokens Tailwind redefinidos en `index.css` (fondo `#11131D`, superficie `#1D2232`, violeta `#8B5CF6`, cian `#22D3EE`, ámbar `#F59E0B`), overrides globales para superficies claras heredadas y `.game-art` con paleta clara aislada para portadas. `HomePage` integra `HomeHeader` (perfil local y crear sala), `Hero`, `HomeCatalog` con seis categorías, `HomeRecent` (slugs reales en `localStorage`), `HowItWorks`, `CtaBand`, `HomeFooter` y `ProfileModal` (apodo/avatar locales, sin cuentas ni estadísticas ficticias).
 - **Catálogo (`HomeCatalog`)**: filtros por categoría combinables con el interruptor “Con IA” (contador de juegos compatibles), botón “Sorpréndeme” que abre la creación con un juego aleatorio del filtro activo, estados vacíos con opción de limpiar filtros y skeletons de carga.
 - **Ayuda y atajos**: `RoomTopBar` muestra “Cómo jugar” (icono `?` en móvil) que abre `GameHelpModal`; el contenido por slug vive en `lib/gameHelp.ts` (objetivo, pasos, controles, puntuación y consejo) y el modal indica juego, categoría, jugadores y si hay IA con su dificultad. `useGameKeys` registra atajos de teclado ignorando modificadores, repeticiones, campos de texto y diálogos abiertos; los juegos usan `aria-keyshortcuts` y el componente `Kbd` para mostrar las teclas disponibles (1–9 en Tres en raya, 1–7 en Cuatro en línea, 1–3 en RPS, A–D/1–4 en Trivia y letras físicas en Ahorcado).
-- **`ModePanel`**: en el lobby permite al anfitrión elegir modo, gestionar equipos, editar la playlist de liga y elegir la categoría de ¿Quién soy?; los invitados ven la configuración en solo lectura. Si hay IA solo deja activo el modo individual.
+- **`ModePanel`**: en el lobby permite al anfitrión elegir modo, gestionar equipos, editar la playlist de liga, elegir la categoría de ¿Quién soy? y configurar las modalidades de Bingo (al menos una; se muestra el orden de ronda); los invitados ven la configuración en solo lectura. Si hay IA solo deja activo el modo individual.
+- **Bingo (`games/bingo/BingoGame.tsx`)**: muestra ronda/modalidad, controles del anfitrión (sacar número, automático, pausar/reanudar, finalizar con confirmación y “Reiniciar partida” desde el menú de sala con confirmación), último número, historial, tablero 1–75, cartón personal 5×5 táctil con toggle, botón ¡BINGO!, jugadores y ganadores de ronda. `BingoTvPage` (`/tv/:code`) consulta `/rooms/{code}/tv` cada ~1,1 s y ofrece pantalla completa; el resto de integrantes de la sala usa el enlace “Modo TV”.
 - **IA en la interfaz**: `CreateRoomModal` ofrece “Jugar solo contra la IA” y la elección de dificultad (Fácil/Normal/Difícil) en juegos compatibles; el lobby permite agregar/quitar la IA, cambiar su dificultad (solo anfitrión), marca al jugador con insignia “IA · Nivel …” y oculta su expulsión. Las tarjetas de juego muestran “Con IA” cuando aplica y los resultados indican la dificultad usada.
 - **`ChangeGameModal`**: permite al anfitrión cambiar de juego desde el lobby, el menú de opciones o los resultados; conserva los jugadores, muestra primero los juegos compatibles y agrupa los no disponibles con su motivo (cantidad actual o sin IA si la sala tiene bot).
 - **`ModePanels`**: `TeamScoreBar` (marcador por equipos), `TournamentPanel` (llave con partidos, ganadores, walkovers y aviso de espectador) y `LeaguePanel` (progreso de playlist y tabla de posiciones).
@@ -310,3 +316,4 @@ Relaciones principales:
 - Las salas expiran de forma perezosa; no hay cron en Hostinger. Una sala expirada responde `410 ROOM_CLOSED` aunque todavía no se haya borrado.
 - Los resultados no se muestran en un historial permanente fuera de la sala; al cerrar/expirar la sala se eliminan.
 - La limpieza de invitados huérfanos se ejecuta solo al crear salas.
+- **Bingo en Hostinger**: el juego está implementado y probado, pero la política de Hostinger documentada al inicio prohíbe el bingo incluso sin apuestas. Es una limitación del alojamiento, no técnica; si no se obtiene autorización, mantener `bingo-familiar` en `coming_soon` en producción o desplegarlo en un VPS/alojamiento permitido. El modo TV no añade WebSockets ni servicios de pago: usa polling público cada ~1,1 s.

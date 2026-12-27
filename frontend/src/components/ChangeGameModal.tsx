@@ -57,7 +57,7 @@ export function ChangeGameModal({ open, snapshot, pending, onClose, onSelect }: 
     if (hasBot && !game.supports_bot) return { ok: false, reason: 'Sin modo IA' };
     if (activeCount < game.min_players) {
       const missing = game.min_players - activeCount;
-      return { ok: false, reason: `Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'}` };
+      return { ok: false, reason: `Falta${missing === 1 ? '' : 'n'} ${missing} ${missing === 1 ? 'jugador' : 'jugadores'}` };
     }
     if (activeCount > game.max_players) {
       return { ok: false, reason: `Máximo ${game.max_players} jugadores` };

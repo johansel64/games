@@ -171,21 +171,22 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Catálogo de juegos. Los juegos "coming_soon" se muestran en la página principal
--- sin botón de inicio. Bingo no forma parte del despliegue en Hostinger.
+-- sin botón de inicio. Bingo familiar es un juego recreativo sin apuestas.
 INSERT INTO games (slug, name, description, category, min_players, max_players, status, icon, theme, sort_order) VALUES
-  ('tres-en-raya', 'Tres en raya', 'El clásico duelo de X y O. Tres en línea y a celebrar.', 'Duelos', 2, 2, 'available', 'grid-3x3', 'coral', 1),
-  ('cuatro-en-linea', 'Cuatro en línea', 'Suelta tus fichas, conecta cuatro y gana la partida.', 'Duelos', 2, 2, 'available', 'columns-3', 'sun', 2),
-  ('memoria', 'Memoria', 'Encuentra las parejas escondidas y suma más que nadie.', 'Ingenio', 2, 4, 'available', 'layout-grid', 'mint', 3),
-  ('piedra-papel-tijera', 'Piedra, papel o tijera', 'Todos eligen a la vez. El que más rondas gane, celebra.', 'En grupo', 2, 6, 'available', 'hand', 'sky', 4),
-  ('trivia-familiar', 'Trivia familiar', 'Preguntas divertidas, respuestas rápidas y puntos para compartir.', 'En grupo', 2, 8, 'available', 'brain', 'grape', 5),
-  ('dibuja-y-adivina', 'Dibuja y adivina', 'Dibuja una palabra y adivina las de los demás. Risas garantizadas.', 'Creativos', 2, 8, 'available', 'pencil', 'rose', 6),
-  ('adivina-quien', 'Adivina quién', 'Haz preguntas, descarta personajes y descubre el secreto.', 'Deducción', 2, 2, 'available', 'search', 'sky', 7),
-  ('damas', 'Damas', 'Mueve, salta, come fichas y corona a tu reina.', 'Duelos', 2, 2, 'available', 'circle-dot', 'sun', 8),
-  ('palabras', 'Palabras encadenadas', 'Una palabra lleva a la otra. ¿Quién se queda sin ideas?', 'Ingenio', 2, 6, 'available', 'spell-check', 'grape', 9),
-  ('quien-soy', '¿Quién soy?', 'Pregunta, descarta y descubre tu personaje secreto.', 'Deducción', 2, 8, 'available', 'user-round', 'grape', 10),
-  ('charadas', 'Charadas', 'Actúa sin hablar y adivina las palabras antes de que acabe el tiempo.', 'En grupo', 2, 8, 'available', 'drama', 'sun', 11),
-  ('telefono-descompuesto', 'Teléfono descompuesto', 'Una frase se vuelve dibujo y el dibujo otra frase. ¿Qué sale al final?', 'Creativos', 3, 8, 'available', 'phone', 'rose', 12),
-  ('ahorcado', 'Ahorcado', 'Descubre la palabra letra por letra antes de quedarte sin intentos.', 'Ingenio', 2, 6, 'available', 'puzzle', 'sky', 13)
+  ('tres-en-raya', 'Tres en raya', 'El clásico duelo de X y O. Tres en línea y a celebrar.', 'Competitivos', 2, 2, 'available', 'grid-3x3', 'coral', 1),
+  ('cuatro-en-linea', 'Cuatro en línea', 'Suelta tus fichas, conecta cuatro y gana la partida.', 'Competitivos', 2, 2, 'available', 'columns-3', 'sun', 2),
+  ('memoria', 'Memoria', 'Encuentra las parejas escondidas y suma más que nadie.', 'Familiares', 2, 4, 'available', 'layout-grid', 'mint', 3),
+  ('piedra-papel-tijera', 'Piedra, papel o tijera', 'Todos eligen a la vez. El que más rondas gane, celebra.', 'Familiares', 2, 6, 'available', 'hand', 'sky', 4),
+  ('trivia-familiar', 'Trivia familiar', 'Preguntas divertidas, respuestas rápidas y puntos para compartir.', 'Trivia y conocimiento', 2, 8, 'available', 'brain', 'grape', 5),
+  ('dibuja-y-adivina', 'Dibuja y adivina', 'Dibuja una palabra y adivina las de los demás. Risas garantizadas.', 'Fiesta y reuniones', 2, 8, 'available', 'pencil', 'rose', 6),
+  ('adivina-quien', 'Adivina quién', 'Haz preguntas, descarta personajes y descubre el secreto.', 'Estrategia', 2, 2, 'available', 'search', 'sky', 7),
+  ('damas', 'Damas', 'Mueve, salta, come fichas y corona a tu reina.', 'Estrategia', 2, 2, 'available', 'circle-dot', 'sun', 8),
+  ('palabras', 'Palabras encadenadas', 'Una palabra lleva a la otra. ¿Quién se queda sin ideas?', 'Palabras', 2, 6, 'available', 'spell-check', 'grape', 9),
+  ('quien-soy', '¿Quién soy?', 'Pregunta, descarta y descubre tu personaje secreto.', 'Fiesta y reuniones', 2, 8, 'available', 'user-round', 'grape', 10),
+  ('charadas', 'Charadas', 'Actúa sin hablar y adivina las palabras antes de que acabe el tiempo.', 'Fiesta y reuniones', 2, 8, 'available', 'drama', 'sun', 11),
+  ('telefono-descompuesto', 'Teléfono descompuesto', 'Una frase se vuelve dibujo y el dibujo otra frase. ¿Qué sale al final?', 'Fiesta y reuniones', 3, 8, 'available', 'phone', 'rose', 12),
+  ('ahorcado', 'Ahorcado', 'Descubre la palabra letra por letra antes de quedarte sin intentos.', 'Palabras', 2, 6, 'available', 'puzzle', 'sky', 13),
+  ('bingo-familiar', 'Bingo familiar', 'Canta números, marca tu cartón y grita ¡BINGO! en familia.', 'Fiesta y reuniones', 2, 8, 'available', 'ticket', 'grape', 14)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),
   description = VALUES(description),

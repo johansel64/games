@@ -146,6 +146,18 @@ export const GAME_HELP: Record<string, GameHelp> = {
     points: 'Sin puntuación: todos celebran la cadena resultante.',
     tip: 'Describe lo esencial de la frase o del dibujo sin complicarte.',
   },
+  'bingo-familiar': {
+    objective: 'Completa la modalidad de la ronda en tu cartón y canta ¡BINGO! antes que nadie.',
+    steps: [
+      'El anfitrión canta números del 1 al 75 (uno a uno o con sorteo automático) y puede pausar la partida.',
+      'Cada jugador tiene su propio cartón 5×5 con la casilla central LIBRE. Marca solo los números que ya hayan salido.',
+      'Cuando completes la modalidad de la ronda (línea, diagonal, esquinas o cartón lleno), pulsa ¡BINGO! para que el servidor lo valide.',
+      'El anfitrión puede pasar a la siguiente modalidad o finalizar. Gana quien más rondas consiga.',
+    ],
+    controls: 'Toca los números de tu cartón para marcarlos. El anfitrión usa «Sacar siguiente número», el sorteo automático y la pausa. El botón «Modo TV» abre una pantalla grande para compartir.',
+    points: 'Cada ronda ganada suma 1 punto. Se juega una ronda por cada modalidad seleccionada, en orden.',
+    tip: 'Escucha o mira el último número y su letra: el tablero de 75 casillas te indica cuáles ya salieron. Es un juego recreativo, sin apuestas ni premios.',
+  },
   'quien-soy': {
     objective: 'Descubre tu propio personaje secreto antes que nadie.',
     steps: [

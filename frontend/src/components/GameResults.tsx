@@ -415,10 +415,10 @@ export function GameResults({
                       className={clsx(
                         'pill shrink-0 px-2.5 py-1 text-[10px]',
                         result.outcome === 'win'
-                          ? 'bg-sun-soft text-[#8A5C00]'
+                          ? 'bg-sun-soft text-sun-dark'
                           : result.outcome === 'draw'
-                            ? 'bg-sky-soft text-[#0F6E8E]'
-                            : 'bg-ink/5 text-muted',
+                            ? 'bg-sky-soft text-sky-dark'
+                            : 'bg-white/[0.06] text-muted',
                       )}
                     >
                       {result.outcome === 'win' ? 'Ganó' : result.outcome === 'draw' ? 'Empate' : 'Participó'}

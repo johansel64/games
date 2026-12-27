@@ -26,7 +26,7 @@ export function AvatarPicker({ value, onChange, disabled }: AvatarPickerProps) {
             onClick={() => onChange(key)}
             className={`relative grid aspect-square place-items-center rounded-2xl text-2xl transition-all duration-200 disabled:cursor-not-allowed sm:text-[28px] ${info.bg} ${
               selected
-                ? `scale-105 opacity-100 ring-[3px] ring-offset-2 ring-offset-white ${info.ring}`
+                ? `scale-105 opacity-100 ring-[3px] ring-offset-2 ring-offset-surface ${info.ring}`
                 : 'opacity-75 hover:-translate-y-0.5 hover:opacity-100'
             }`}
           >

@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ArrowRight, Clock, Users } from 'lucide-react';
+import { ArrowRight, Clock, Sparkles, Users } from 'lucide-react';
 import type { Game } from '../types';
 import { getGameIcon, getGameTheme, playersLabel } from '../lib/games';
 import { GameArt } from './GameArt';
@@ -17,8 +17,8 @@ export function GameCard({ game, onPlay }: GameCardProps) {
   return (
     <article
       className={clsx(
-        'group relative flex flex-col overflow-hidden rounded-[30px] border border-ink/[0.06] bg-white shadow-card transition-all duration-300',
-        !dimmed && 'hover:-translate-y-1.5 hover:shadow-[0_28px_55px_-26px_rgba(43,36,64,0.4)]',
+        'group relative flex flex-col overflow-hidden rounded-[30px] border border-white/[0.07] bg-surface shadow-card transition-all duration-300',
+        !dimmed && 'hover:-translate-y-1.5 hover:border-grape/40 hover:shadow-[0_28px_60px_-26px_rgba(0,0,0,0.9)]',
         dimmed && 'opacity-90',
       )}
     >
@@ -28,29 +28,34 @@ export function GameCard({ game, onPlay }: GameCardProps) {
           <Icon className="size-3.5" aria-hidden />
           {game.category}
         </span>
-        {dimmed && (
+        {dimmed ? (
           <span className="pill absolute right-4 top-4 bg-ink/85 text-white shadow-sm">
             <Clock className="size-3.5" aria-hidden />
             Próximamente
           </span>
-        )}
+        ) : game.supports_bot ? (
+          <span className="pill absolute right-4 top-4 border border-sky/25 bg-[#0d1120]/85 text-[10px] text-sky shadow-sm backdrop-blur-sm">
+            <Sparkles className="size-3.5" aria-hidden />
+            Con IA
+          </span>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-muted">
-          <span className="flex items-center gap-1.5">
-            <Users className="size-4" aria-hidden />
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-muted">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1">
+            <Users className="size-3.5" aria-hidden />
             {playersLabel(game.min_players, game.max_players)}
           </span>
-          {game.supports_bot && (
-            <span className="pill bg-mint-soft px-2 py-0.5 text-[10px] text-mint-dark">Con IA</span>
-          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 text-sky">
+            {game.supports_bot ? 'Individual + IA' : 'Multijugador'}
+          </span>
         </div>
         <h3 className="text-[26px] font-bold leading-[1.08] text-ink">{game.name}</h3>
         <p className="mt-2.5 flex-1 text-[15px] font-semibold leading-relaxed text-muted">{game.description}</p>
 
         {dimmed ? (
-          <div className="mt-5 flex h-11 items-center justify-center gap-2 rounded-full border-2 border-dashed border-ink/10 px-4 text-sm font-extrabold text-muted">
+          <div className="mt-5 flex h-11 items-center justify-center gap-2 rounded-full border-2 border-dashed border-white/10 px-4 text-sm font-extrabold text-muted">
             <Clock className="size-4" aria-hidden />
             En preparación
           </div>
@@ -65,7 +70,7 @@ export function GameCard({ game, onPlay }: GameCardProps) {
             aria-label={`Jugar ${game.name}`}
           >
             <span>Jugar ahora</span>
-            <span className="grid size-8 place-items-center rounded-full bg-black/10 transition-transform duration-300 group-hover:translate-x-0.5">
+            <span className="grid size-8 place-items-center rounded-full bg-black/15 transition-transform duration-300 group-hover:translate-x-0.5">
               <ArrowRight className="size-4" strokeWidth={2.8} aria-hidden />
             </span>
           </button>
@@ -80,7 +85,7 @@ export function ComingSoonCard({ game }: { game: Game }) {
   const Icon = getGameIcon(game.icon);
 
   return (
-    <article className="relative overflow-hidden rounded-[26px] border border-ink/[0.05] bg-white/80 p-3 shadow-[0_14px_35px_-26px_rgba(43,36,64,0.3)]">
+    <article className="relative overflow-hidden rounded-[26px] border border-white/[0.06] bg-surface/80 p-3 shadow-card">
       <div className="relative h-32 overflow-hidden rounded-[20px]">
         <GameArt slug={game.slug} theme={game.theme} compact />
         <span className="pill absolute left-3 top-3 bg-white/90 text-ink shadow-sm">

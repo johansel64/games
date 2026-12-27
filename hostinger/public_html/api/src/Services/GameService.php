@@ -7,6 +7,7 @@ namespace GameHub\Services;
 use GameHub\ApiException;
 use GameHub\Clock;
 use GameHub\Database;
+use GameHub\Games\BingoEngine;
 use GameHub\Games\BotDifficulty;
 use GameHub\Games\GameEngine;
 use GameHub\Games\GameModes;
@@ -56,6 +57,20 @@ final class GameService
 
         $ids = array_map(static fn (array $p): int => (int) $p['id'], $activePlayers);
         $options = [];
+        // El anfitrión siempre es el primer jugador activo por rol; se pasa explícitamente para motores que lo necesitan.
+        $hostGuestId = (int) ($room['host_guest_id'] ?? 0);
+        $hostPlayerId = $ids[0] ?? 0;
+        foreach ($activePlayers as $activePlayer) {
+            if ($hostGuestId > 0 && (int) $activePlayer['guest_id'] === $hostGuestId) {
+                $hostPlayerId = (int) $activePlayer['id'];
+                break;
+            }
+        }
+        $options['host_player_id'] = $hostPlayerId;
+        if ($engine->slug() === 'bingo-familiar') {
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $options['modalities'] = BingoEngine::normalizeModalities($settings['bingo_modalities'] ?? null);
+        }
         if ($engine->slug() === 'trivia-familiar') {
             if ($customQuestionRows === []) {
                 $stmt = $this->pdo->prepare(

@@ -24,6 +24,7 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 | GET | `/games` | No | Catálogo de juegos |
 | POST | `/rooms` | Opcional | Crea una sala y devuelve token si el invitado es nuevo |
 | GET | `/rooms/{code}/preview` | No | Información pública de una sala para la pantalla de invitación |
+| GET | `/rooms/{code}/tv` | No | Vista pública para el Modo TV de Bingo (números, tablero, jugadores y ganadores; nunca cartones) |
 | POST | `/rooms/{code}/join` | Opcional | Une (o reconecta) a un invitado a una sala |
 | GET | `/rooms/{code}/state` | Sí | Snapshot completo del estado de la sala |
 | POST | `/rooms/{code}/kick` | Sí (anfitrión) | Expulsa a un jugador en lobby o al finalizar |
@@ -35,7 +36,7 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 | POST | `/rooms/{code}/leave` | Sí | Sale de la sala (el anfitrión la cierra) |
 | POST | `/rooms/{code}/mode` | Sí (anfitrión) | Cambia el modo de juego en el lobby (`teams`, `tournament`, `league`, `individual`) |
 | POST | `/rooms/{code}/team` | Sí (anfitrión) | Asigna o cambia el equipo de un jugador en modo por equipos |
-| POST | `/rooms/{code}/settings` | Sí (anfitrión) | Guarda ajustes de la sala (categoría de ¿Quién soy?) |
+| POST | `/rooms/{code}/settings` | Sí (anfitrión) | Guarda ajustes de la sala (categoría de ¿Quién soy? o modalidades de Bingo) |
 | POST | `/rooms/{code}/league/next` | Sí (anfitrión) | Avanza al siguiente juego de la liga tras finalizar el actual |
 | POST | `/rooms/{code}/bot` | Sí (anfitrión) | Agrega, quita o ajusta la IA en el lobby (`{ "enabled": true\|false, "difficulty"?: "easy"\|"normal"\|"hard" }`) |
 | POST | `/rooms/{code}/game` | Sí (anfitrión) | Cambia el juego de la sala conservando los jugadores (`{ "game_slug": "..." }`) |
@@ -54,9 +55,11 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 ### GET `/games`
 `data.games[]`: `id`, `slug`, `name`, `description`, `category`, `min_players`, `max_players`, `status` (`available` | `coming_soon`), `icon`, `theme`, `sort_order`, `supports_bot`.
 
-Juegos con IA (`supports_bot: true`): `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `adivina-quien`, `damas`, `palabras`, `ahorcado`. Sin IA: `dibuja-y-adivina`, `quien-soy`, `charadas`, `telefono-descompuesto`.
+Juegos con IA (`supports_bot: true`): `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `adivina-quien`, `damas`, `palabras`, `ahorcado`. Sin IA: `dibuja-y-adivina`, `quien-soy`, `charadas`, `telefono-descompuesto`, `bingo-familiar`.
 
-Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`, `quien-soy`, `charadas`, `telefono-descompuesto`, `ahorcado`. Los 13 están en estado `available` (no hay juegos `coming_soon`). **Bingo no existe en el catálogo** por la política de Hostinger.
+Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`, `quien-soy`, `charadas`, `telefono-descompuesto`, `ahorcado`, `bingo-familiar`. Los 14 están en estado `available` en el esquema y la migración de la etapa 8 (no hay juegos `coming_soon`). **Bingo familiar** es recreativo (sin apuestas ni premios), de 2 a 8 jugadores, modo individual y sin IA. En una instalación Hostinger donde la política vigente prohíba Bingo, la fila puede quedar en `coming_soon` desde la base de datos sin cambiar código.
+
+Categorías del catálogo: **Competitivos** (Tres en raya, Cuatro en línea), **Familiares** (Memoria, Piedra, papel o tijera), **Trivia y conocimiento** (Trivia familiar), **Estrategia** (Adivina quién, Damas), **Palabras** (Palabras encadenadas, Ahorcado) y **Fiesta y reuniones** (Dibuja y adivina, ¿Quién soy?, Charadas, Teléfono descompuesto, Bingo familiar).
 
 ### POST `/rooms`
 Crea una sala con el anfitrión como primer jugador.
@@ -85,6 +88,9 @@ Respuesta (`data`):
 Respuesta (`data`): `code`, `status` (`lobby` | `playing` | `finished`), `game`, `host` (`nickname`, `avatar`), `players_count`, `max_players` (en modo torneo la capacidad es 8).
 
 Errores: `404 ROOM_NOT_FOUND`, `410 ROOM_CLOSED`.
+
+### GET `/rooms/{code}/tv`
+Vista pública para el Modo TV (sin token de invitado). Devuelve `server_time`, `room` (`code`, `status`, `game`), `players[]` (`id`, `nickname`, `avatar`, `is_host`) y `state` (o `null` en lobby). Para Bingo, `state` incluye `phase`, `round_index`, `round_number`, `total_rounds`, `modalities`, `current_modality`, `drawn`, `last_number`, `paused`, `auto_draw`, `next_draw_at`, `scores`, `round_winners`, `rounds_history`, `host_player_id` y `forfeited_by`. **Nunca incluye cartones ni marcas privadas.** Si el sorteo automático está activo y ya venció el intervalo, este sondeo también hace avanzar el siguiente número (igual que `GET /state`). Errores: `404 ROOM_NOT_FOUND`, `410 ROOM_CLOSED`.
 
 ### POST `/rooms/{code}/join`
 ```json
@@ -166,7 +172,7 @@ Respuesta (`data`): snapshot.
 - `mode` en torneo incluye `matches[]` (`index`, `round`, `round_name`, `p1`, `p2`, `winner`, `session_id`, `next_match`, `next_slot`, `walkover`, `replays` y nombres/avatares), `current_match_index`, `champion_player_id` y `last_result`.
 - `mode` en liga incluye `playlist_games[]`, `league_games[]`, `index` (0-based), `total`, `next_game` (`Game` o `null`), `league_standings[]` (`player_id`, `nickname`, `avatar`, `points`, `games_played`, `position`, `active`), `champion_player_ids[]` y `last_result`.
 - `mode.categories[]` (solo ¿Quién soy?) lista `{ id, label, emoji }`; `selected_category` refleja `settings.category`.
-- `settings`: ajustes de sala: `category` para ¿Quién soy? y, si hay IA, `bot_player_id` y `bot_difficulty`.
+- `settings`: ajustes de sala: `category` para ¿Quién soy?, `bingo_modalities` para Bingo (`linea_horizontal`, `linea_vertical`, `diagonal`, `esquinas`, `carton_lleno`; mínimo una, normalizadas en orden canónico) y, si hay IA, `bot_player_id` y `bot_difficulty`.
 - `results` solo tiene filas cuando la partida terminó: `player_id`, `nickname`, `avatar`, `score`, `position`, `outcome` (`win` | `draw` | `loss`), `is_you`, `details`. En liga intermedia, `room.status = finished` con los resultados del juego actual y `mode.next_game` disponible para avanzar.
 - `custom_questions` solo aparece con datos en `trivia-familiar`; `correct_index` solo se incluye si el espectador es el anfitrión.
 - `session.state` está **saneado para el espectador**: nunca contiene elecciones ajenas ocultas, respuestas correctas durante la pregunta, ni iconos de cartas boca abajo.
@@ -181,11 +187,11 @@ Todas las siguientes devuelven el **snapshot actualizado** en `data`, salvo `clo
 | `POST /kick` | `{ "player_id": 15 }` | Solo anfitrión; estado `lobby` o `finished`; no a sí mismo |
 | `POST /start` | — | Solo anfitrión; `lobby`; valida jugadores y requisitos del modo activo |
 | `POST /rematch` | — | Solo anfitrión; `finished`; jugadores activos suficientes; en torneo crea un torneo nuevo y en liga final inicia una liga nueva |
-| `POST /restart` | — | Solo anfitrión; `playing`; misma cantidad de jugadores; `409 ACTION_NOT_ALLOWED` en torneo o liga |
+| `POST /restart` | — | Solo anfitrión; `playing`; misma cantidad de jugadores; `409 ACTION_NOT_ALLOWED` en torneo o liga. En Bingo regenera cartones y conserva las modalidades configuradas |
 | `POST /lobby` | — | Solo anfitrión; `playing` o `finished`; cancela sesión activa, restablece modo `individual` y limpia equipos |
 | `POST /mode` | `{ "mode": "individual"\|"teams"\|"tournament"\|"league", "playlist": ["ahorcado","charadas"]? }` | Solo anfitrión; `lobby`; el modo debe estar en `mode.supported_modes`; `league` exige playlist de 2–4 juegos compatibles con el juego base primero |
 | `POST /team` | `{ "player_id": 15, "team": 1\|2 }` | Solo anfitrión; `lobby`; modo `teams`; jugador activo de la sala |
-| `POST /settings` | `{ "category": "animales"\|"trabajos"\|"anime"\|"personas" }` | Solo anfitrión; `lobby`; solo juego `quien-soy` |
+| `POST /settings` | `{ "category": "animales"\|"trabajos"\|"anime"\|"personas" }` o `{ "bingo_modalities": ["linea_horizontal", "diagonal", …] }` | Solo anfitrión; `lobby`; `category` solo en `quien-soy`; `bingo_modalities` solo en `bingo-familiar` (lista no vacía de modalidades válidas) |
 | `POST /league/next` | — | Solo anfitrión; modo `league`; sala `finished` con `mode.next_game`; valida jugadores del siguiente juego |
 | `POST /bot` | `{ "enabled": true\|false, "difficulty"?: "easy"\|"normal"\|"hard" }` | Solo anfitrión; `lobby`; juego con `supports_bot`; solo modo `individual`; agrega o quita al jugador IA y permite cambiar su dificultad sin duplicarla (`enabled: true` + `difficulty`). Al quitarla se limpia `bot_difficulty` |
 | `POST /game` | `{ "game_slug": "memoria" }` | Solo anfitrión; sala `lobby` o `finished`; valida mínimo/máximo de jugadores activos y compatibilidad con la IA; conserva jugadores y devuelve la sala a `lobby` con modo `individual` |
@@ -240,6 +246,19 @@ Límite de reacciones: una cada 700 ms por jugador (`429 SLOW_DOWN`).
 | Teléfono descompuesto | `submit_drawing` | `{ "strokes": [{ "color": "#FF6B5E", "size": 8\|16\|28, "points": [[x,y], …] }] }` (1–80 trazos, ≤120 puntos por trazo, paleta permitida) | Solo el actor actual en paso `drawing`; color/grosor/trazo inválido |
 | ¿Quién soy? | `ask` | `{ "question_id": "hab_selva" … }` | Pregunta de la categoría, no repetida, jugador sin resolver |
 | ¿Quién soy? | `guess` | `{ "character_id": 1..35 según categoría }` | Bloqueo de 6 s tras fallar, jugador ya resuelto, personaje inválido |
+| Bingo familiar | `draw` | `{}` | Solo anfitrión; fase `playing`; `409 GAME_PAUSED` en pausa; `409 ALL_NUMBERS_DRAWN` al agotar 1–75 |
+| Bingo familiar | `auto` | `{ "enabled": true\|false }` | Solo anfitrión; activa/desactiva sorteo automático cada 4 s (el polling avanza `next_draw_at`) |
+| Bingo familiar | `pause` | `{ "paused": true\|false }` | Solo anfitrión; detiene o reanuda sorteo manual y automático |
+| Bingo familiar | `mark` | `{ "index": 0..24 }` | Alterna marca; `409 INVALID_MOVE` si el número no salió, la casilla es libre o la ronda terminó |
+| Bingo familiar | `bingo` | `{}` | Valida el patrón de la modalidad contra los números cantados; `409 INVALID_BINGO` si falta; cierra la ronda o la partida |
+| Bingo familiar | `next_round` | `{}` | Solo anfitrión en fase `round_finished`; reinicia números y marcas y conserva cartones y puntajes |
+| Bingo familiar | `finish` | `{}` | Solo anfitrión; finaliza la partida y genera resultados con las rondas ganadas |
+
+Notas de estado para Bingo familiar:
+
+- `sanitizeState` entrega `phase` (`playing` | `round_finished` | `finished`), `player_ids`, `host_player_id`, `modalities`, `current_modality`, `round_index`, `round_number`, `total_rounds`, `drawn`, `last_number`, `last_drawn_at`, `paused`, `auto_draw`, `draw_interval_ms`, `next_draw_at`, `scores`, `round_winners`, `rounds_history`, `your_card` (25 casillas, centro `null` = LIBRE), `your_marks`, `forfeited_by` y `modality_catalog`. No existe `cards` en la respuesta saneada.
+- Los cartones se generan en el servidor por columnas B/I/N/G/O (rangos 1-15, 16-30, 31-45, 46-60, 61-75), con 24 números únicos cada uno y sin cartones repetidos en la misma partida.
+- Cada modalidad seleccionada es una ronda en orden canónico (`linea_horizontal`, `linea_vertical`, `diagonal`, `esquinas`, `carton_lleno`). El cartón se conserva toda la partida; los números y marcas se reinician al avanzar de ronda.
 
 Notas de estado para los juegos nuevos:
 
@@ -266,7 +285,7 @@ Respuesta (`data`): snapshot actualizado. La acción puede finalizar la partida;
 | 403 | `KICKED` | El invitado fue expulsado |
 | 404 | `ROOM_NOT_FOUND`, `PLAYER_NOT_FOUND`, `QUESTION_NOT_FOUND`, `NOT_FOUND` | Recurso inexistente |
 | 405 | `METHOD_NOT_ALLOWED` | Ruta existe con otro método |
-| 409 | `INVALID_MOVE`, `NO_ACTIVE_GAME`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`, `ACTION_NOT_ALLOWED`, `INVALID_MODE_CONFIG`, `ROOM_FULL`, `ROOM_IN_PROGRESS`, `NICKNAME_TAKEN`, `QUESTION_LIMIT` | Conflictos de estado/reglas |
+| 409 | `INVALID_MOVE`, `INVALID_BINGO`, `GAME_PAUSED`, `ALL_NUMBERS_DRAWN`, `NO_ACTIVE_GAME`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`, `ACTION_NOT_ALLOWED`, `INVALID_MODE_CONFIG`, `ROOM_FULL`, `ROOM_IN_PROGRESS`, `NICKNAME_TAKEN`, `QUESTION_LIMIT` | Conflictos de estado/reglas (incluye Bingo: BINGO incompleto, partida en pausa o bombo agotado) |
 | 410 | `ROOM_CLOSED` | Sala cerrada o expirada |
 | 413 | `PAYLOAD_TOO_LARGE` | Cuerpo > 64 KB |
 | 422 | `VALIDATION_ERROR`, `UNKNOWN_ACTION`, `GAME_UNAVAILABLE`, `GAME_NOT_FOUND`, `MODE_NOT_SUPPORTED`, `BOT_NOT_SUPPORTED` | Datos inválidos (incluida dificultad de IA no válida), modo no compatible, juego sin IA o juego no disponible |

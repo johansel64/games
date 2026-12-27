@@ -135,20 +135,20 @@ async function act(code: string, token: string, type: string, payload: Record<st
 console.log(`\nGame Hub · Pruebas de los 4 juegos nuevos y modos contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
-await test('Catálogo de 13 juegos y permisos de modos según el juego', async () => {
+await test('Catálogo de 14 juegos y permisos de modos según el juego', async () => {
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 13, 'cantidad de juegos');
+  eq(games.length, 14, 'cantidad de juegos');
   const available = games.filter((g) => g.status === 'available').map((g) => g.slug);
   eq(
     JSON.stringify(available),
     JSON.stringify([
       'tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar',
       'dibuja-y-adivina', 'adivina-quien', 'damas', 'palabras',
-      'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado',
+      'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado', 'bingo-familiar',
     ]),
-    '13 juegos disponibles',
+    '14 juegos disponibles',
   );
-  assert(!games.some((g) => /bingo/i.test(g.slug)), 'sin bingo');
+  assert(games.some((g) => g.slug === 'bingo-familiar' && g.category === 'Fiesta y reuniones'), 'Bingo en Fiesta y reuniones');
 
   const { code, actor: host } = await createRoom('tres-en-raya', 'ModosHost', 'zorro');
   const guest = await joinRoom(code, 'ModosGuest', 'panda');

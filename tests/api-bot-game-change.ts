@@ -145,7 +145,7 @@ await test('Catálogo: marca los juegos compatibles con la IA', async () => {
     'juegos con supports_bot',
   );
   const noBot = games.filter((g) => g.supports_bot !== true).map((g) => g.slug);
-  for (const slug of ['dibuja-y-adivina', 'charadas', 'telefono-descompuesto', 'quien-soy']) {
+  for (const slug of ['dibuja-y-adivina', 'charadas', 'telefono-descompuesto', 'quien-soy', 'bingo-familiar']) {
     assert(noBot.includes(slug), `${slug} no debe tener IA`);
   }
   expectError(

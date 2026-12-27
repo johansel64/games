@@ -121,13 +121,13 @@ async function state(code: string, token: string, after: number | null = null): 
 console.log(`\nGame Hub · Pruebas de API contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
-await test('Salud y catálogo de juegos (13 disponibles, sin bingo)', async () => {
+await test('Salud y catálogo de juegos (14 disponibles, con Bingo familiar y nuevas categorías)', async () => {
   const health = expectOk(await api('GET', '/health'), 'health');
   eq(health.status, 'ok', 'health.status');
   eq(health.database, 'ok', 'health.database');
 
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 13, 'cantidad de juegos');
+  eq(games.length, 14, 'cantidad de juegos');
   const available = games.filter((g) => g.status === 'available').map((g) => g.slug);
   eq(
     JSON.stringify(available),
@@ -145,11 +145,24 @@ await test('Salud y catálogo de juegos (13 disponibles, sin bingo)', async () =
       'charadas',
       'telefono-descompuesto',
       'ahorcado',
+      'bingo-familiar',
     ]),
     'disponibles',
   );
   eq(games.filter((g) => g.status === 'coming_soon').length, 0, 'próximamente');
-  assert(!games.some((g) => /bingo/i.test(g.slug) || /bingo/i.test(g.name)), 'Bingo no debe aparecer en el catálogo');
+  const bingo = games.find((g) => g.slug === 'bingo-familiar');
+  assert(bingo && bingo.category === 'Fiesta y reuniones', 'Bingo debe aparecer en Fiesta y reuniones');
+  const expectedCategories: Record<string, string> = {
+    'tres-en-raya': 'Competitivos',
+    'memoria': 'Familiares',
+    'trivia-familiar': 'Trivia y conocimiento',
+    'damas': 'Estrategia',
+    'palabras': 'Palabras',
+    'bingo-familiar': 'Fiesta y reuniones',
+  };
+  for (const [slug, category] of Object.entries(expectedCategories)) {
+    eq(games.find((g) => g.slug === slug)?.category, category, `categoría de ${slug}`);
+  }
   assert(games.every((g) => Number.isInteger(g.min_players) && Number.isInteger(g.max_players)), 'números como enteros');
 });
 

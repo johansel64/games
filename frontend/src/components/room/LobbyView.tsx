@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { BotDifficulty, CustomQuestion, GameModeType, Player, Snapshot } from '../../types';
 import { BOT_DIFFICULTIES, botDifficultyLabel } from '../../lib/bot';
+import type { BingoModalityId } from '../../lib/bingo';
 import { getGameTheme, playersLabel } from '../../lib/games';
 import { useToast } from '../../contexts/ToastContext';
 import { Avatar } from '../Avatar';
@@ -35,6 +36,7 @@ interface LobbyViewProps {
   onSetMode: (mode: GameModeType, playlist?: string[]) => void;
   onSetTeam: (playerId: number, team: number) => void;
   onUpdateCategory: (category: string) => void;
+  onUpdateBingoModalities: (modalities: BingoModalityId[]) => void;
   onToggleBot: (enabled: boolean) => void;
   onSetBotDifficulty: (difficulty: BotDifficulty) => void;
   onChangeGame: () => void;
@@ -68,6 +70,7 @@ export function LobbyView({
   onSetMode,
   onSetTeam,
   onUpdateCategory,
+  onUpdateBingoModalities,
   onToggleBot,
   onSetBotDifficulty,
   onChangeGame,
@@ -129,11 +132,13 @@ export function LobbyView({
   const startTitle = canStart
     ? '¡Todo listo para jugar!'
     : missing > 0 && mode?.type !== 'tournament' && mode?.type !== 'league'
-      ? `Faltan ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`
+      ? `Falta${missing === 1 ? '' : 'n'} ${missing} ${missing === 1 ? 'jugador' : 'jugadores'} para empezar`
       : 'Aún no se puede empezar';
   const startHelp = canStart
     ? `Cuando quieras, inicia ${mode?.type === 'tournament' ? 'el torneo' : mode?.type === 'league' ? 'la liga' : game.name}.`
-    : mode?.block_reason ?? `Se necesitan al menos ${game.min_players} jugadores. Comparte la invitación para que se unan.`;
+    : missing > 0 && mode?.block_reason && /^Faltan? \d+ jugador/.test(mode.block_reason)
+      ? `Comparte el enlace para que se una${missing === 1 ? ' otra persona' : 'n más personas'}.`
+      : mode?.block_reason ?? `Se necesitan al menos ${game.min_players} jugadores. Comparte la invitación para que se unan.`;
   const busy = actionPending !== null;
   const hasBot = players.some((player) => player.is_bot);
   const botAvailable = Boolean(game.supports_bot) && mode?.type === 'individual';
@@ -411,6 +416,7 @@ export function LobbyView({
         onSetMode={onSetMode}
         onSetTeam={onSetTeam}
         onUpdateCategory={onUpdateCategory}
+        onUpdateBingoModalities={onUpdateBingoModalities}
       />
 
       {/* Acción principal */}

@@ -4,6 +4,7 @@ import { Home } from 'lucide-react';
 import { HomePage } from './pages/HomePage';
 import { JoinPage } from './pages/JoinPage';
 import { RoomPage } from './pages/RoomPage';
+import { BingoTvPage } from './pages/BingoTvPage';
 import { Logo } from './components/Logo';
 import { SoundToggle } from './components/SoundToggle';
 
@@ -25,6 +26,7 @@ export function App() {
         <Route path="/unirse" element={<JoinPage />} />
         <Route path="/unirse/:code" element={<JoinPage />} />
         <Route path="/sala/:code" element={<RoomPage />} />
+        <Route path="/tv/:code" element={<BingoTvPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>

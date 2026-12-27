@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Game } from '../types';
 import { api, ApiError } from '../lib/api';
+import { loadProfile, type LocalProfile } from '../lib/profile';
+import { loadRecentGames, pushRecentGame } from '../lib/recent';
 import { useSound } from '../contexts/SoundContext';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { Hero } from '../components/home/Hero';
 import { HowItWorks } from '../components/home/HowItWorks';
 import { HomeCatalog } from '../components/home/HomeCatalog';
+import { HomeRecent } from '../components/home/HomeRecent';
 import { CtaBand, HomeFooter } from '../components/home/HomeFooter';
 import { CreateRoomModal } from '../components/CreateRoomModal';
+import { ProfileModal } from '../components/ProfileModal';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -18,6 +22,9 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [modal, setModal] = useState<{ open: boolean; game: Game | null }>({ open: false, game: null });
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profile, setProfile] = useState<LocalProfile>(() => loadProfile());
+  const [recentSlugs, setRecentSlugs] = useState<string[]>(() => loadRecentGames());
 
   useEffect(() => {
     let active = true;
@@ -41,6 +48,18 @@ export function HomePage() {
     };
   }, [reloadKey]);
 
+  const recentGames = useMemo(() => {
+    const bySlug = new Map(games.map((game) => [game.slug, game]));
+    return recentSlugs
+      .map((slug) => bySlug.get(slug))
+      .filter((game): game is Game => Boolean(game) && game!.status === 'available')
+      .slice(0, 4);
+  }, [games, recentSlugs]);
+
+  const recordRecentGame = useCallback((slug: string) => {
+    setRecentSlugs(pushRecentGame(slug));
+  }, []);
+
   const openCreate = useCallback(
     (game: Game | null = null) => {
       play('click');
@@ -59,10 +78,16 @@ export function HomePage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <HomeHeader onCreate={() => openCreate(null)} />
+      <HomeHeader
+        profile={profile}
+        onCreate={() => openCreate(null)}
+        onOpenProfile={() => {
+          play('click');
+          setProfileOpen(true);
+        }}
+      />
       <main className="flex-1">
         <Hero onCreate={() => openCreate(null)} onJoin={openJoin} />
-        <HowItWorks />
         <HomeCatalog
           games={games}
           loading={loading}
@@ -70,6 +95,8 @@ export function HomePage() {
           onRetry={() => setReloadKey((key) => key + 1)}
           onPlay={(game) => openCreate(game)}
         />
+        <HomeRecent games={recentGames} onPlay={(game) => openCreate(game)} />
+        <HowItWorks />
         <CtaBand onCreate={() => openCreate(null)} />
       </main>
       <HomeFooter />
@@ -80,6 +107,16 @@ export function HomePage() {
         initialGame={modal.game}
         loadingGames={loading}
         onClose={() => setModal({ open: false, game: null })}
+        onGameCreated={recordRecentGame}
+      />
+      <ProfileModal
+        open={profileOpen}
+        recentGames={recentGames}
+        onClose={() => setProfileOpen(false)}
+        onSaved={(next) => {
+          setProfile(next);
+        }}
+        onPlayGame={(game) => openCreate(game)}
       />
     </div>
   );

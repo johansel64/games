@@ -173,7 +173,7 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
             </span>
           )}
           {isReveal && !(phase === 'finished') && (
-            <span className="pill gap-1.5 bg-sun-soft text-[#8A5C00] tabular-nums">
+            <span className="pill gap-1.5 bg-sun-soft text-sun-dark tabular-nums">
               <Clock className="size-3.5" aria-hidden />
               {isLastQuestion ? 'Resultados' : 'Siguiente'} en {seconds} s
             </span>
@@ -285,7 +285,7 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
         )}
 
         {isQuestion && hasAnswered && (
-          <div className="animate-pop-in mt-4 flex items-center justify-center gap-2 rounded-2xl bg-mint-soft/50 px-4 py-3 text-center text-sm font-extrabold text-[#0E7562]">
+          <div className="animate-pop-in mt-4 flex items-center justify-center gap-2 rounded-2xl bg-mint-soft/50 px-4 py-3 text-center text-sm font-extrabold text-mint-dark">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden />
             ¡Respuesta enviada! Esperando a los demás… ({answeredIds.length} de {state.player_ids.length})
           </div>
@@ -303,7 +303,7 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
               className={clsx(
                 'animate-pop-in flex items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-extrabold leading-snug',
                 myReveal?.correct
-                  ? 'bg-mint-soft/70 text-[#0E7562]'
+                  ? 'bg-mint-soft/70 text-mint-dark'
                   : myReveal?.choice === null || !myReveal
                     ? 'bg-cream text-muted'
                     : 'bg-coral-soft/60 text-coral-dark',

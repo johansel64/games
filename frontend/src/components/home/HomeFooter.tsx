@@ -3,12 +3,12 @@ import { Logo } from '../Logo';
 
 export function CtaBand({ onCreate }: { onCreate: () => void }) {
   return (
-    <section className="pb-14 sm:pb-20">
+    <section className="pb-14 pt-12 sm:pb-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="relative overflow-hidden rounded-[36px] bg-ink px-6 py-10 text-white shadow-card sm:px-12 sm:py-14">
-          <div className="bg-dots-light pointer-events-none absolute inset-0 opacity-60" aria-hidden />
-          <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-coral/45 blur-2xl" aria-hidden />
-          <div className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-grape/40 blur-2xl" aria-hidden />
+        <div className="relative overflow-hidden rounded-[36px] border border-white/10 bg-gradient-to-br from-[#2b1f52] via-[#1b1e37] to-[#0e2733] px-6 py-10 text-white shadow-card sm:px-12 sm:py-14">
+          <div className="bg-dots-light pointer-events-none absolute inset-0 opacity-40" aria-hidden />
+          <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-grape/35 blur-2xl" aria-hidden />
+          <div className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-sky/20 blur-2xl" aria-hidden />
           <span className="absolute right-10 top-8 hidden rotate-12 text-5xl sm:block" aria-hidden>
             🎲
           </span>
@@ -18,7 +18,7 @@ export function CtaBand({ onCreate }: { onCreate: () => void }) {
 
           <div className="relative flex flex-col items-start gap-7 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
-              <span className="pill bg-white/10 text-sun">
+              <span className="pill border border-white/10 bg-white/[0.06] text-sun">
                 <Sparkles className="size-3.5" aria-hidden />
                 ¿Ya tienes 5 minutos?
               </span>
@@ -42,7 +42,7 @@ export function CtaBand({ onCreate }: { onCreate: () => void }) {
 
 export function HomeFooter() {
   return (
-    <footer className="border-t border-line/80 bg-white/65">
+    <footer className="border-t border-white/[0.07] bg-white/[0.02]">
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 py-8 text-center sm:px-6 md:flex-row md:justify-between md:text-left">
         <div className="flex flex-col items-center gap-2 md:items-start">
           <Logo />
@@ -54,6 +54,9 @@ export function HomeFooter() {
           <a href="#juegos" className="transition hover:text-ink">
             Juegos
           </a>
+          <a href="#recientes" className="transition hover:text-ink">
+            Recientes
+          </a>
           <a href="#como-funciona" className="transition hover:text-ink">
             Cómo funciona
           </a>
@@ -61,7 +64,7 @@ export function HomeFooter() {
           <span className="text-xs font-bold text-muted/80">Sin registros · Sin pagos · Solo diversión</span>
         </nav>
       </div>
-      <div className="border-t border-line/60 py-4 text-center text-xs font-bold text-muted/70">
+      <div className="border-t border-white/[0.06] py-4 text-center text-xs font-bold text-muted/70">
         © {new Date().getFullYear()} Game Hub · Hecho con cariño para jugar juntos
       </div>
     </footer>

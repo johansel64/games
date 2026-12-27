@@ -19,9 +19,17 @@ interface CreateRoomModalProps {
   initialGame: Game | null;
   loadingGames?: boolean;
   onClose: () => void;
+  onGameCreated?: (slug: string) => void;
 }
 
-export function CreateRoomModal({ open, games, initialGame, loadingGames = false, onClose }: CreateRoomModalProps) {
+export function CreateRoomModal({
+  open,
+  games,
+  initialGame,
+  loadingGames = false,
+  onClose,
+  onGameCreated,
+}: CreateRoomModalProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { play } = useSound();
@@ -78,6 +86,7 @@ export function CreateRoomModal({ open, games, initialGame, loadingGames = false
         ...(withBot ? { bot: true, bot_difficulty: botDifficulty } : {}),
       });
       saveProfile({ nickname: clean, avatar });
+      onGameCreated?.(selected.slug);
       play('start');
       onClose();
       navigate(`/sala/${data.code}`);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { Dices, RefreshCw, Sparkles } from 'lucide-react';
+import { Dices, Layers3, RefreshCw, Sparkles } from 'lucide-react';
 import type { Game } from '../../types';
 import { isAvailable } from '../../lib/games';
 import { ComingSoonCard, GameCard } from '../GameCard';
@@ -14,6 +14,15 @@ interface HomeCatalogProps {
   onPlay: (game: Game) => void;
 }
 
+const CATEGORY_ORDER = [
+  'Familiares',
+  'Trivia y conocimiento',
+  'Palabras',
+  'Estrategia',
+  'Competitivos',
+  'Fiesta y reuniones',
+];
+
 export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCatalogProps) {
   const [category, setCategory] = useState('Todos');
   const [onlyBot, setOnlyBot] = useState(false);
@@ -21,11 +30,12 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
   const available = useMemo(() => games.filter(isAvailable), [games]);
   const comingSoon = useMemo(() => games.filter((game) => !isAvailable(game)), [games]);
   const categories = useMemo(() => {
-    const unique: string[] = [];
-    for (const game of available) {
-      if (!unique.includes(game.category)) unique.push(game.category);
+    const present = new Set(available.map((game) => game.category));
+    const ordered = CATEGORY_ORDER.filter((item) => present.has(item));
+    for (const category of present) {
+      if (!ordered.includes(category)) ordered.push(category);
     }
-    return ['Todos', ...unique];
+    return ['Todos', ...ordered];
   }, [available]);
 
   useEffect(() => {
@@ -48,9 +58,9 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <span className="pill bg-coral-soft text-coral-dark">
+            <span className="pill bg-grape-soft text-grape-dark">
               <Sparkles className="size-3.5" aria-hidden />
-              Catálogo
+              Catálogo de juegos
             </span>
             <h2 className="text-balance mt-3 text-3xl font-bold leading-tight text-ink sm:text-[42px]">
               Elige tu próximo juego
@@ -64,7 +74,7 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
             <div className="flex shrink-0 flex-wrap items-center gap-2 text-sm font-extrabold text-muted">
               <span className="pill bg-mint-soft text-mint-dark">{available.length} listos para jugar</span>
               {comingSoon.length > 0 && (
-                <span className="pill bg-sun-soft text-ink">{comingSoon.length} en camino</span>
+                <span className="pill bg-sun-soft text-sun-dark">{comingSoon.length} en camino</span>
               )}
               <button
                 type="button"
@@ -73,7 +83,7 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
                 className="btn btn-white btn-sm"
                 title="Elige un juego al azar y abre la creación de sala"
               >
-                <Dices className="size-4 text-coral" aria-hidden />
+                <Dices className="size-4 text-grape-dark" aria-hidden />
                 Sorpréndeme
               </button>
             </div>
@@ -84,19 +94,19 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
           <div className="mt-8" aria-live="polite" aria-busy="true">
             <div className="flex gap-2">
               {[0, 1, 2].map((i) => (
-                <span key={i} className="h-9 w-24 animate-pulse rounded-full bg-white/80" />
+                <span key={i} className="h-9 w-24 animate-pulse rounded-full bg-white/[0.06]" />
               ))}
             </div>
             <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="overflow-hidden rounded-[30px] bg-white shadow-card">
-                  <div className="h-44 animate-pulse bg-coral-soft/60 sm:h-48" />
+                <div key={i} className="overflow-hidden rounded-[30px] border border-white/[0.06] bg-surface shadow-card">
+                  <div className="h-44 animate-pulse bg-white/[0.05] sm:h-48" />
                   <div className="space-y-3 p-6">
-                    <div className="h-3 w-24 animate-pulse rounded-full bg-ink/10" />
-                    <div className="h-7 w-2/3 animate-pulse rounded-full bg-ink/10" />
-                    <div className="h-3 w-full animate-pulse rounded-full bg-ink/5" />
-                    <div className="h-3 w-4/5 animate-pulse rounded-full bg-ink/5" />
-                    <div className="mt-5 h-11 w-full animate-pulse rounded-full bg-ink/10" />
+                    <div className="h-3 w-24 animate-pulse rounded-full bg-white/10" />
+                    <div className="h-7 w-2/3 animate-pulse rounded-full bg-white/10" />
+                    <div className="h-3 w-full animate-pulse rounded-full bg-white/[0.06]" />
+                    <div className="h-3 w-4/5 animate-pulse rounded-full bg-white/[0.06]" />
+                    <div className="mt-5 h-11 w-full animate-pulse rounded-full bg-white/10" />
                   </div>
                 </div>
               ))}
@@ -106,8 +116,8 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
         )}
 
         {!loading && error && (
-          <div className="mt-8 flex flex-col items-center gap-4 rounded-[28px] border-2 border-dashed border-coral/30 bg-coral-soft/45 px-6 py-10 text-center">
-            <span className="grid size-14 place-items-center rounded-2xl bg-white text-2xl shadow-sm" aria-hidden>
+          <div className="mt-8 flex flex-col items-center gap-4 rounded-[28px] border-2 border-dashed border-coral/30 bg-coral-soft/40 px-6 py-10 text-center">
+            <span className="grid size-14 place-items-center rounded-2xl bg-white/[0.06] text-2xl" aria-hidden>
               🙈
             </span>
             <div>
@@ -125,12 +135,13 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
           <>
             <div className="mt-7 flex flex-wrap items-center gap-2">
               <div
-                className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 no-scrollbar"
+                className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0"
                 role="group"
                 aria-label="Filtrar juegos por categoría"
               >
                 {categories.map((item) => {
                   const active = item === category;
+                  const count = item === 'Todos' ? available.length : available.filter((game) => game.category === item).length;
                   return (
                     <button
                       key={item}
@@ -138,13 +149,16 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
                       aria-pressed={active}
                       onClick={() => setCategory(item)}
                       className={clsx(
-                        'shrink-0 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
                         active
-                          ? 'border-ink bg-ink text-white shadow-[0_4px_0_0_rgba(43,36,64,0.2)]'
-                          : 'border-ink/10 bg-white text-muted hover:-translate-y-0.5 hover:border-ink/25 hover:text-ink',
+                          ? 'border-grape bg-grape text-white shadow-[0_4px_0_0_#4c1d95]'
+                          : 'border-white/10 bg-surface text-muted hover:-translate-y-0.5 hover:border-grape/45 hover:text-ink',
                       )}
                     >
                       {item}
+                      <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] leading-none', active ? 'bg-white/20' : 'bg-white/[0.06]')}>
+                        {count}
+                      </span>
                     </button>
                   );
                 })}
@@ -157,13 +171,13 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
                 className={clsx(
                   'inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
                   onlyBot
-                    ? 'border-mint bg-mint-soft text-mint-dark shadow-[0_4px_0_0_#A6E9DA]'
-                    : 'border-ink/10 bg-white text-muted hover:-translate-y-0.5 hover:border-mint/50 hover:text-mint-dark',
+                    ? 'border-sky/60 bg-sky-soft text-sky-dark shadow-[0_4px_0_0_rgba(34,211,238,0.25)]'
+                    : 'border-white/10 bg-surface text-muted hover:-translate-y-0.5 hover:border-sky/40 hover:text-sky-dark',
                 )}
               >
                 <Sparkles className="size-4" aria-hidden />
                 Con IA
-                <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] leading-none', onlyBot ? 'bg-white/75' : 'bg-mint-soft text-mint-dark')}>
+                <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] leading-none', onlyBot ? 'bg-white/10' : 'bg-sky-soft text-sky-dark')}>
                   {available.filter((game) => game.supports_bot === true).length}
                 </span>
               </button>
@@ -179,8 +193,9 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
                 ))}
               </div>
             ) : (
-              <div className="mt-6 rounded-3xl border-2 border-dashed border-ink/10 bg-white/70 p-10 text-center">
-                <p className="font-display text-xl font-bold">
+              <div className="mt-6 rounded-3xl border-2 border-dashed border-white/10 bg-surface/60 p-10 text-center">
+                <Layers3 className="mx-auto size-8 text-muted/60" aria-hidden />
+                <p className="mt-3 font-display text-xl font-bold text-ink">
                   {onlyBot ? 'No hay juegos con IA en esta categoría.' : 'No hay juegos en esta categoría.'}
                 </p>
                 <p className="mt-1 text-sm font-semibold text-muted">
@@ -226,7 +241,7 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
             )}
 
             {games.length === 0 && (
-              <div className="mt-6 flex items-center justify-center gap-2 rounded-3xl bg-white/70 p-8 text-sm font-bold text-muted">
+              <div className="mt-6 flex items-center justify-center gap-2 rounded-3xl bg-surface/70 p-8 text-sm font-bold text-muted">
                 <Spinner className="size-4" />
                 El catálogo está vacío por ahora.
               </div>

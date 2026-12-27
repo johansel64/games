@@ -1,4 +1,12 @@
-import type { BotDifficulty, Game, ReactionResponse, RoomEntryResponse, RoomPreview, Snapshot } from '../types';
+import type {
+  BingoTvSnapshot,
+  BotDifficulty,
+  Game,
+  ReactionResponse,
+  RoomEntryResponse,
+  RoomPreview,
+  Snapshot,
+} from '../types';
 
 const TOKEN_KEY = 'gamehub.guest_token';
 
@@ -96,6 +104,10 @@ export const api = {
     return request<RoomPreview>(`/rooms/${encodeURIComponent(code)}/preview`);
   },
 
+  getBingoTvState(code: string): Promise<BingoTvSnapshot> {
+    return request<BingoTvSnapshot>(`/rooms/${encodeURIComponent(code)}/tv`);
+  },
+
   async createRoom(payload: {
     game_slug: string;
     nickname: string;
@@ -155,7 +167,10 @@ export const api = {
     });
   },
 
-  updateSettings(code: string, payload: { category: string }): Promise<Snapshot> {
+  updateSettings(
+    code: string,
+    payload: { category?: string; bingo_modalities?: string[] },
+  ): Promise<Snapshot> {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/settings`, {
       method: 'POST',
       body: payload,

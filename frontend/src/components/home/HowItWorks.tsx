@@ -3,41 +3,41 @@ import { Gamepad2, MessageCircle, MousePointerClick, PartyPopper } from 'lucide-
 const STEPS = [
   {
     title: 'Elige tu juego',
-    text: 'Tres en raya, damas, trivia, dibuja y adivina, memoria y más.',
+    text: 'Bingo familiar, trivial, dibujo, estrategia, palabras y mucho más. También con IA.',
     icon: MousePointerClick,
-    card: 'bg-coral-soft',
-    iconBox: 'bg-white text-coral',
-    number: 'bg-coral text-white',
+    card: 'from-[#3a2142] to-surface',
+    iconBox: 'bg-coral-soft text-[#fda4af]',
+    number: 'bg-coral text-[#2b0a14]',
   },
   {
     title: 'Crea tu sala',
     text: 'Escribe un apodo y elige tu avatar. Sin cuentas ni contraseñas.',
     icon: Gamepad2,
-    card: 'bg-sun-soft',
-    iconBox: 'bg-white text-sun-dark',
-    number: 'bg-sun text-ink',
+    card: 'from-[#3a2f19] to-surface',
+    iconBox: 'bg-sun-soft text-sun-dark',
+    number: 'bg-sun text-[#241604]',
   },
   {
-    title: 'Comparte por WhatsApp',
-    text: 'Envía el enlace o el código de 6 letras. Tu familia entra con un clic.',
+    title: 'Comparte el enlace',
+    text: 'Envía el enlace por WhatsApp o dicta el código de 6 letras. Entran con un clic.',
     icon: MessageCircle,
-    card: 'bg-mint-soft',
-    iconBox: 'bg-white text-mint-dark',
-    number: 'bg-mint text-white',
+    card: 'from-[#14312f] to-surface',
+    iconBox: 'bg-mint-soft text-mint-dark',
+    number: 'bg-mint text-[#04231b]',
   },
   {
     title: 'Jueguen juntos',
-    text: 'Empiecen la partida, ríanse un rato y pidan la revancha.',
+    text: 'Empiecen la partida, cambien de juego sin perder la sala y pidan la revancha.',
     icon: PartyPopper,
-    card: 'bg-sky-soft',
-    iconBox: 'bg-white text-sky-dark',
-    number: 'bg-sky text-ink',
+    card: 'from-[#162c42] to-surface',
+    iconBox: 'bg-sky-soft text-sky-dark',
+    number: 'bg-sky text-[#06222a]',
   },
 ];
 
 export function HowItWorks() {
   return (
-    <section id="como-funciona" className="scroll-mt-20 border-y border-line/70 bg-white/55 py-14 sm:py-20">
+    <section id="como-funciona" className="scroll-mt-20 border-y border-white/[0.06] bg-white/[0.02] py-14 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <span className="pill bg-mint-soft text-mint-dark">Así de fácil</span>
@@ -53,9 +53,12 @@ export function HowItWorks() {
           {STEPS.map((step, index) => {
             const Icon = step.icon;
             return (
-              <li key={step.title} className={`relative rounded-[28px] p-5 sm:p-6 ${step.card}`}>
+              <li
+                key={step.title}
+                className={`relative overflow-hidden rounded-[28px] border border-white/[0.07] bg-gradient-to-br p-5 shadow-card sm:p-6 ${step.card}`}
+              >
                 <div className="flex items-center justify-between">
-                  <span className={`grid size-12 place-items-center rounded-2xl shadow-sm ${step.iconBox}`}>
+                  <span className={`grid size-12 place-items-center rounded-2xl ${step.iconBox}`}>
                     <Icon className="size-6" strokeWidth={2.4} aria-hidden />
                   </span>
                   <span
@@ -66,7 +69,7 @@ export function HowItWorks() {
                   </span>
                 </div>
                 <h3 className="mt-4 text-xl font-bold leading-tight text-ink">{step.title}</h3>
-                <p className="mt-1.5 text-[14.5px] font-semibold leading-relaxed text-ink/65">{step.text}</p>
+                <p className="mt-1.5 text-[14.5px] font-semibold leading-relaxed text-muted">{step.text}</p>
               </li>
             );
           })}

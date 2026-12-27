@@ -23,7 +23,7 @@ export function Avatar({ avatar, size = 'md', online, className }: AvatarProps) 
       role="img"
       aria-label={`Avatar de ${info.label}`}
       className={clsx(
-        'relative inline-grid shrink-0 place-items-center rounded-full ring-2 ring-white/80',
+        'relative inline-grid shrink-0 place-items-center rounded-full ring-2 ring-white/20',
         info.bg,
         SIZES[size],
         className,
@@ -33,8 +33,8 @@ export function Avatar({ avatar, size = 'md', online, className }: AvatarProps) 
       {online !== undefined && (
         <span
           className={clsx(
-            'absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-white',
-            online ? 'bg-mint' : 'bg-[#C8C2D5]',
+            'absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-surface',
+            online ? 'bg-mint' : 'bg-[#64708c]',
           )}
           title={online ? 'En línea' : 'Desconectado'}
         />

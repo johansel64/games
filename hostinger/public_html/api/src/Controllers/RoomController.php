@@ -35,6 +35,15 @@ final class RoomController
      * @param array<string, string> $params
      * @return array<string, mixed>
      */
+    public function tv(Request $request, array $params): array
+    {
+        return $this->rooms->tvSnapshot($params['code'] ?? '');
+    }
+
+    /**
+     * @param array<string, string> $params
+     * @return array<string, mixed>
+     */
     public function join(Request $request, array $params): array
     {
         return $this->rooms->join($request, $params['code'] ?? '', $request->body);

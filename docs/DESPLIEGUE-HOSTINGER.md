@@ -14,7 +14,8 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Base de datos | `u690046906_gamehub` (asignada al sitio) |
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
-| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `2db707b`, commit `37fdeb7` en `production`) |
+| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado de la etapa anterior: build de `2db707b`, commit `37fdeb7` en `production`) |
+| Etapa 8 (rediseño + Bingo) | Desarrollada y probada en la rama `redesign-ui-bingo`; **no publicada todavía** en Hostinger. Antes de publicarla, revisa la sección 9 sobre la política de Bingo |
 | Metadatos locales | `.hostinger/site.json` |
 
 > Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).
@@ -66,7 +67,9 @@ Después del `deploy:git`:
 
 > Las etapas de IA (con niveles de dificultad), cambio de juego y diseño/jugabilidad no necesitan migración: la primera reutiliza `rooms.settings` (`bot_player_id` y `bot_difficulty`) y la etapa de diseño es solo frontend (atajos, ayuda, sonidos de turno y catálogo). El catálogo marca `supports_bot` desde el código.
 
-El despliegue Git solo reemplaza archivos. Si una versión futura modifica el esquema, importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo, pero **no añade columnas nuevas a tablas existentes**: para la etapa de modos hay que aplicar `backend/database/migrations/20261224_modes.sql` (`rooms.mode`, `rooms.mode_config`, `rooms.settings`, `room_players.team`) y luego reimportar `schema.sql` para actualizar el catálogo a 13 juegos. En una instalación nueva basta con `schema.sql`.
+La etapa 8 (rediseño oscuro + Bingo familiar) **tampoco crea tablas nuevas**: Bingo reutiliza `game_sessions.state` (JSON), `game_moves`, `game_results` y `rooms.settings.bingo_modalities`. Solo necesita la migración de datos `backend/database/migrations/20261227_bingo_categorias.sql`, que inserta/actualiza la fila `bingo-familiar` en `games` y aplica las seis categorías nuevas al catálogo. Si la política vigente de Hostinger no permite Bingo, aplica la migración y después ejecuta `UPDATE games SET status = 'coming_soon' WHERE slug = 'bingo-familiar';` (ver sección 9); el resto del rediseño y los 13 juegos previos funcionan igual.
+
+El despliegue Git solo reemplaza archivos. Importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo (ya incluye los 14 juegos y las nuevas categorías para instalaciones nuevas), pero **no añade columnas nuevas a tablas existentes**: para la etapa de modos hay que aplicar `backend/database/migrations/20261224_modes.sql` (`rooms.mode`, `rooms.mode_config`, `rooms.settings`, `room_players.team`) si aún no está; para la etapa 8 aplica `backend/database/migrations/20261227_bingo_categorias.sql`. En una instalación nueva basta con `schema.sql`.
 
 ---
 
@@ -89,7 +92,7 @@ hostinger/public_html/
 - Bloquea `^[.]git(/.*)?$`.
 - Envía `^api(/.*)?$` a `api/index.php` (sin bucles si ya es `api/index.php`).
 - Deja pasar archivos y carpetas existentes (`assets/`, `favicon.svg`, fuentes).
-- Cualquier otra ruta carga `index.html` para que React Router maneje `/unirse/CODIGO` y `/sala/CODIGO`.
+- Cualquier otra ruta carga `index.html` para que React Router maneje `/unirse/CODIGO`, `/sala/CODIGO` y `/tv/CODIGO` (Modo TV de Bingo).
 - Añade cabeceras de seguridad, compresión y caché para assets con hash; `index.html` se sirve con `no-cache`.
 - Compatible con LiteSpeed/Apache de Hostinger.
 
@@ -106,8 +109,8 @@ La API envía además `Cache-Control: no-store`, `X-Content-Type-Options`, `Refe
 ### Base de datos
 - Base y usuario: `u690046906_gamehub`.
 - Host para PHP en Hostinger: `localhost` (el `srv1280.hstgr.io` que muestra hPanel es solo para conexiones externas).
-- Esquema importado: 10 tablas y 13 juegos en el catálogo (incluidas las columnas de modos en `rooms` y `room_players.team`).
-- Se puede importar `backend/database/schema.sql` desde phpMyAdmin; en bases existentes, aplicar antes `backend/database/migrations/20261224_modes.sql`.
+- Esquema importado: 10 tablas y 14 juegos en el catálogo de la etapa 8 (incluidas las columnas de modos en `rooms` y `room_players.team`). En el sitio publicado actual (etapa anterior) hay 13 juegos.
+- Se puede importar `backend/database/schema.sql` desde phpMyAdmin; en bases existentes, aplicar `backend/database/migrations/20261224_modes.sql` y `backend/database/migrations/20261227_bingo_categorias.sql` (con la salvedad de la sección 9 para Bingo).
 
 ### `gamehub-config.php`
 
@@ -156,9 +159,10 @@ Orden de búsqueda de la configuración en la API:
 | Comprobación | Resultado esperado |
 |---|---|
 | `GET https://cuddly-ghostwhite-deer-47.hostingersite.com/api/health` | `200` con `{"ok":true,...,"status":"ok","database":"ok"}` |
-| `GET https://.../api/games` | `200` con 13 juegos disponibles (sin Bingo) |
-| `GET https://.../` | `200` con el título “Game Hub · Juegos para compartir en familia” |
-| `GET https://.../sala/CODIGO` | `200` (lo sirve `index.html` para React Router) |
+| `GET https://.../api/games` | `200` con 14 juegos (13 previos + `bingo-familiar`) si se publica Bingo; o 14 con `bingo-familiar` en `coming_soon` si se bloquea por política |
+| `GET https://.../` | `200` con el título “Game Hub · Juegos para compartir en familia” y el rediseño oscuro |
+| `GET https://.../sala/CODIGO` y `/tv/CODIGO` | `200` (los sirve `index.html` para React Router) |
+| `GET https://.../api/rooms/CODIGO/tv` | `200` con datos públicos de Bingo sin token y sin cartones (404/410 si la sala no existe o está cerrada) |
 | `GET https://.../gamehub-config.php` | `200` pero devuelve la SPA (`<!doctype html>`), **no** el PHP de configuración |
 | `GET https://.../.git/config` | `403` |
 | Pruebas E2E contra la URL pública | Crear sala, jugar, revancha, reacciones y cierre funcionando entre dispositivos |
@@ -168,7 +172,8 @@ Prueba manual recomendada:
 2. Crear una sala desde el celular y compartir el enlace por WhatsApp.
 3. Entrar desde otro dispositivo con el enlace y con el código manual.
 4. Jugar una partida completa, pedir revancha y volver a la sala.
-5. Probar los 13 juegos (incluidos Ahorcado, Charadas, Teléfono descompuesto y ¿Quién soy?), los modos por equipos, torneo y liga, el modo solo contra la IA con sus niveles Fácil/Normal/Difícil, el cambio de juego sin perder la sala, el modal “Cómo jugar”, el filtro “Con IA”, “Sorpréndeme” y los atajos de teclado.
+5. Probar los 14 juegos (incluidos Bingo familiar si está habilitado), los modos por equipos, torneo y liga, el modo solo contra la IA con sus niveles Fácil/Normal/Difícil, el cambio de juego sin perder la sala, el modal “Cómo jugar”, el filtro “Con IA”, “Sorpréndeme” y los atajos de teclado.
+6. Si Bingo está habilitado: crear una sala de Bingo entre dos dispositivos, configurar modalidades en el lobby, sacar números, pausar/reanudar, marcar el cartón, cantar BINGO, avanzar de ronda, abrir `/tv/CODIGO` en otra pantalla y comprobar el modo pantalla completa.
 
 ---
 
@@ -209,9 +214,29 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 
 ## 9. Bingo y restricciones de Hostinger
 
-- **Bingo no está incluido** en el código, catálogo, base de datos, carpeta de producción ni ZIP, en cumplimiento de las restricciones publicadas por Hostinger para este tipo de juegos.
-- La arquitectura es modular: los juegos son motores independientes registrados en `GameRegistry`. Si en el futuro se despliega en un alojamiento autorizado, podría añadirse un juego nuevo sin modificar salas, autenticación ni polling.
-- No se incluyen apuestas, pagos, rankings globales ni chat libre.
+### Situación
+
+- La etapa 8 incorpora **Bingo familiar recreativo** (2–8 jugadores, sin apuestas, dinero ni premios) en el código, el catálogo y la migración SQL, tal como se solicitó.
+- La documentación inicial del proyecto registró que **la política de Hostinger prohíbe el bingo y los juegos tipo casino en todos sus planes, incluso sin apuestas**. Esa es una limitación del proveedor de alojamiento, no técnica: el juego funciona con PHP + MySQL + polling y no requiere Node, WebSockets ni servicios de pago.
+- Antes de publicar esta rama en Hostinger, **revisa la política vigente** (Reglas de uso / Juegos y apuestas) o consulta con soporte. Si sigue prohibido, no publiques Bingo en ese plan.
+
+### Alternativas compatibles (sin tocar código)
+
+1. **Ocultar Bingo solo en la base de datos de Hostinger** (mantiene el rediseño y los 13 juegos previos en el mismo despliegue):
+   ```sql
+   -- Después de aplicar 20261227_bingo_categorias.sql (o si solo aplicas las categorías)
+   UPDATE games SET status = 'coming_soon' WHERE slug = 'bingo-familiar';
+   ```
+   Con `coming_soon`, la API rechaza crear salas de Bingo (`422 GAME_UNAVAILABLE`), la tarjeta aparece como “Próximamente” en el catálogo y no se puede jugar; las rutas `/tv/CODIGO` solo responden para salas existentes. Para volver a habilitarlo cuando haya autorización: `UPDATE games SET status = 'available' WHERE slug = 'bingo-familiar';`.
+2. **Publicar el rediseño y Bingo en un alojamiento autorizado**: VPS de Hostinger (KVM) con el mismo stack PHP 8 + MySQL si su política para VPS lo permite, u otro proveedor que permita juegos de bingo recreativos. El paquete `hostinger/public_html` y `backend/database/schema.sql` funcionan sin cambios; solo se ajusta `gamehub-config.php` y el dominio. El modo TV sigue siendo polling público, sin procesos persistentes.
+3. **Aplicar solo las categorías nuevas sin habilitar Bingo**: si prefieres no insertar la fila, ejecuta únicamente los `UPDATE games SET category = ...` de la migración; el catálogo queda con 13 juegos y las seis categorías nuevas. La API y el frontend toleran que la fila de Bingo no exista.
+
+### Si Hostinger autoriza Bingo familiar
+
+- Aplica `backend/database/migrations/20261227_bingo_categorias.sql` y deja `bingo-familiar` en `available`.
+- Verifica `/api/games` (14 juegos), crea una sala de prueba, juega una partida entre dos dispositivos y abre `/tv/CODIGO` en otra pantalla.
+- El Modo TV consulta `GET /api/rooms/{code}/tv` cada ~1,1 s sin token; no expone cartones ni datos privados. No añade WebSockets, cron ni servicios de pago.
+- No se incluyen apuestas, pagos, premios, rankings globales ni chat libre.
 
 ---
 
@@ -228,8 +253,10 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 | `git push` falla por credenciales | Sesión de Git caducada | Vuelve a autenticarte con Git Credential Manager / `gh auth login` o usa un token de GitHub. |
 | Error de conexión a base de datos | Host incorrecto o usuario sin permisos | Usa `localhost`; confirma que la base `u690046906_gamehub` está asignada al sitio. |
 | “Tu sesión de invitado no es válida” | `localStorage` borrado o base recreada | Vuelve a entrar desde el enlace de invitación. |
-| No carga el catálogo | Esquema no importado o base incorrecta | Verifica que `games` tenga 13 filas y que `db.name` sea `u690046906_gamehub`. |
+| No carga el catálogo | Esquema no importado o base incorrecta | Verifica que `games` tenga 13 o 14 filas según hayas aplicado la migración de la etapa 8 y que `db.name` sea `u690046906_gamehub`. |
 | Error SQL por columna `mode`, `mode_config`, `settings` o `team` desconocida | Falta la migración de modos en una base existente | Aplica `backend/database/migrations/20261224_modes.sql` y recarga. |
+| Bingo no aparece o aparece “Próximamente” | Se aplicó `coming_soon` por la política de Hostinger o falta la migración de catálogo | Es el comportamiento esperado si Bingo está bloqueado; para habilitarlo, aplica `20261227_bingo_categorias.sql` y pon `status = 'available'` solo si la política lo permite. |
+| “No se encontró tu cartón” en Bingo | El jugador entró con otro token o la sala se reinició | Vuelve a entrar con el mismo enlace/dispositivo; el servidor entrega el cartón según la identidad del invitado. |
 
 Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La API no muestra trazas si `debug` es `false`.
 
@@ -240,7 +267,8 @@ Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La A
 - [x] Sitio creado en Hostinger con subdominio gratuito.
 - [x] SSL activo y redirección HTTPS.
 - [x] Base de datos `u690046906_gamehub` creada y asignada al sitio.
-- [x] Esquema importado (10 tablas, 13 juegos) y migración de modos aplicada en la base existente.
+- [x] Esquema importado (10 tablas, 13 juegos en la etapa publicada) y migración de modos aplicada en la base existente.
+- [ ] Etapa 8: aplicar `20261227_bingo_categorias.sql`, decidir si Bingo queda `available` o `coming_soon` según la política vigente y desplegar el nuevo build.
 - [x] `gamehub-config.php` creado fuera de `public_html`, con `debug => false`.
 - [x] Rama `production` con el build en la raíz, desplegada y con auto-deploy activo.
 - [x] `GET /api/health` responde `ok` y `database: ok`.

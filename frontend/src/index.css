@@ -4,54 +4,63 @@
   --font-display: "Fredoka Variable", "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
   --font-sans: "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
 
-  --color-cream: #fff8ee;
-  --color-paper: #fffdf8;
-  --color-ink: #2b2440;
-  --color-muted: #716985;
-  --color-line: #efe4d3;
+  --color-cream: #11131d;
+  --color-paper: #171c2b;
+  --color-surface: #1d2232;
+  --color-surface-2: #262d43;
+  --color-ink: #f3f5ff;
+  --color-muted: #9aa4bf;
+  --color-line: #2a3148;
 
-  --color-coral: #ff6b5e;
-  --color-coral-dark: #d9483c;
-  --color-coral-soft: #ffe6e0;
+  --color-coral: #fb7185;
+  --color-coral-dark: #be123c;
+  --color-coral-soft: #341a29;
 
-  --color-sun: #ffc93c;
-  --color-sun-dark: #d59a0c;
-  --color-sun-soft: #fff2c8;
+  --color-sun: #f59e0b;
+  --color-sun-dark: #b45309;
+  --color-sun-soft: #2e2415;
 
-  --color-sky: #45c4ec;
-  --color-sky-dark: #198fb8;
-  --color-sky-soft: #ddf5fd;
+  --color-sky: #22d3ee;
+  --color-sky-dark: #0e7490;
+  --color-sky-soft: #102b38;
 
   --color-grape: #8b5cf6;
-  --color-grape-dark: #6238cc;
-  --color-grape-soft: #eee5ff;
+  --color-grape-dark: #6d28d9;
+  --color-grape-soft: #241d45;
 
-  --color-mint: #2ec4a6;
-  --color-mint-dark: #168c76;
-  --color-mint-soft: #d9f7f0;
+  --color-mint: #34d399;
+  --color-mint-dark: #059669;
+  --color-mint-soft: #102d29;
 
   --color-rose: #f472b6;
-  --color-rose-dark: #c24286;
-  --color-rose-soft: #ffe4f2;
+  --color-rose-dark: #be185d;
+  --color-rose-soft: #32192d;
 
   --color-wa: #25d366;
-  --color-wa-dark: #168f45;
+  --color-wa-dark: #128c4a;
 
-  --shadow-card: 0 18px 45px -22px rgba(43, 36, 64, 0.28);
-  --shadow-pop: 0 6px 0 0 rgba(43, 36, 64, 0.12);
+  --shadow-card: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
+  --shadow-pop: 0 6px 0 0 rgba(0, 0, 0, 0.35);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
+    color-scheme: dark;
   }
 
   body {
-    @apply bg-cream font-sans text-ink antialiased;
+    @apply font-sans text-ink antialiased;
     min-height: 100dvh;
     overflow-x: hidden;
     text-rendering: optimizeLegibility;
+    background-color: var(--color-cream);
+    background-image:
+      radial-gradient(60rem 36rem at 8% -10%, rgba(139, 92, 246, 0.16), transparent 60%),
+      radial-gradient(48rem 32rem at 100% 0%, rgba(34, 211, 238, 0.10), transparent 55%),
+      radial-gradient(40rem 30rem at 50% 110%, rgba(245, 158, 11, 0.06), transparent 60%);
+    background-attachment: fixed;
   }
 
   h1,
@@ -69,13 +78,17 @@
   }
 
   ::selection {
-    background: var(--color-sun);
-    color: var(--color-ink);
+    background: var(--color-grape);
+    color: #ffffff;
   }
 
   :focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--color-sky) 75%, white);
+    outline: 3px solid color-mix(in srgb, var(--color-sky) 80%, white);
     outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-color: rgba(139, 92, 246, 0.55) transparent;
   }
 
   input,
@@ -102,39 +115,39 @@
   }
 
   .btn-primary {
-    @apply bg-coral text-white shadow-[0_5px_0_0_var(--color-coral-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-coral-dark)] disabled:shadow-none;
+    @apply bg-grape text-white shadow-[0_5px_0_0_#4c1d95] hover:brightness-110 active:translate-y-[3px] active:shadow-[0_2px_0_0_#4c1d95] disabled:shadow-none;
   }
 
   .btn-mint {
-    @apply bg-mint text-white shadow-[0_5px_0_0_var(--color-mint-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-mint-dark)] disabled:shadow-none;
+    @apply bg-mint text-[#04231b] shadow-[0_5px_0_0_#047857] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_#047857] disabled:shadow-none;
   }
 
   .btn-sun {
-    @apply bg-sun text-ink shadow-[0_5px_0_0_var(--color-sun-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-sun-dark)] disabled:shadow-none;
+    @apply bg-sun text-[#241604] shadow-[0_5px_0_0_#92400e] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_#92400e] disabled:shadow-none;
   }
 
   .btn-white {
-    @apply border-2 border-ink/10 bg-white text-ink shadow-[0_4px_0_0_rgba(43,36,64,0.12)] hover:bg-paper active:translate-y-[3px] active:shadow-[0_1px_0_0_rgba(43,36,64,0.12)] disabled:shadow-none;
+    @apply border-2 border-white/10 bg-surface-2 text-ink shadow-[0_4px_0_0_rgba(0,0,0,0.35)] hover:border-white/20 hover:bg-[#2d3550] active:translate-y-[3px] active:shadow-[0_1px_0_0_rgba(0,0,0,0.35)] disabled:shadow-none;
   }
 
   .btn-outline {
-    @apply border-2 border-ink/15 bg-transparent text-ink hover:border-ink/25 hover:bg-white/70 active:translate-y-[2px];
+    @apply border-2 border-white/15 bg-transparent text-ink hover:border-grape/50 hover:bg-grape/10 active:translate-y-[2px];
   }
 
   .btn-whatsapp {
-    @apply bg-wa text-white shadow-[0_5px_0_0_var(--color-wa-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-wa-dark)] disabled:shadow-none;
+    @apply bg-wa text-[#042415] shadow-[0_5px_0_0_var(--color-wa-dark)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_0_var(--color-wa-dark)] disabled:shadow-none;
   }
 
   .btn-ghost {
-    @apply text-ink hover:bg-ink/5 active:bg-ink/10;
+    @apply text-ink hover:bg-white/5 active:bg-white/10;
   }
 
   .btn-danger-soft {
-    @apply bg-coral-soft text-coral-dark hover:bg-[#ffd7cf] active:translate-y-[2px];
+    @apply bg-coral-soft text-coral-dark hover:bg-[#4a2035] active:translate-y-[2px];
   }
 
   .input-field {
-    @apply w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3 text-base font-bold text-ink placeholder:font-medium placeholder:text-muted/45 transition focus:border-coral focus:outline-none focus:ring-4 focus:ring-coral/15;
+    @apply w-full rounded-2xl border-2 border-white/10 bg-[#121726] px-4 py-3 text-base font-bold text-ink placeholder:font-medium placeholder:text-muted/45 transition focus:border-grape focus:outline-none focus:ring-4 focus:ring-grape/20;
   }
 
   .label {
@@ -142,7 +155,8 @@
   }
 
   .card {
-    @apply rounded-[28px] border border-ink/[0.06] bg-white shadow-card;
+    @apply rounded-[28px] border border-white/[0.07] shadow-card;
+    background-color: var(--color-surface);
   }
 
   .pill {
@@ -177,6 +191,131 @@
     background-image: radial-gradient(rgba(255, 255, 255, 0.24) 1.5px, transparent 1.5px);
     background-size: 20px 20px;
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tema oscuro: compatibilidad con superficies y textos heredados             */
+/* -------------------------------------------------------------------------- */
+
+.bg-white {
+  background-color: var(--color-surface) !important;
+}
+.bg-white\/95 {
+  background-color: color-mix(in srgb, var(--color-surface) 95%, transparent) !important;
+}
+.bg-white\/90 {
+  background-color: color-mix(in srgb, var(--color-surface) 90%, transparent) !important;
+}
+.bg-white\/85 {
+  background-color: color-mix(in srgb, var(--color-surface) 85%, transparent) !important;
+}
+.bg-white\/80 {
+  background-color: color-mix(in srgb, var(--color-surface) 80%, transparent) !important;
+}
+.bg-white\/75 {
+  background-color: color-mix(in srgb, var(--color-surface) 75%, transparent) !important;
+}
+.bg-white\/70 {
+  background-color: color-mix(in srgb, var(--color-surface) 70%, transparent) !important;
+}
+.bg-white\/65 {
+  background-color: color-mix(in srgb, var(--color-surface) 65%, transparent) !important;
+}
+.bg-white\/60 {
+  background-color: color-mix(in srgb, var(--color-surface) 60%, transparent) !important;
+}
+.bg-white\/55 {
+  background-color: color-mix(in srgb, var(--color-surface) 55%, transparent) !important;
+}
+.bg-white\/50 {
+  background-color: color-mix(in srgb, var(--color-surface) 50%, transparent) !important;
+}
+.bg-white\/45 {
+  background-color: color-mix(in srgb, var(--color-surface) 45%, transparent) !important;
+}
+.bg-white\/25 {
+  background-color: color-mix(in srgb, var(--color-surface) 25%, transparent) !important;
+}
+.bg-white\/20 {
+  background-color: color-mix(in srgb, var(--color-surface) 20%, transparent) !important;
+}
+.bg-white\/10 {
+  background-color: color-mix(in srgb, var(--color-surface) 10%, transparent) !important;
+}
+
+.bg-ink {
+  background-color: #0b0f1c !important;
+}
+.bg-ink\/90 {
+  background-color: rgba(11, 15, 28, 0.9) !important;
+}
+.bg-ink\/85 {
+  background-color: rgba(11, 15, 28, 0.85) !important;
+}
+.bg-ink\/60 {
+  background-color: rgba(6, 8, 16, 0.72) !important;
+}
+.bg-ink\/45 {
+  background-color: rgba(6, 8, 16, 0.68) !important;
+}
+
+.text-coral-dark {
+  color: #fda4af;
+}
+.text-sun-dark {
+  color: #fcd34d;
+}
+.text-sky-dark {
+  color: #67e8f9;
+}
+.text-grape-dark {
+  color: #c4b5fd;
+}
+.text-mint-dark {
+  color: #6ee7b7;
+}
+.text-rose-dark {
+  color: #f9a8d4;
+}
+
+/* Las ilustraciones de los juegos conservan su paleta clara original como portadas. */
+.game-art {
+  --color-cream: #fff8ee;
+  --color-paper: #fffdf8;
+  --color-ink: #2b2440;
+  --color-muted: #716985;
+  --color-line: #efe4d3;
+  --color-coral: #ff6b5e;
+  --color-coral-dark: #d9483c;
+  --color-coral-soft: #ffe6e0;
+  --color-sun: #ffc93c;
+  --color-sun-dark: #d59a0c;
+  --color-sun-soft: #fff2c8;
+  --color-sky: #45c4ec;
+  --color-sky-dark: #198fb8;
+  --color-sky-soft: #ddf5fd;
+  --color-grape: #8b5cf6;
+  --color-grape-dark: #6238cc;
+  --color-grape-soft: #eee5ff;
+  --color-mint: #2ec4a6;
+  --color-mint-dark: #168c76;
+  --color-mint-soft: #d9f7f0;
+  --color-rose: #f472b6;
+  --color-rose-dark: #c24286;
+  --color-rose-soft: #ffe4f2;
+}
+.game-art .bg-white,
+.game-art .bg-white\/95,
+.game-art .bg-white\/90,
+.game-art .bg-white\/85,
+.game-art .bg-white\/80,
+.game-art .bg-white\/75,
+.game-art .bg-white\/70 {
+  background-color: #ffffff !important;
+}
+
+.keep-white {
+  background-color: #ffffff !important;
 }
 
 /* -------------------------------------------------------------------------- */

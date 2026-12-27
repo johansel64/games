@@ -4,11 +4,11 @@ import type { ReactNode } from 'react';
 type Tone = 'coral' | 'mint' | 'sky' | 'grape' | 'sun';
 
 const TONES: Record<Tone, string> = {
-  coral: 'border-coral/25 bg-coral-soft text-[#A93027]',
-  mint: 'border-mint/30 bg-mint-soft text-[#0E7562]',
-  sky: 'border-sky/35 bg-sky-soft text-[#0F6E8E]',
-  grape: 'border-grape/25 bg-grape-soft text-[#5730B5]',
-  sun: 'border-sun/50 bg-sun-soft text-[#8A5C00]',
+  coral: 'border-coral/25 bg-coral-soft text-coral-dark',
+  mint: 'border-mint/30 bg-mint-soft text-mint-dark',
+  sky: 'border-sky/35 bg-sky-soft text-sky-dark',
+  grape: 'border-grape/25 bg-grape-soft text-grape-dark',
+  sun: 'border-sun/50 bg-sun-soft text-sun-dark',
 };
 
 interface TurnIndicatorProps {

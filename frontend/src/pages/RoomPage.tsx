@@ -6,6 +6,7 @@ import { api, ApiError, isTerminalRoomError } from '../lib/api';
 import { newClientMoveId } from '../lib/id';
 import { getGameIcon, getGameTheme } from '../lib/games';
 import { botDifficultyLabel } from '../lib/bot';
+import type { BingoModalityId } from '../lib/bingo';
 import { useRoomState } from '../hooks/useRoomState';
 import { useToast } from '../contexts/ToastContext';
 import { useSound } from '../contexts/SoundContext';
@@ -262,6 +263,13 @@ function RoomSession({ code }: { code: string }) {
   const handleUpdateCategory = useCallback(
     async (category: string) => {
       await runMutation('settings', () => api.updateSettings(code, { category }));
+    },
+    [code, runMutation],
+  );
+
+  const handleUpdateBingoModalities = useCallback(
+    async (modalities: BingoModalityId[]) => {
+      await runMutation('settings', () => api.updateSettings(code, { bingo_modalities: modalities }));
     },
     [code, runMutation],
   );
@@ -531,6 +539,7 @@ function RoomSession({ code }: { code: string }) {
             onSetMode={(modeKey, playlist) => void handleSetMode(modeKey, playlist)}
             onSetTeam={(playerId, team) => void handleSetTeam(playerId, team)}
             onUpdateCategory={(category) => void handleUpdateCategory(category)}
+            onUpdateBingoModalities={(modalities) => void handleUpdateBingoModalities(modalities)}
             onToggleBot={(enabled) => void handleToggleBot(enabled)}
             onSetBotDifficulty={(difficulty) => void handleSetBotDifficulty(difficulty)}
             onChangeGame={() => setChangeGameOpen(true)}

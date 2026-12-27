@@ -129,6 +129,51 @@ export interface GameSession {
   finished_at: string | null;
 }
 
+export interface BingoPublicRound {
+  round: number;
+  modality: string;
+  winner_player_ids: number[];
+  reason: string;
+  at?: number;
+}
+
+export interface BingoPublicState {
+  phase: 'playing' | 'round_finished' | 'finished';
+  round_index: number;
+  round_number: number;
+  total_rounds: number;
+  modalities: string[];
+  current_modality: string | null;
+  drawn: number[];
+  last_number: number | null;
+  paused: boolean;
+  auto_draw: boolean;
+  next_draw_at: number | null;
+  scores: Record<string, number>;
+  round_winners: number[];
+  rounds_history: BingoPublicRound[];
+  host_player_id: number;
+  forfeited_by: number | null;
+}
+
+export interface BingoTvPlayer {
+  id: number;
+  nickname: string;
+  avatar: string;
+  is_host: boolean;
+}
+
+export interface BingoTvSnapshot {
+  server_time: number;
+  room: {
+    code: string;
+    status: RoomStatus;
+    game: Game;
+  };
+  players: BingoTvPlayer[];
+  state: BingoPublicState | null;
+}
+
 export type Outcome = 'win' | 'draw' | 'loss';
 
 export interface GameResult {

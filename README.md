@@ -3,7 +3,7 @@
 **Juegos multijugador casuales para compartir en familia.**  
 Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen desde el celular o la computadora. Sin registros, sin pagos y sin rankings complicados.
 
-> Proyecto personal/familiar. **Bingo no está incluido**: la política de Hostinger prohíbe el bingo y los juegos tipo casino en todos sus planes, incluso sin apuestas. La arquitectura es modular para añadir juegos solo en alojamientos autorizados.
+> Proyecto personal/familiar. Esta rama incorpora **Bingo familiar recreativo** (sin apuestas, dinero ni premios) como juego número 14. **Aviso Hostinger:** la política documentada al inicio del proyecto prohíbe el bingo en sus planes incluso sin apuestas; antes de publicar esta versión en Hostinger revisa las condiciones vigentes o mantén Bingo en `coming_soon` en la base de datos de producción. La alternativa compatible es desplegar Bingo en un VPS/alojamiento autorizado o esperar autorización; el resto de la plataforma funciona igual. Ver [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 
 **Sitio publicado:** https://cuddly-ghostwhite-deer-47.hostingersite.com  
 **Repositorio:** https://github.com/johansel64/games (`main` = código fuente, `production` = build desplegado automáticamente en Hostinger).
@@ -13,8 +13,8 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 ## ¿Qué incluye?
 
 ### Etapa 1 · Base, identidad y salas
-- Página principal responsive con identidad visual propia (Fredoka + Nunito, paleta coral/sol/menta/cielo/uva, ilustraciones CSS/SVG, animaciones suaves).
-- Catálogo conectado a MySQL con filtros por categoría y 13 juegos disponibles.
+- Página principal responsive con identidad visual propia (Fredoka + Nunito, ilustraciones CSS/SVG, animaciones suaves). En la etapa 8 se rediseñó con tema oscuro moderno (violeta/cian/ámbar).
+- Catálogo conectado a MySQL con filtros por categoría y 14 juegos disponibles.
 - Creación de sala con apodo + avatar (12 avatares), sin cuenta.
 - Ingreso por enlace `/unirse/CODIGO` o escribiendo el código de 6 caracteres.
 - Sala de espera con código, enlace para copiar, botón de WhatsApp, lista de jugadores, presencia en línea, expulsión y cierre.
@@ -72,6 +72,7 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 | Charadas | ✓ | ✓ | — | ✓ |
 | Teléfono descompuesto | ✓ | — | — | — |
 | ¿Quién soy? | ✓ | ✓ | — | ✓ |
+| Bingo familiar | ✓ | — | — | — |
 
 - El lobby solo ofrece los modos compatibles con el juego de la sala. En torneo la sala admite hasta 8 participantes aunque el juego base sea de 2; en liga se valida que todos los juegos de la playlist permitan la cantidad de jugadores activa.
 
@@ -79,16 +80,28 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - **Jugar solo contra la IA**: al crear una sala se puede marcar “Jugar solo contra la IA” en los juegos compatibles; también se puede agregar o quitar la IA desde el lobby. La sala queda con el anfitrión y un jugador “IA” y se puede empezar sin esperar a nadie. La IA responde automáticamente en su turno (las acciones humanas y el sondeo disparan su jugada).
 - **Niveles de dificultad**: antes de crear la sala o desde el lobby se elige **Fácil**, **Normal** o **Difícil**. Cada nivel ajusta la estrategia del bot: en Tres en raya y Cuatro en línea cambia la profundidad/precisión de búsqueda; en Damas, Memoria, Adivina quién, Palabras, Ahorcado, Piedra, papel o tijera y Trivia también varía entre jugadas más relajadas y rivales más exigentes. La dificultad se guarda en `rooms.settings.bot_difficulty` y se muestra en el lobby y en los resultados.
 - **Turnos encadenados**: si la IA conserva el turno tras una acción (aciertos de Ahorcado, parejas de Memoria, capturas múltiples de Damas o pregunta + decisión de Adivina quién), el servidor encadena sus jugadas en la misma petición para que no tenga que esperar varios sondeos.
-- **Juegos con IA**: Tres en raya (minimax perfecto en difícil), Cuatro en línea (minimax con poda alfa-beta), Damas (heurística con capturas obligatorias y búsqueda de respuesta rival en difícil), Piedra, papel o tijera (en difícil anticipa la última elección rival), Memoria (recuerda cartas vistas), Adivina quién (pregunta, descarta y acusa), Palabras encadenadas (en difícil elige palabras que dejan pocas opciones al rival), Ahorcado (en difícil filtra palabras compatibles por categoría y pista) y Trivia familiar. El resto de juegos (Dibuja y adivina, Charadas, Teléfono descompuesto y ¿Quién soy?) no muestran la opción de IA.
+- **Juegos con IA**: Tres en raya (minimax perfecto en difícil), Cuatro en línea (minimax con poda alfa-beta), Damas (heurística con capturas obligatorias y búsqueda de respuesta rival en difícil), Piedra, papel o tijera (en difícil anticipa la última elección rival), Memoria (recuerda cartas vistas), Adivina quién (pregunta, descarta y acusa), Palabras encadenadas (en difícil elige palabras que dejan pocas opciones al rival), Ahorcado (en difícil filtra palabras compatibles por categoría y pista) y Trivia familiar. El resto de juegos (Dibuja y adivina, Charadas, Teléfono descompuesto, ¿Quién soy? y Bingo familiar) no muestran la opción de IA.
 - La IA solo está disponible en modo individual; el lobby lo indica y bloquea otros modos mientras esté presente. El anfitrión puede quitarla en cualquier momento desde la sala de espera.
 - **Cambiar de juego sin perder la sala**: desde el lobby, desde el menú de opciones o desde la pantalla de resultados terminada, el anfitrión puede elegir otro juego. Se conservan todos los jugadores activos (y la IA y su dificultad si aplica), pero solo se habilitan los juegos compatibles con la cantidad actual de participantes: por ejemplo, con 4 jugadores se ofrecen Memoria, Trivia, Dibuja y adivina, Piedra, papel o tijera, Palabras, Ahorcado, ¿Quién soy?, Charadas o Teléfono descompuesto, y se bloquean los duelos de 2. El modal muestra primero los juegos compatibles y agrupa los no disponibles con el motivo. Al cambiar se vuelve a la sala de espera con modo individual y equipos limpios.
 
 ### Etapa 7 · Más diseño y jugabilidad
-- **Cómo jugar**: botón “Cómo jugar” en la barra superior de la sala (para todos, también en móvil con icono `?`) que abre un modal con el objetivo, los pasos, los controles, la puntuación y un consejo para cada uno de los 13 juegos.
+- **Cómo jugar**: botón “Cómo jugar” en la barra superior de la sala (para todos, también en móvil con icono `?`) que abre un modal con el objetivo, los pasos, los controles, la puntuación y un consejo para cada uno de los 14 juegos.
 - **Atajos de teclado con pistas visuales**: Tres en raya (teclas 1–9), Cuatro en línea (1–7 para soltar en cada columna), Piedra, papel o tijera (1–3), Trivia familiar (A–D o 1–4) y Ahorcado (letras del teclado físico, incluida Ñ). Las teclas se muestran como pequeñas teclas visuales en escritorio, con `aria-keyshortcuts`, y se ignoran cuando escribes en un campo o hay un diálogo abierto.
 - **Avisos de turno**: sonido de inicio al comenzar la partida y sonido suave cuando vuelve a tocarte; el título de la pestaña indica “¡Tu turno!”, “En partida”, “Resultados” o “Sala de espera” y se restaura al salir.
 - **Catálogo más útil**: filtro “Con IA” con contador (combinable con las categorías), botón “Sorpréndeme” que elige un juego al azar y abre la creación de sala, y estado vacío con botón para quitar filtros.
 - **Ambiente y jerarquía visual**: fondo suave con los colores del juego activo, cabecera de partida con el icono del juego, y ajustes de jugabilidad como deseleccionar fichas en Damas tocándolas de nuevo o pulsando una casilla vacía, y resaltado del último movimiento en Tres en raya.
+
+### Etapa 8 · Rediseño oscuro y Bingo familiar
+- **Nueva identidad visual**: fondo `#11131D`, superficies `#1D2232`, violeta principal `#8B5CF6`, cian `#22D3EE` y ámbar `#F59E0B`, con tipografía Fredoka + Nunito, foco visible, `prefers-reduced-motion` y adaptación móvil. Se conservan los nombres de tokens Tailwind para no romper los 14 juegos, pero se redefinieron a la paleta oscura; las portadas ilustradas (`.game-art`) mantienen su paleta clara original.
+- **Home renovada**: cabecera con navegación, perfil local (apodo + avatar guardados solo en el dispositivo), hero “¿A qué vamos a jugar hoy?”, catálogo con seis categorías (**Familiares**, **Trivia y conocimiento**, **Palabras**, **Estrategia**, **Competitivos**, **Fiesta y reuniones**), filtro “Con IA”, sección **Tus juegos recientes** con datos reales de `localStorage` y actividad solo cuando existe; sin estadísticas ficticias.
+- **Bingo familiar** · 2 a 8 jugadores, modo individual, sin apuestas ni premios:
+  - Cartones 5×5 únicos generados y validados en el servidor (B 1-15, I 16-30, N 31-45, G 46-60, O 61-75, centro LIBRE). Cada jugador ve solo su cartón.
+  - El anfitrión canta números (1-75 sin repetir) manualmente o con sorteo automático cada 4 s; puede pausar/reanudar y reiniciar la partida con confirmación desde el menú de sala.
+  - Cada jugador marca o desmarca solo números ya sorteados; el servidor rechaza marcas inválidas y valida el patrón ganador contra los números cantados, sin confiar en las marcas del cliente.
+  - Modalidades configurables en el lobby (mínimo una): línea horizontal, línea vertical, diagonal, cuatro esquinas y cartón lleno. Se juega una ronda por modalidad en orden canónico, con el mismo cartón; al ganar una ronda intermedia el anfitrión avanza a la siguiente y al final se generan resultados y revancha.
+  - **Modo TV**: ruta pública `/tv/CODIGO` y endpoint `GET /api/rooms/{code}/tv` con solo datos públicos (último número, historial, tablero 1-75, jugadores y ganadores de ronda, nunca cartones), pensada para abrirse en otra pantalla o pestaña y entrar en pantalla completa.
+  - Persistencia sin tablas nuevas: estado de partida en `game_sessions.state` (JSON), jugadas en `game_moves`, resultados en `game_results` y modalidades en `rooms.settings.bingo_modalities`. Solo se añade la fila `bingo-familiar` al catálogo y se actualizan categorías.
+  - Validación en servidor: pertenencia a sala, solo el anfitrión sortea/pausa/avanza, números sin duplicados, marcado solo de números sorteados, BINGO comprobado por patrón, ganador único por ronda ante peticiones concurrentes y reasignación de anfitrión si sale durante la partida.
 
 ---
 
@@ -119,10 +132,10 @@ game-hub/
 │   ├── src/
 │   │   ├── pages/            HomePage, JoinPage, RoomPage
 │   │   ├── components/       UI, sala, resultados, reacciones, modales, GameHelpModal, Kbd
-│   │   ├── games/            13 módulos de juego + componentes de sala por equipos/torneo/liga
+│   │   ├── games/            14 módulos de juego (incluye bingo/) + componentes de sala por equipos/torneo/liga
 │   │   ├── hooks/            useRoomState (polling), useCountdown, useGameKeys
 │   │   ├── contexts/         SoundContext, ToastContext
-│   │   ├── lib/              api, avatares, temas, sonido, perfiles, dificultad de IA, gameHelp
+│   │   ├── lib/              api, avatares, temas, sonido, perfiles, recientes, bingo, dificultad de IA, gameHelp
 │   │   └── types.ts
 │   └── public/
 ├── backend/                  API REST en PHP 8 sin dependencias externas
@@ -130,12 +143,12 @@ game-hub/
 │   ├── src/
 │   │   ├── Controllers/      Catálogo y salas
 │   │   ├── Services/         GuestService, RoomService, GameService (modos, IA y avance automático)
-│   │   ├── Games/            13 motores + GameEngine, AbstractGame, GameModes, BotDifficulty y registro
+│   │   ├── Games/            14 motores (incluye BingoEngine) + GameEngine, AbstractGame, GameModes, BotDifficulty y registro
 │   │   ├── Http/             Request, Router, Response
 │   │   └── Support/          Validator, RateLimiter, Constants, Dates
 │   ├── config/               config.example.php (local: config.local.php, ignorado)
-│   ├── database/schema.sql   Esquema + catálogo de 13 juegos
-│   ├── database/migrations/  Migración de columnas de modos para bases existentes
+│   ├── database/schema.sql   Esquema + catálogo de 14 juegos
+│   ├── database/migrations/  Migraciones para bases existentes (modos y Bingo/categorías)
 │   └── bin/setup-database.php
 ├── hostinger/
 │   ├── README.md             Instrucciones de la carpeta de despliegue
@@ -177,9 +190,9 @@ game-hub/
    ```bash
    php backend/bin/setup-database.php
    ```
-   El script crea la base si no existe e importa `backend/database/schema.sql` (13 juegos disponibles).  
+   El script crea la base si no existe e importa `backend/database/schema.sql` (14 juegos disponibles).  
    Alternativa: crea la base desde tu gestor MySQL e importa `backend/database/schema.sql` (por ejemplo con phpMyAdmin).
-   Si actualizas una base existente de una versión anterior, aplica también `backend/database/migrations/20261224_modes.sql` (agrega `rooms.mode`, `rooms.mode_config`, `rooms.settings` y `room_players.team`).
+   Si actualizas una base existente de una versión anterior, aplica `backend/database/migrations/20261224_modes.sql` (columnas de modos) y `backend/database/migrations/20261227_bingo_categorias.sql` (fila de Bingo familiar y nuevas categorías del catálogo). No hacen falta tablas nuevas para Bingo.
 
 4. Arranca API y frontend juntos:
    ```bash
@@ -239,7 +252,9 @@ git push origin main
 bun run deploy:git
 ```
 
-`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build, las pruebas de API (11 base + 4 de la etapa anterior + 12 de juegos nuevos y modos) y las comprobaciones unitarias de los motores.
+`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build, las pruebas de API (incluida la suite de Bingo) y las comprobaciones unitarias de los motores.
+
+> **Antes de publicar en Hostinger:** aplica la migración `20261227_bingo_categorias.sql` solo si has confirmado que la política vigente de Hostinger permite Bingo familiar recreativo. Si no lo permite, deja la fila `bingo-familiar` en `coming_soon` (el catálogo, el lobby y la API dejan de ofrecerlo sin tocar código) o publica esta versión en un alojamiento autorizado. Detalles en [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 
 Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 
@@ -261,13 +276,14 @@ Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTIN
 - Todas las consultas usan **PDO con sentencias preparadas**; el estado real de cada partida vive en el servidor.
 - Las acciones se serializan bloqueando la fila de la sala (`SELECT … FOR UPDATE`) dentro de transacciones; cada jugada lleva un `client_move_id` único para evitar duplicados por reintentos.
 - Los permisos del anfitrión se validan en el servidor (iniciar, reiniciar, revancha, expulsar, cerrar, preguntas y configuración de modo, equipos, categoría y avance de liga).
-- Los estados con información oculta (elecciones de piedra/papel/tijera, respuestas de trivia, cartas de memoria, palabras de ahorcado/charadas, cadena del teléfono descompuesto, personajes y candidatos de ¿Quién soy?) se **sanean por jugador** antes de enviarse.
+- Los estados con información oculta (elecciones de piedra/papel/tijera, respuestas de trivia, cartas de memoria, palabras de ahorcado/charadas, cadena del teléfono descompuesto, personajes y candidatos de ¿Quién soy?, **cartones de Bingo ajenos y marcas privadas**) se **sanean por jugador** antes de enviarse. El Modo TV usa una vista pública saneada que nunca incluye cartones.
+- En Bingo, el servidor valida pertenencia a la sala, que solo el anfitrión sortee/pause/avance, que no haya números repetidos, que solo se marquen números sorteados y que el patrón ganador esté completo antes de aceptar `BINGO`; el bloqueo de sala garantiza un único ganador por ronda.
 - Límites de frecuencia por IP cifrada para crear/unir salas y límite por jugador para reacciones.
 - Salas abandonadas: lobby 3 h, partida 6 h, sala cerrada visible 15 min; limpieza oportunista al crear salas.
 
 ## Lo que no se incluyó (a propósito)
 
-- **Bingo** (restricción de Hostinger para este despliegue).
-- Chatt libre, videollamada, cuentas, recuperación de contraseña, pagos, rankings globales o notificaciones push.
+- **Apuestas, dinero, premios, compras, rankings globales, chat libre, videollamada, cuentas o notificaciones push.** Bingo familiar es únicamente recreativo.
+- **Publicar Bingo en Hostinger sin revisar su política:** el juego está implementado y probado, pero la política documentada de Hostinger prohíbe el bingo incluso sin apuestas. Es una limitación del alojamiento, no del código; la alternativa compatible está en [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 - WebSockets propios: el sondeo AJAX es suficiente para el alcance familiar y la arquitectura deja preparado el cambio (ver arquitectura).
 #

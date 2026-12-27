@@ -12,6 +12,7 @@ import {
   Puzzle,
   Search,
   SpellCheck,
+  Ticket,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -29,64 +30,64 @@ export interface GameTheme {
 
 const THEMES: Record<string, GameTheme> = {
   coral: {
-    soft: 'bg-[#FFE9E3]',
+    soft: 'bg-[#331C2B]',
     gradient: 'from-[#FFE9E3] via-[#FFF4EC] to-[#FFD7CD]',
     blob: 'bg-[#FFC7B9]',
     chip: 'bg-white/85 text-[#B7352D]',
-    text: 'text-[#D94A3D]',
-    button: 'bg-coral text-white shadow-[0_4px_0_0_var(--color-coral-dark)]',
+    text: 'text-[#fda4af]',
+    button: 'bg-[#fb7185] text-[#2b0a14] shadow-[0_4px_0_0_#9f1239]',
     artBadge: 'bg-white/90 text-[#B7352D]',
-    leaderRow: 'border-[#FFC5BA] bg-[#FFF1ED]',
+    leaderRow: 'border-[#7f2f3f] bg-[#2d1a26]',
   },
   sun: {
-    soft: 'bg-[#FFF2C8]',
+    soft: 'bg-[#2E2415]',
     gradient: 'from-[#FFF2C8] via-[#FFF9E8] to-[#FFE28F]',
     blob: 'bg-[#FFD766]',
     chip: 'bg-white/85 text-[#966700]',
-    text: 'text-[#B47B00]',
-    button: 'bg-sun text-ink shadow-[0_4px_0_0_var(--color-sun-dark)]',
+    text: 'text-[#fbbf24]',
+    button: 'bg-[#f59e0b] text-[#241604] shadow-[0_4px_0_0_#92400e]',
     artBadge: 'bg-white/90 text-[#966700]',
-    leaderRow: 'border-[#FFE08A] bg-[#FFF9E7]',
+    leaderRow: 'border-[#8a5a14] bg-[#2a2113]',
   },
   mint: {
-    soft: 'bg-[#D9F7F0]',
+    soft: 'bg-[#102d29]',
     gradient: 'from-[#D9F7F0] via-[#F0FCF8] to-[#B8EFE2]',
     blob: 'bg-[#8FE3D0]',
     chip: 'bg-white/85 text-[#0E7C69]',
-    text: 'text-[#12846F]',
-    button: 'bg-mint text-white shadow-[0_4px_0_0_var(--color-mint-dark)]',
+    text: 'text-[#6ee7b7]',
+    button: 'bg-[#34d399] text-[#04231b] shadow-[0_4px_0_0_#047857]',
     artBadge: 'bg-white/90 text-[#0E7C69]',
-    leaderRow: 'border-[#A9EADB] bg-[#EFFBF8]',
+    leaderRow: 'border-[#1f6f5f] bg-[#112925]',
   },
   sky: {
-    soft: 'bg-[#DDF5FD]',
+    soft: 'bg-[#102b38]',
     gradient: 'from-[#DDF5FD] via-[#F1FBFE] to-[#BDE9F8]',
     blob: 'bg-[#8EDBF3]',
     chip: 'bg-white/85 text-[#0F7A9D]',
-    text: 'text-[#147FA3]',
-    button: 'bg-sky text-ink shadow-[0_4px_0_0_var(--color-sky-dark)]',
+    text: 'text-[#67e8f9]',
+    button: 'bg-[#22d3ee] text-[#06222a] shadow-[0_4px_0_0_#0e7490]',
     artBadge: 'bg-white/90 text-[#0F7A9D]',
-    leaderRow: 'border-[#A7E3F5] bg-[#EFFAFD]',
+    leaderRow: 'border-[#1b6478] bg-[#102631]',
   },
   grape: {
-    soft: 'bg-[#EEE5FF]',
+    soft: 'bg-[#241d45]',
     gradient: 'from-[#EEE5FF] via-[#F8F4FF] to-[#DAC8FF]',
     blob: 'bg-[#C6ABFA]',
     chip: 'bg-white/85 text-[#5B32BF]',
-    text: 'text-[#6A3FD1]',
-    button: 'bg-grape text-white shadow-[0_4px_0_0_var(--color-grape-dark)]',
+    text: 'text-[#c4b5fd]',
+    button: 'bg-grape text-white shadow-[0_4px_0_0_#4c1d95]',
     artBadge: 'bg-white/90 text-[#5B32BF]',
-    leaderRow: 'border-[#D4C0FF] bg-[#F6F1FF]',
+    leaderRow: 'border-[#4c3b8a] bg-[#211b3a]',
   },
   rose: {
-    soft: 'bg-[#FFE4F2]',
+    soft: 'bg-[#32192d]',
     gradient: 'from-[#FFE4F2] via-[#FFF3F9] to-[#FFC9E3]',
     blob: 'bg-[#F9A9D0]',
     chip: 'bg-white/85 text-[#A83673]',
-    text: 'text-[#B33F7D]',
-    button: 'bg-rose text-white shadow-[0_4px_0_0_var(--color-rose-dark)]',
+    text: 'text-[#f9a8d4]',
+    button: 'bg-[#f472b6] text-[#2b0b1c] shadow-[0_4px_0_0_#9d174d]',
     artBadge: 'bg-white/90 text-[#A83673]',
-    leaderRow: 'border-[#FFC5E0] bg-[#FFF1F8]',
+    leaderRow: 'border-[#753253] bg-[#2c1827]',
   },
 };
 
@@ -108,6 +109,7 @@ const GAME_ICONS: Record<string, LucideIcon> = {
   drama: Drama,
   phone: Phone,
   puzzle: Puzzle,
+  ticket: Ticket,
 };
 
 export function getGameIcon(icon: string): LucideIcon {
@@ -141,6 +143,8 @@ export function scoreText(slug: string, score: number): string | null {
     case 'charadas':
     case 'quien-soy':
       return `${score} ${score === 1 ? 'punto' : 'puntos'}`;
+    case 'bingo-familiar':
+      return `${score} ${score === 1 ? 'bingo' : 'bingos'}`;
     default:
       return null;
   }
