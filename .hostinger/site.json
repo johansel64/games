@@ -1,9 +1,13 @@
 {
-  "domain": "cuddly-ghostwhite-deer-47.hostingersite.com",
-  "username": "u690046906",
-  "type": "php",
-  "repository": "johansel64/games",
   "branch": "production",
+  "config_path": "/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php",
   "database": "u690046906_gamehub",
-  "config_path": "/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php"
+  "domain": "cuddly-ghostwhite-deer-47.hostingersite.com",
+  "kind": "website",
+  "orderId": 1010486187,
+  "path": "hostinger/public_html",
+  "repository": "johansel64/games",
+  "source": "upload",
+  "type": "static",
+  "username": "u690046906"
 }

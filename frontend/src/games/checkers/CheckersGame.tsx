@@ -232,8 +232,15 @@ export function CheckersGame({ snapshot, onAction }: GameComponentProps) {
                         selected === index && 'scale-105 ring-[3px] ring-sun ring-offset-1 ring-offset-[#D89A5B]',
                       )}
                     >
+                      <span className="pointer-events-none absolute inset-[10%] rounded-full border border-white/35" />
+                      <span className="pointer-events-none absolute left-[20%] top-[14%] h-[22%] w-[42%] -rotate-[35deg] rounded-full bg-white/45 blur-[1px]" />
+                      {!piece.k && (
+                        <svg viewBox="0 0 32 32" className="pointer-events-none absolute size-[28%] opacity-20" aria-hidden>
+                          <path d="m16 4 3.2 8.8L28 16l-8.8 3.2L16 28l-3.2-8.8L4 16l8.8-3.2L16 4Z" fill="white" />
+                        </svg>
+                      )}
                       {piece.k && (
-                        <Crown className={clsx('size-[52%]', pieceStyle.crown)} strokeWidth={2.6} fill="currentColor" />
+                        <Crown className={clsx('relative z-10 size-[54%] drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]', pieceStyle.crown)} strokeWidth={2.6} fill="currentColor" />
                       )}
                     </span>
                   )}

@@ -7,19 +7,12 @@ import { Avatar } from '../../components/Avatar';
 import { TurnIndicator } from '../../components/TurnIndicator';
 import { Spinner } from '../../components/Spinner';
 import { useSound } from '../../contexts/SoundContext';
+import { MemoryCreature } from './MemoryCreature';
 
 interface MemoryCardState {
   icon: string | null;
   face_up: boolean;
   matched: boolean;
-}
-
-interface MemoryLogEntry {
-  player_id: number;
-  indices: number[];
-  icons: string[];
-  matched: boolean;
-  at: number;
 }
 
 interface MemoryState {
@@ -31,7 +24,6 @@ interface MemoryState {
   resolve_at: number | null;
   cards: MemoryCardState[];
   last_match: { player_id: number; indices: number[]; icon: string } | null;
-  log: MemoryLogEntry[];
   pairs_total: number;
   pairs_found: number;
   card_count: number;
@@ -60,8 +52,16 @@ export function MemoryGame({ snapshot, onAction }: GameComponentProps) {
   const turnPlayer = displayPlayer(snapshot, state.turn_player_id);
   const progress = Math.min(100, Math.round((state.pairs_found / Math.max(1, state.pairs_total)) * 100));
   const lastIndices = state.last_match?.indices ?? [];
-  const recentLog = [...(state.log ?? [])].reverse().slice(0, 4);
-  const lastLog = recentLog[0] ?? null;
+  const botTurn = snapshot.players.some((player) => player.id === state.turn_player_id && player.is_bot);
+  const aiRevealIndices = new Set(
+    botTurn
+      ? state.flipped.length > 0
+        ? state.flipped
+        : state.last_match?.player_id === state.turn_player_id
+          ? state.last_match.indices
+          : []
+      : [],
+  );
 
   const flip = async (index: number) => {
     if (!myTurn) return;
@@ -126,57 +126,17 @@ export function MemoryGame({ snapshot, onAction }: GameComponentProps) {
           finished
             ? '¡Tablero completado! Todas las parejas están encontradas.'
             : isResolve
-              ? lastLog
-                ? `${displayPlayer(snapshot, lastLog.player_id).nickname} volteó ${lastLog.icons.join(' y ')}: no coinciden.`
-                : 'No coinciden… en un instante se voltean y cambia el turno.'
+              ? 'No coinciden… las cartas se quedan visibles un momento y luego cambia el turno.'
               : myTurn
                 ? '¡Tu turno! Voltea dos cartas y busca una pareja.'
-                : `Turno de ${turnPlayer.nickname}${turnPlayer.online ? '' : ' (desconectado)'}…`
+                : botTurn && state.flipped.length === 1
+                  ? `${turnPlayer.nickname} volteó una carta. Busca su pareja…`
+                  : botTurn && state.last_match?.player_id === state.turn_player_id
+                    ? `¡${turnPlayer.nickname} encontró pareja! Sigue jugando.`
+                    : `Turno de ${turnPlayer.nickname}${turnPlayer.online ? '' : ' (desconectado)'}…`
         }
         icon={myTurn ? <span aria-hidden>🔎</span> : undefined}
       />
-
-      {recentLog.length > 0 && (
-        <div className="mt-3 rounded-[22px] border border-white/[0.07] bg-surface p-3" aria-label="Últimas jugadas">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Últimas jugadas</p>
-            <span className="pill bg-white/[0.05] px-2 py-0.5 text-[9px] text-muted">Se ve lo que hizo cada jugador</span>
-          </div>
-          <ul className="mt-2 space-y-1.5">
-            {recentLog.map((entry, index) => {
-              const actor = displayPlayer(snapshot, entry.player_id);
-              return (
-                <li
-                  key={`${entry.at}-${entry.indices.join('-')}-${index}`}
-                  className={clsx(
-                    'flex flex-wrap items-center gap-2 rounded-2xl border px-2.5 py-1.5 text-xs font-bold',
-                    index === 0 ? 'animate-pop-in border-white/15 bg-white/[0.05]' : 'border-white/[0.05] bg-white/[0.02] opacity-75',
-                    entry.matched ? 'text-ink' : 'text-muted',
-                  )}
-                >
-                  <Avatar avatar={actor.avatar} size="xs" className="!size-7 !text-base ring-2 ring-white/10" />
-                  <span className="min-w-0 flex-1">
-                    <strong className="text-ink">{actor.is_you ? 'Tú' : actor.nickname}</strong> volteó{' '}
-                    <span className="inline-flex items-center gap-1 align-middle text-base" aria-hidden>
-                      {entry.icons.map((icon, iconIndex) => (
-                        <span key={`${icon}-${iconIndex}`}>{icon}</span>
-                      ))}
-                    </span>
-                  </span>
-                  <span
-                    className={clsx(
-                      'pill shrink-0 px-2 py-0.5 text-[9px]',
-                      entry.matched ? 'bg-mint-soft text-mint-dark' : 'bg-coral-soft text-coral-dark',
-                    )}
-                  >
-                    {entry.matched ? '¡Pareja!' : 'No coincide'}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
 
       <div className="mx-auto mt-4 grid max-w-[400px] grid-cols-4 gap-2 sm:gap-2.5" role="grid" aria-label="Tablero de memoria">
         {state.cards.map((card, index) => {
@@ -185,11 +145,13 @@ export function MemoryGame({ snapshot, onAction }: GameComponentProps) {
           const isPending = pending === index;
           const canClick = myTurn && !faceUp && !matched && pending === null;
           const isLastMatch = matched && lastIndices.includes(index);
+          const revealedByAi = aiRevealIndices.has(index) && faceUp;
           return (
             <button
               key={index}
               type="button"
               role="gridcell"
+              data-ai-reveal={revealedByAi ? 'true' : undefined}
               disabled={!canClick}
               onClick={() => flip(index)}
               aria-label={
@@ -207,34 +169,45 @@ export function MemoryGame({ snapshot, onAction }: GameComponentProps) {
               <span className={clsx('memory-card-inner block size-full', isLastMatch && 'animate-match')}>
                 <span
                   className={clsx(
-                    'memory-face memory-face-back ring-2 ring-white/45 shadow-[0_5px_0_0_rgba(12,88,75,0.32)]',
+                    'memory-face memory-face-back ring-2 ring-white/45 shadow-[inset_0_2px_0_rgba(255,255,255,0.24),0_6px_0_0_rgba(12,88,75,0.35),0_12px_24px_-12px_rgba(4,20,34,0.55)]',
                     state.turn_player_id === viewerId && !finished
                       ? 'bg-gradient-to-br from-[#3BD2B4] to-[#1B9B84]'
                       : 'bg-gradient-to-br from-[#2DB79E] to-[#157D6B]',
                   )}
                 >
-                  <span className="absolute inset-1.5 rounded-[15px] border-2 border-dashed border-white/25 sm:rounded-[17px]" aria-hidden />
-                  <span className="grid size-9 place-items-center rounded-2xl bg-white/20 font-display text-xl font-bold text-white sm:size-11 sm:text-2xl">
-                    <span aria-hidden>?</span>
+                  <span className="absolute inset-1.5 rounded-[15px] border-2 border-dashed border-white/30 sm:rounded-[17px]" aria-hidden />
+                  <span className="absolute -left-2 -top-3 size-10 rounded-full bg-white/10 blur-sm" aria-hidden />
+                  <span className="absolute bottom-1.5 right-2 size-1.5 rounded-full bg-white/70 shadow-[0_0_10px_2px_rgba(255,255,255,0.55)]" aria-hidden />
+                  <span className="grid size-10 place-items-center rounded-[17px] bg-white/20 shadow-[inset_0_1px_2px_rgba(255,255,255,0.4),0_4px_9px_rgba(5,68,67,0.16)] sm:size-12 sm:rounded-[19px]">
+                    <svg viewBox="0 0 40 40" className="size-7 text-white drop-shadow sm:size-8" aria-hidden>
+                      <path d="m20 3 4.1 11.6L36 19l-11.9 4.2L20 35l-4.1-11.8L4 19l11.9-4.4L20 3Z" fill="currentColor" />
+                      <circle cx="31.5" cy="7" r="2" fill="currentColor" opacity=".8" />
+                    </svg>
                   </span>
                   {isPending && <Spinner className="absolute size-6 text-white" />}
                 </span>
                 <span
                   className={clsx(
-                    'memory-face memory-face-front border-2',
+                    'memory-face memory-face-front border-2 border-white/80 bg-gradient-to-br from-[#FFFDF4] via-[#F4FCFF] to-[#E7F7F1] shadow-[inset_0_2px_0_rgba(255,255,255,0.85),0_6px_0_rgba(31,67,73,0.14)]',
                     matched
-                      ? 'border-mint/50 bg-mint-soft shadow-[0_4px_0_0_#A6E9DA]'
-                      : 'border-white bg-white shadow-[0_5px_0_0_rgba(43,36,64,0.12)]',
+                      ? 'ring-2 ring-mint/70 ring-offset-1 ring-offset-white'
+                      : 'ring-1 ring-[#B8D7D1]/60',
                   )}
                 >
                   {card.icon && (
-                    <span className="text-[34px] leading-none sm:text-5xl" aria-hidden>
-                      {card.icon}
+                    <span className="relative grid size-full place-items-center">
+                      <span className="absolute inset-[12%] rounded-full bg-white/70 shadow-[0_4px_14px_rgba(60,102,112,0.13)]" aria-hidden />
+                      <MemoryCreature icon={card.icon} className="relative z-10 size-[84%] p-1" />
                     </span>
                   )}
                   {matched && (
-                    <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-mint text-white">
+                    <span className="absolute right-1.5 top-1.5 z-20 grid size-5 place-items-center rounded-full bg-mint text-white shadow-[0_2px_6px_rgba(15,100,77,0.3)]">
                       <Check className="size-3" strokeWidth={3.5} aria-hidden />
+                    </span>
+                  )}
+                  {revealedByAi && (
+                    <span className="absolute bottom-1 left-1 z-20 rounded-full border border-white/70 bg-grape px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-white shadow">
+                      IA
                     </span>
                   )}
                 </span>

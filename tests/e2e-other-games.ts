@@ -339,7 +339,8 @@ async function closeViaMenu(page: Page): Promise<void> {
   await guest.locator('#results-title').waitFor({ timeout: 9000 });
   const hostResultsText = await host.locator('[aria-labelledby="results-title"]').first().innerText();
   check(hostResultsText.includes('parejas'), 'Los resultados de memoria muestran parejas');
-  check(/tablero y últimas jugadas/i.test(hostResultsText), 'los resultados de memoria muestran el tablero y las últimas jugadas');
+  check(/tablero final/i.test(hostResultsText), 'los resultados de memoria muestran el tablero final');
+  check(!/últimas jugadas/i.test(hostResultsText), 'los resultados de memoria no agregan un historial textual');
   await host.waitForTimeout(350);
   await host.screenshot({ path: `${SHOTS}/memory-results-host.png` });
   await guest.screenshot({ path: `${SHOTS}/memory-results-guest-mobile.png` });

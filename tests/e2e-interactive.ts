@@ -94,7 +94,7 @@ try {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/interactive-lobby-art.png`, fullPage: true });
 
-    console.log('\n== Memoria contra la IA: registro visible de lo que hizo la IA ==');
+    console.log('\n== Memoria contra la IA: se ven las cartas voltearse durante su turno ==');
     await page.getByRole('button', { name: /Empezar partida/ }).click();
     await page.getByRole('grid', { name: 'Tablero de memoria' }).waitFor();
     const snap0 = await fetchState(code, token);
@@ -102,8 +102,7 @@ try {
     check(bot, 'la partida tiene jugador IA');
     check(snap0.mode.bot_difficulty === 'easy', 'se creó con dificultad Fácil');
 
-    // El humano voltea cartas hasta fallar y ceder el turno a la IA (se usa la API para agilizar;
-    // la interfaz se actualiza por polling y es donde se comprueba el registro visible).
+    // El humano voltea cartas hasta fallar y ceder el turno a la IA (API para preparar el escenario).
     for (let attempt = 0; attempt < 8; attempt += 1) {
       let snap = await fetchState(code, token);
       let open = snap.session.state.cards
@@ -122,14 +121,18 @@ try {
       if (snap.session.state.phase === 'resolve' || snap.session.state.turn_player_id !== snap0.viewer.player_id) break;
     }
 
-    const withBotLog = await waitForStateWithBotLog(code, token, bot.id);
-    check(withBotLog.session.state.log.some((entry: any) => entry.player_id === bot.id), 'el estado registra las jugadas de la IA');
-    await page.getByLabel('Últimas jugadas').filter({ hasText: 'IA' }).waitFor({ timeout: 12000 });
-    const logText = await page.getByLabel('Últimas jugadas').innerText();
-    check(logText.includes('IA'), 'el panel de últimas jugadas muestra a la IA');
-    check(/pareja|no coincide/i.test(logText), 'el panel indica si acertó o falló');
+    const withBotReveal = await waitForBotFirstFlip(code, token, bot.id);
+    check(withBotReveal.session.state.flipped.length === 1, 'la primera carta de la IA se revela sola antes de la segunda');
+    const revealedIndex = withBotReveal.session.state.flipped[0];
+    check(withBotReveal.session.state.cards[revealedIndex].face_up, 'la primera carta volteada por la IA se ve en el tablero');
+    check(typeof withBotReveal.session.state.cards[revealedIndex].icon === 'string', 'el servidor entrega el dibujo de la carta revelada');
+    check(!('log' in withBotReveal.session.state), 'no se agrega un historial textual que reduzca el tablero');
+    await page.locator('[data-ai-reveal="true"]').first().waitFor({ timeout: 6000 });
+    check((await page.locator('[data-ai-reveal="true"]').count()) >= 1, 'el tablero señala visualmente la carta que está volteando la IA');
+    check((await page.locator('.memory-creature').count()) >= 1, 'la carta revelada muestra una ilustración propia');
+    check((await page.getByText('Últimas jugadas').count()) === 0, 'la partida no reserva espacio para el panel de últimas jugadas');
     await page.waitForTimeout(300);
-    await page.screenshot({ path: `${SHOTS}/interactive-memory-ai-log.png`, fullPage: true });
+    await page.screenshot({ path: `${SHOTS}/interactive-memory-ai-reveal.png`, fullPage: true });
     await closeFromMenu(page);
     await ctx.close();
   }
@@ -143,14 +146,21 @@ try {
 }
 await browser.close();
 
-async function waitForStateWithBotLog(code: string, token: string, botId: number): Promise<any> {
+async function waitForBotFirstFlip(code: string, token: string, botId: number): Promise<any> {
   const started = Date.now();
   let last: any = null;
-  while (Date.now() - started < 16000) {
+  while (Date.now() - started < 24000) {
     last = await fetchState(code, token);
-    const log: any[] = last.session?.state?.log ?? [];
-    if (log.some((entry) => entry.player_id === botId)) return last;
+    const game = last.session?.state;
+    if (
+      game?.phase === 'playing' &&
+      game.turn_player_id === botId &&
+      Array.isArray(game.flipped) &&
+      game.flipped.length === 1
+    ) {
+      return last;
+    }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  throw new Error(`Timeout esperando una jugada de la IA (log: ${JSON.stringify(last?.session?.state?.log ?? [])})`);
+  throw new Error(`Timeout esperando la primera carta visible de la IA (fase: ${last?.session?.state?.phase}, turno: ${last?.session?.state?.turn_player_id})`);
 }

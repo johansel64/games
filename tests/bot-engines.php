@@ -238,7 +238,9 @@ check(is_array($action) && $action['type'] === 'flip' && is_int($action['index']
 $first = $action['index'];
 $state = $memory->handleAction($state, 2, $action, 1000);
 $state['turn_player_id'] = 2;
-$action2 = $memory->botAction($state, 2, 1000);
+$state['bot_next_action_at'] = 1900;
+check($memory->botAction($state, 2, 1899) === null, 'Memoria: espera para dejar visible la primera carta de la IA');
+$action2 = $memory->botAction($state, 2, 1900);
 check(is_array($action2) && $action2['index'] !== $first, 'Memoria: elige una segunda carta distinta');
 $state = $memory->initState([1, 2], [], 1000);
 $state['matched'] = array_fill(0, 16, true);

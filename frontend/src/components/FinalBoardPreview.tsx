@@ -2,12 +2,7 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import type { Snapshot } from '../types';
 import { CharacterAvatar, type GuessCharacter } from '../games/guesswho/CharacterAvatar';
-
-interface MemoryLogEntry {
-  player_id: number;
-  icons: string[];
-  matched: boolean;
-}
+import { MemoryCreature } from '../games/memory/MemoryCreature';
 
 /**
  * Resumen visual de la jugada final dentro del panel de resultados:
@@ -117,45 +112,21 @@ export function FinalBoardPreview({ snapshot }: { snapshot: Snapshot }) {
     );
   } else if (slug === 'memoria' && Array.isArray(state.cards)) {
     const cards: Array<{ icon: string | null; matched: boolean }> = state.cards;
-    const log: MemoryLogEntry[] = Array.isArray(state.log) ? state.log.slice(-3).reverse() : [];
-    caption = 'Tablero y últimas jugadas';
-    note = 'Las parejas encontradas quedan boca arriba; abajo está lo último que volteó cada jugador.';
+    caption = 'Tablero final';
+    note = 'Todas las parejas descubiertas.';
     content = (
-      <div className="space-y-2.5">
-        <div className="mx-auto grid w-full max-w-[210px] grid-cols-4 gap-1.5" role="img" aria-label="Tablero final de memoria">
-          {cards.map((card, index) => (
-            <span
-              key={index}
-              className={clsx(
-                'grid aspect-square place-items-center rounded-xl border text-xl sm:text-2xl',
-                card.matched ? 'border-mint/40 bg-mint-soft/50' : 'border-white/[0.06] bg-white/[0.03]',
-              )}
-            >
-              {card.icon ?? '?'}
-            </span>
-          ))}
-        </div>
-        {log.length > 0 && (
-          <ul className="mx-auto flex max-w-md flex-col gap-1">
-            {log.map((entry, index) => {
-              const player = snapshot.players.find((item) => item.id === entry.player_id);
-              return (
-                <li
-                  key={`${entry.player_id}-${index}`}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.035] px-3 py-1.5 text-[11px] font-bold text-muted"
-                >
-                  <span className="min-w-0 truncate">
-                    <strong className="text-ink">{player?.is_you ? 'Tú' : player?.nickname ?? 'Jugador'}</strong> volteó{' '}
-                    <span className="text-sm">{entry.icons.join(' y ')}</span>
-                  </span>
-                  <span className={clsx('pill shrink-0 px-2 py-0 text-[9px]', entry.matched ? 'bg-mint-soft text-mint-dark' : 'bg-coral-soft text-coral-dark')}>
-                    {entry.matched ? '¡Pareja!' : 'No coincide'}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+      <div className="mx-auto grid w-full max-w-[250px] grid-cols-4 gap-1.5" role="img" aria-label="Tablero final de memoria">
+        {cards.map((card, index) => (
+          <span
+            key={index}
+            className={clsx(
+              'grid aspect-square place-items-center overflow-hidden rounded-xl border-2 bg-gradient-to-br from-[#FFFDF4] to-[#E7F7F1] p-0.5',
+              card.matched ? 'border-mint/55 shadow-[0_3px_0_rgba(54,169,132,0.2)]' : 'border-white/10',
+            )}
+          >
+            {card.icon ? <MemoryCreature icon={card.icon} className="size-full" /> : '?'}
+          </span>
+        ))}
       </div>
     );
   } else if (slug === 'adivina-quien' && Array.isArray(state.characters)) {

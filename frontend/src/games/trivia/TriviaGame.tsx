@@ -234,19 +234,20 @@ export function TriviaGame({ snapshot, clockOffset, onAction }: GameComponentPro
               >
                 <span
                   className={clsx(
-                    'grid size-9 shrink-0 place-items-center rounded-xl font-display text-base font-bold transition-colors',
+                    'relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-[15px] border font-display text-base font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_3px_0_rgba(51,38,86,0.1)] transition-colors',
                     isReveal
                       ? isCorrect
-                        ? 'bg-mint text-white'
+                        ? 'border-white/30 bg-gradient-to-br from-[#78E6BB] to-[#219C7D] text-white'
                         : isMine
-                          ? 'bg-coral text-white'
-                          : 'bg-ink/[0.06] text-muted'
+                          ? 'border-white/25 bg-gradient-to-br from-[#FF9D8F] to-[#D84B5A] text-white'
+                          : 'border-ink/[0.04] bg-ink/[0.06] text-muted'
                       : selected || isPending
-                        ? 'bg-grape text-white'
-                        : 'bg-cream text-muted group-hover:bg-white group-hover:text-grape-dark',
+                        ? 'border-white/20 bg-gradient-to-br from-[#A78BFA] to-[#6D55CF] text-white'
+                        : 'border-white/80 bg-gradient-to-br from-[#FFFDF4] to-[#E7EAF7] text-muted group-hover:from-white group-hover:to-[#F2EBFF] group-hover:text-grape-dark',
                   )}
                   aria-hidden
                 >
+                  <span className="pointer-events-none absolute left-1.5 top-1 h-1.5 w-4 rotate-[-35deg] rounded-full bg-white/40" />
                   {letter}
                 </span>
                 <span className="min-w-0 flex-1 text-[15px] font-extrabold leading-snug text-ink sm:text-base">

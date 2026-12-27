@@ -556,7 +556,7 @@ function RoomSession({ code }: { code: string }) {
           <>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="relative block size-16 shrink-0 overflow-hidden rounded-[20px] border border-white/15 shadow-card sm:size-[72px] sm:rounded-[22px]" aria-hidden>
+                <span className="relative block size-[76px] shrink-0 overflow-hidden rounded-[24px] border-2 border-white/15 shadow-[0_12px_24px_-12px_rgba(0,0,0,0.65)] ring-1 ring-white/10 sm:size-[88px] sm:rounded-[27px]" aria-hidden>
                   <GameArt slug={game.slug} theme={game.theme} compact />
                 </span>
                 <div>

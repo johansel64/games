@@ -556,7 +556,7 @@ export function BingoGame({ snapshot, clockOffset, onAction, onUpdateBingoHelp }
                           isFree
                             ? 'border-sun/50 bg-sun-soft text-sun-dark'
                             : marked
-                              ? 'border-grape bg-grape text-white shadow-[0_4px_0_0_#4c1d95]'
+                              ? 'border-[#C7B5FF] bg-gradient-to-br from-[#9B80F2] via-grape to-[#573BB5] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.24),0_5px_0_0_#39277E,0_8px_14px_-8px_rgba(0,0,0,0.6)]'
                               : highlightCalled
                                 ? isDrawn
                                   ? 'cursor-pointer border-sun/60 bg-[#2b2a21] text-ink hover:-translate-y-0.5 hover:border-sun'
@@ -576,7 +576,7 @@ export function BingoGame({ snapshot, clockOffset, onAction, onUpdateBingoHelp }
                           value
                         )}
                         {marked && !isFree && (
-                          <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-white/25 sm:size-5">
+                          <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full border border-white/50 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_2px_4px_rgba(25,11,71,0.24)] sm:size-5">
                             <Check className="size-2.5 sm:size-3" strokeWidth={4} aria-hidden />
                           </span>
                         )}

@@ -214,11 +214,11 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
               <div className="animate-pop-in mx-auto mt-5 max-w-md rounded-[26px] border-2 border-mint/25 bg-mint-soft/45 px-5 py-6 text-center">
                 <span
                   className={clsx(
-                    'mx-auto grid size-20 place-items-center rounded-full bg-white text-5xl shadow-sm',
+                    'mx-auto grid size-24 place-items-center rounded-[28px] border-2 border-white/60 bg-gradient-to-br from-white to-[#EAF4FF] shadow-[0_12px_24px_-12px_rgba(29,48,88,0.42)]',
                     pickedMeta ? pickedMeta.soft : 'bg-white',
                   )}
                 >
-                  <span aria-hidden>{pickedMeta?.emoji ?? '🔒'}</span>
+                  {pickedMeta ? <ChoiceArt choice={pickedMeta.key} className="size-[78%]" /> : <span aria-hidden>🔒</span>}
                 </span>
                 <p className="mt-3 font-display text-xl font-bold text-ink">
                   {pickedMeta ? `Elegiste ${pickedMeta.label}` : '¡Elección enviada!'}
@@ -266,7 +266,7 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
                       aria-label={choice.label}
                       aria-keyshortcuts={String(index + 1)}
                       className={clsx(
-                        'group relative flex flex-col items-center gap-2 rounded-[26px] border-2 border-ink/[0.07] bg-white px-2 py-5 shadow-[0_6px_0_0_rgba(43,36,64,0.08)] transition-all duration-200 hover:-translate-y-1.5 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-55 sm:py-7',
+                        'group relative flex flex-col items-center gap-2 rounded-[26px] border-2 border-white/10 bg-gradient-to-br from-surface to-[#182337] px-2 py-5 shadow-[0_8px_0_0_rgba(7,13,28,0.34),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-200 hover:-translate-y-1.5 active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-55 sm:py-7',
                         choice.hover,
                       )}
                     >
@@ -276,8 +276,8 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
                           <Spinner className="size-10 text-coral" />
                         </span>
                       ) : (
-                        <span className="text-[46px] leading-none transition-transform duration-200 group-hover:scale-110 sm:text-[68px]" aria-hidden>
-                          {choice.emoji}
+                        <span className="grid size-[68px] place-items-center transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110 sm:size-[84px]">
+                          <ChoiceArt choice={choice.key} className="size-full" />
                         </span>
                       )}
                       <span className="font-display text-base font-bold text-ink sm:text-xl">{choice.label}</span>
@@ -332,9 +332,7 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
                       <p className="mt-0.5 truncate text-xs font-bold text-muted">
                         {meta ? (
                           <>
-                            <span className="mr-1" aria-hidden>
-                              {meta.emoji}
-                            </span>
+                            <ChoiceArt choice={meta.key} className="mr-1 inline-block size-7 align-middle" />
                             {meta.label}
                           </>
                         ) : (
@@ -368,5 +366,42 @@ export function RockPaperScissorsGame({ snapshot, clockOffset, onAction }: GameC
         )}
       </div>
     </div>
+  );
+}
+
+function ChoiceArt({ choice, className }: { choice: ChoiceKey; className?: string }) {
+  if (choice === 'piedra') {
+    return (
+      <svg viewBox="0 0 96 96" className={className} aria-hidden>
+        <path d="m18 68 3-24 18-21 25-2 17 20 1 24-19 14-29-2Z" fill="#9B8C83" stroke="#514B56" strokeWidth="5" strokeLinejoin="round" />
+        <path d="m24 52 16-22 8 6-14 21M53 28l10-3 15 18-9 5-12-10" fill="none" stroke="#D8CDC2" strokeWidth="5" strokeLinecap="round" />
+        <ellipse cx="39" cy="55" rx="3" ry="4" fill="#34313C" /><ellipse cx="59" cy="55" rx="3" ry="4" fill="#34313C" />
+        <path d="M43 66 Q49 72 56 65" fill="none" stroke="#514B56" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="73" cy="22" r="6" fill="#FFFFFF" opacity=".8" />
+      </svg>
+    );
+  }
+  if (choice === 'papel') {
+    return (
+      <svg viewBox="0 0 96 96" className={className} aria-hidden>
+        <path d="M24 13h35l16 17v52H24Z" fill="#FFFFFF" stroke="#4686A5" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M59 13v19h16" fill="#BDEBFA" stroke="#4686A5" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M33 42h31M33 51h24M33 72h29" stroke="#63B8D5" strokeWidth="3" strokeLinecap="round" opacity=".75" />
+        <circle cx="42" cy="61" r="2.8" fill="#33465C" /><circle cx="59" cy="61" r="2.8" fill="#33465C" />
+        <path d="M45 68 Q51 73 57 68" fill="none" stroke="#33465C" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="m15 31 3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#FFD866" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 96 96" className={className} aria-hidden>
+      <path d="M25 25 72 72M71 24 28 72" fill="none" stroke="#7D4057" strokeWidth="8" strokeLinecap="round" />
+      <path d="m25 25 46 47M71 24 28 72" fill="none" stroke="#E8F7FF" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="25" cy="25" r="11" fill="#F8FAFC" stroke="#8E5874" strokeWidth="5" />
+      <circle cx="71" cy="24" r="11" fill="#F8FAFC" stroke="#8E5874" strokeWidth="5" />
+      <circle cx="25" cy="25" r="4" fill="#FF7F9D" /><circle cx="71" cy="24" r="4" fill="#FF7F9D" />
+      <path d="m72 72 13 13M28 72 15 85" stroke="#F2B7CD" strokeWidth="6" strokeLinecap="round" />
+      <circle cx="49" cy="49" r="4" fill="#FFD866" />
+    </svg>
   );
 }

@@ -215,6 +215,9 @@ export function ConnectFourGame({ snapshot, onAction }: GameComponentProps) {
                       aria-hidden
                     >
                       <span className="absolute left-[22%] top-[16%] size-[24%] rounded-full bg-white/45 blur-[1px]" />
+                      <svg viewBox="0 0 32 32" className="absolute inset-[20%] size-[60%] opacity-20" aria-hidden>
+                        <path d="m16 3 3.2 9.8L29 16l-9.8 3.2L16 29l-3.2-9.8L3 16l9.8-3.2L16 3Z" fill="white" />
+                      </svg>
                     </span>
                   )}
                 </button>
