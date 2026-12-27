@@ -14,10 +14,10 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Base de datos | `u690046906_gamehub` (asignada al sitio) |
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
-| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `0f1ec50`, commit `c3ad21e` en `production`) |
+| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `8f85f34`, commit `4ac826b` en `production`) |
 | Etapa 8 (rediseño + Bingo) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `438c378`, build `af5076c`; actualización de ayuda visual opcional: fuente `a274bea`, build `5473734` en `production`, bundle `index-B6FC5yCb.js`). Catálogo migrado a 14 juegos; revisa la sección 9 sobre la política de Bingo |
 | Etapa 9 (chat interactivo, IA más asequible, Memoria y resultados) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `0f1ec50`, build `c3ad21e` en `production`, bundle `index-ClfGDX-t.js` y CSS `index-DMWzZkd1.css`). Sin cambios SQL ni tablas nuevas; catálogo con 14 juegos `available` (incluido Bingo, con la misma salvedad de la sección 9) |
-| Revisión posterior a etapa 9 (Memoria en vivo y piezas ilustradas) | **Publicada** el 2026-12-27 desde `hostinger/public_html` con Hostinger CLI (52 archivos; bundle `index-PrOpRxFB.js`, CSS `index-DmitLi5W.css`). Sin cambios SQL. Esta carga directa no actualizó Git: auto-deploy sigue habilitado en `production` (`c3ad21e`) y un push futuro de esa rama podría reemplazar esta build; el código fuente local aún requiere commit/publicación para sincronizarlo |
+| Revisión posterior a etapa 9 (Memoria en vivo y piezas ilustradas) | **Publicada y sincronizada** el 2026-12-27: carga local de `hostinger/public_html` (52 archivos; bundle `index-PrOpRxFB.js`, CSS `index-DmitLi5W.css`), fuente publicada en `redesign-ui-bingo` (`8f85f34`) y build de producción en `production` (`4ac826b`) mediante `bun run deploy:git`. Hostinger confirmó el auto-deploy completado. Sin cambios SQL |
 | Metadatos locales | `.hostinger/site.json` |
 
 > Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).
