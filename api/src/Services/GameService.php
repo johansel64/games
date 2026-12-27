@@ -12,6 +12,7 @@ use GameHub\Games\BotDifficulty;
 use GameHub\Games\GameEngine;
 use GameHub\Games\GameModes;
 use GameHub\Games\GameRegistry;
+use GameHub\Games\MemoryEngine;
 use GameHub\Games\TriviaEngine;
 use GameHub\Games\WhoAmIEngine;
 use GameHub\Support\Constants;
@@ -239,7 +240,8 @@ final class GameService
     /**
      * Si la sala tiene un jugador IA y le toca actuar, aplica una o varias acciones automáticas.
      * Se repite dentro de la misma transacción mientras la IA conserve el turno (aciertos de
-     * ahorcado, parejas de memoria, capturas múltiples de damas, pregunta + decisión de adivina quién).
+     * ahorcado, capturas múltiples de damas y pregunta + decisión de Adivina quién). Memoria
+     * avanza una carta por sondeo, con una pausa entre giros para hacer visible la acción en el tablero.
      * Se invoca tras las acciones humanas y en cada sondeo de estado.
      */
     public function playBotIfNeeded(string $code): void
@@ -322,11 +324,17 @@ final class GameService
                 }
                 $type = 'bot_' . substr((string) preg_replace('/[^a-z_]/', '', $action['type']), 0, 24);
                 $this->insertMove((int) $session['id'], $botId, $type, $action, 'bot_' . bin2hex(random_bytes(8)));
+                if ($game['slug'] === 'memoria') {
+                    $newState['bot_next_action_at'] = $now + MemoryEngine::BOT_FLIP_DELAY_MS;
+                }
                 $this->persistState($session, $newState, $engine, $activePlayers, $roomId);
                 if ($engine->isFinished($newState)) {
                     break;
                 }
                 $state = $newState;
+                if ($game['slug'] === 'memoria') {
+                    break;
+                }
             }
         });
     }
