@@ -174,7 +174,7 @@ GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones princip
 
 ## 3.b Verificación en producción (Hostinger) — etapa 7 publicada
 
-> Esta sección corresponde al último despliegue publicado (build de `main` `2db707b`, commit `37fdeb7` en `production`, 13 juegos sin Bingo). La etapa 8 (rediseño oscuro + Bingo) está verificada en local y **pendiente de decisión/despliegue** por la política de Hostinger descrita en `docs/DESPLIEGUE-HOSTINGER.md`.
+> La tabla siguiente resume la verificación histórica de la etapa 7 (build de `main` `2db707b`, commit `37fdeb7` en `production`, 13 juegos sin Bingo). Las etapas 8 y 9 ya están publicadas en el mismo sitio; su verificación en vivo se registra al final de la tabla y en `docs/DESPLIEGUE-HOSTINGER.md`.
 
 Sitio: **https://cuddly-ghostwhite-deer-47.hostingersite.com**  
 Repositorio: `johansel64/games` · rama desplegada automáticamente: `production` · base: `u690046906_gamehub`.
@@ -251,3 +251,5 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | API + E2E contra el sitio real de Hostinger de la etapa 7 (13 juegos, sin Bingo) | **Aprobado históricamente** (35/35 API, 163/163 unitarias PHP y 8/8 suites E2E) |
 | Publicación de la etapa 8 (rediseño + Bingo) en Hostinger | **Publicada** el 2026-12-27 (build `438c378` → commit `af5076c` en `production`, deploy completado; catálogo de 14 juegos migrado). Se deja constancia de la salvedad de política de Bingo en `docs/DESPLIEGUE-HOSTINGER.md` sección 9 |
 | Verificación en vivo etapa 8 | `/` sirve `index-B6FC5yCb.js` (build `5473734`); `/api/games` responde 14 juegos con `bingo-familiar: available`; `tests/e2e-bingo.ts` aprobado contra la URL pública, incluida la ayuda de números cantados desactivada por defecto y activada por el anfitrión durante la partida (ráfagas concurrentes de la API pueden devolver 500 en hosting compartido; la UI y la E2E usan sorteos secuenciales) |
+| Publicación de la etapa 9 (chat interactivo, IA más asequible, Memoria y resultados) en Hostinger | **Publicada** el 2026-12-27 (fuente `0f1ec50` → build `c3ad21e` en `production`, deploy completado). Sin migración SQL ni tablas nuevas |
+| Verificación en vivo etapa 9 | `/api/health` `ok`; `/api/games` con 14 juegos y `bingo-familiar: available`; `/` sirve `index-ClfGDX-t.js` y `index-DMWzZkd1.css`; `tests/e2e-interactive.ts`, `tests/e2e-new-games.ts`, `tests/e2e-modes.ts`, `tests/e2e-home-join.ts`, `tests/e2e-tictactoe.ts` y `tests/e2e-other-games.ts` aprobados contra la URL pública (Home ilustrada, Memoria contra IA con “Últimas jugadas”, Adivina quién y ¿Quién soy? con chat manual, tablero final en resultados de Tres en raya/Cuatro en línea/Memoria). Datos de prueba limpiados (`rooms`, `guest_players` y `rate_limits` en 0) |

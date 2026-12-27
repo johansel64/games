@@ -14,8 +14,9 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Base de datos | `u690046906_gamehub` (asignada al sitio) |
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
-| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado de la etapa anterior: build de `2db707b`, commit `37fdeb7` en `production`) |
+| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `0f1ec50`, commit `c3ad21e` en `production`) |
 | Etapa 8 (rediseño + Bingo) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `438c378`, build `af5076c`; actualización de ayuda visual opcional: fuente `a274bea`, build `5473734` en `production`, bundle `index-B6FC5yCb.js`). Catálogo migrado a 14 juegos; revisa la sección 9 sobre la política de Bingo |
+| Etapa 9 (chat interactivo, IA más asequible, Memoria y resultados) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `0f1ec50`, build `c3ad21e` en `production`, bundle `index-ClfGDX-t.js` y CSS `index-DMWzZkd1.css`). Sin cambios SQL ni tablas nuevas; catálogo con 14 juegos `available` (incluido Bingo, con la misma salvedad de la sección 9) |
 | Metadatos locales | `.hostinger/site.json` |
 
 > Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).
@@ -109,7 +110,7 @@ La API envía además `Cache-Control: no-store`, `X-Content-Type-Options`, `Refe
 ### Base de datos
 - Base y usuario: `u690046906_gamehub`.
 - Host para PHP en Hostinger: `localhost` (el `srv1280.hstgr.io` que muestra hPanel es solo para conexiones externas).
-- Esquema importado: 10 tablas y 14 juegos en el catálogo de la etapa 8 (incluidas las columnas de modos en `rooms` y `room_players.team`). En el sitio publicado actual (etapa anterior) hay 13 juegos.
+- Esquema importado: 10 tablas y 14 juegos en el catálogo publicado (incluidas las columnas de modos en `rooms` y `room_players.team`). La etapa 9 no añade tablas ni migraciones.
 - Se puede importar `backend/database/schema.sql` desde phpMyAdmin; en bases existentes, aplicar `backend/database/migrations/20261224_modes.sql` y `backend/database/migrations/20261227_bingo_categorias.sql` (con la salvedad de la sección 9 para Bingo).
 
 ### `gamehub-config.php`
@@ -237,6 +238,7 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 - La migración `backend/database/migrations/20261227_bingo_categorias.sql` ya está aplicada en `u690046906_gamehub` y `bingo-familiar` está en `available`.
 - Verificado en producción: `/api/games` devuelve 14 juegos, `/` sirve el bundle nuevo `index-B6FC5yCb.js`, y `tests/e2e-bingo.ts` pasa contra la URL pública (perfil local, recientes, lobby, ayuda de números cantados desactivada por defecto y activable solo por el anfitrión, partida completa, pausa/automático, Modo TV y resultados).
 - La ayuda visual `bingo_highlight_called` no requiere migración SQL: se guarda en `rooms.settings` y las salas existentes toman `false` por defecto.
+- La **etapa 9** también está publicada sin migración SQL (fuente `0f1ec50`, build `c3ad21e`, bundle `index-ClfGDX-t.js`): `/api/games` devuelve 14 juegos, `/api/health` responde `ok` y las suites E2E de Home, Tres en raya, Cuatro en línea/Piedra/Trivia/Memoria, Adivina quién/Dibuja y adivina/Palabras encadenadas, ¿Quién soy?/modos y Memoria contra la IA con registro visible pasaron contra la URL pública. Datos de prueba limpiados al terminar (`rooms`, `guest_players` y `rate_limits` en 0).
 - El Modo TV consulta `GET /api/rooms/{code}/tv` cada ~1,1 s sin token; no expone cartones ni datos privados. No añade WebSockets, cron ni servicios de pago.
 - No se incluyen apuestas, pagos, premios, rankings globales ni chat libre.
 
@@ -270,7 +272,8 @@ Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La A
 - [x] SSL activo y redirección HTTPS.
 - [x] Base de datos `u690046906_gamehub` creada y asignada al sitio.
 - [x] Esquema importado (10 tablas, 13 juegos en la etapa publicada) y migración de modos aplicada en la base existente.
-- [ ] Etapa 8: aplicar `20261227_bingo_categorias.sql`, decidir si Bingo queda `available` o `coming_soon` según la política vigente y desplegar el nuevo build.
+- [x] Etapa 8: aplicar `20261227_bingo_categorias.sql`, decidir si Bingo queda `available` o `coming_soon` según la política vigente y desplegar el nuevo build (publicado con Bingo `available` a petición expresa; salvedad vigente en la sección 9).
+- [x] Etapa 9: desplegar el build con chat interactivo, IA más asequible, registro de Memoria, resultados con tablero final y gráficos propios; verificar `/api/games` (14 juegos), bundle y E2E contra la URL pública; limpiar datos de prueba.
 - [x] `gamehub-config.php` creado fuera de `public_html`, con `debug => false`.
 - [x] Rama `production` con el build en la raíz, desplegada y con auto-deploy activo.
 - [x] `GET /api/health` responde `ok` y `database: ok`.
