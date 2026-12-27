@@ -496,6 +496,7 @@ final class RoomService
         }
         if ($baseGame['slug'] === 'bingo-familiar') {
             $settings['bingo_modalities'] = BingoEngine::normalizeModalities($settings['bingo_modalities'] ?? null);
+            $settings['bingo_highlight_called'] = (bool) ($settings['bingo_highlight_called'] ?? false);
         }
 
         $game = $baseGame;
@@ -1049,7 +1050,9 @@ final class RoomService
     }
 
     /**
-     * Guarda ajustes de la sala: categoría de ¿Quién soy? o modalidades de Bingo familiar.
+     * Guarda ajustes de la sala: categoría de ¿Quién soy? o ajustes de Bingo familiar.
+     * En Bingo, las modalidades solo se cambian en el lobby; la ayuda para resaltar números
+     * cantados (desactivada por defecto) puede activarse o desactivarse también en partida.
      *
      * @param array<string, mixed> $body
      * @return array<string, mixed>
@@ -1058,38 +1061,70 @@ final class RoomService
     {
         $code = Validator::roomCode($rawCode);
         $category = $body['category'] ?? null;
+        $modalitiesProvided = array_key_exists('bingo_modalities', $body);
         $modalities = $body['bingo_modalities'] ?? null;
-        Database::transaction($this->pdo, function () use ($code, $guestId, $category, $modalities): void {
+        $highlightProvided = array_key_exists('bingo_highlight_called', $body);
+        $highlight = $body['bingo_highlight_called'] ?? null;
+        Database::transaction($this->pdo, function () use (
+            $code,
+            $guestId,
+            $category,
+            $modalitiesProvided,
+            $modalities,
+            $highlightProvided,
+            $highlight
+        ): void {
             $room = $this->games->lockRoom($code);
             $this->games->assertRoomOpen($room);
             $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
             if ($host['role'] !== 'host') {
                 throw new ApiException(403, 'FORBIDDEN', 'Solo el anfitrión puede cambiar los ajustes.');
             }
-            if ($room['status'] !== 'lobby') {
-                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Los ajustes solo se pueden cambiar en la sala de espera.');
-            }
             $game = $this->games->gameById((int) $room['game_id']);
             $settings = $this->decodeJsonArray($room['settings'] ?? null);
             if ($game['slug'] === 'quien-soy') {
+                if ($room['status'] !== 'lobby') {
+                    throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Los ajustes solo se pueden cambiar en la sala de espera.');
+                }
                 if (!is_string($category) || !WhoAmIEngine::categoryExists($category)) {
                     throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una categoría válida.', ['field' => 'category']);
                 }
                 $settings['category'] = $category;
             } elseif ($game['slug'] === 'bingo-familiar') {
-                if (!BingoEngine::isValidModalitiesList($modalities)) {
+                if ($room['status'] === 'finished') {
+                    throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'La partida ya terminó; inicia una revancha para cambiar los ajustes.');
+                }
+                if ($modalitiesProvided && $room['status'] !== 'lobby') {
+                    throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Las modalidades solo se pueden cambiar en la sala de espera.');
+                }
+                if (!$modalitiesProvided && !$highlightProvided) {
                     throw new ApiException(422, 'VALIDATION_ERROR', 'Elige al menos una modalidad válida de bingo.', ['field' => 'bingo_modalities']);
                 }
-                $settings['bingo_modalities'] = BingoEngine::normalizeModalities($modalities);
+                if ($modalitiesProvided) {
+                    if (!BingoEngine::isValidModalitiesList($modalities)) {
+                        throw new ApiException(422, 'VALIDATION_ERROR', 'Elige al menos una modalidad válida de bingo.', ['field' => 'bingo_modalities']);
+                    }
+                    $settings['bingo_modalities'] = BingoEngine::normalizeModalities($modalities);
+                }
+                if ($highlightProvided) {
+                    if (!is_bool($highlight)) {
+                        throw new ApiException(422, 'VALIDATION_ERROR', 'Indica si quieres activar o desactivar la ayuda de números cantados.', ['field' => 'bingo_highlight_called']);
+                    }
+                    $settings['bingo_highlight_called'] = $highlight;
+                }
             } else {
+                if ($room['status'] !== 'lobby') {
+                    throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Los ajustes solo se pueden cambiar en la sala de espera.');
+                }
                 throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Este juego no tiene ajustes configurables.');
             }
+            $ttl = $room['status'] === 'lobby' ? Constants::LOBBY_TTL_SECONDS : Constants::GAME_TTL_SECONDS;
             $stmt = $this->pdo->prepare(
                 'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
             );
             $stmt->execute([
                 $this->encodeJson($settings),
-                Clock::sqlAfter(Constants::LOBBY_TTL_SECONDS),
+                Clock::sqlAfter($ttl),
                 (int) $room['id'],
             ]);
         });
