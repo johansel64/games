@@ -286,10 +286,17 @@ final class HangmanEngine extends AbstractGame
             }
             return ['type' => 'guess_letter', 'letter' => $available[random_int(0, count($available) - 1)]];
         }
-        if ($difficulty === BotDifficulty::HARD) {
+        if ($difficulty === BotDifficulty::HARD && BotDifficulty::chance(60)) {
             $choice = $this->hardLetter($state, $guessed, $frequency);
             if ($choice !== null) {
                 return ['type' => 'guess_letter', 'letter' => $choice];
+            }
+        }
+        if ($difficulty === BotDifficulty::NORMAL && BotDifficulty::chance(30)) {
+            $alphabet = preg_split('//u', 'abcdefghijklmnñopqrstuvwxyz', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $available = array_values(array_filter($alphabet, static fn (string $letter): bool => !isset($guessed[$letter])));
+            if ($available !== []) {
+                return ['type' => 'guess_letter', 'letter' => $available[random_int(0, count($available) - 1)]];
             }
         }
         $choice = null;

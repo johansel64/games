@@ -104,6 +104,9 @@ async function closeViaMenu(page: Page): Promise<void> {
   const guestTitle = (await guest.locator('#results-title').textContent()) ?? '';
   check(hostTitle.includes('Ganaste'), `c4 host title: ${hostTitle}`);
   check(guestTitle.includes('Carla') && guestTitle.includes('gana'), `c4 guest title: ${guestTitle}`);
+  const c4ResultsText = await host.locator('[aria-labelledby="results-title"]').innerText();
+  check(/tablero final/i.test(c4ResultsText), 'los resultados de Cuatro en línea muestran el tablero final');
+  check(/fichas con anillo dorado.*en línea/i.test(c4ResultsText), 'se explica la línea ganadora de Cuatro en línea');
   await host.waitForTimeout(350);
   await host.screenshot({ path: `${SHOTS}/c4-results-host.png` });
 
@@ -336,6 +339,7 @@ async function closeViaMenu(page: Page): Promise<void> {
   await guest.locator('#results-title').waitFor({ timeout: 9000 });
   const hostResultsText = await host.locator('[aria-labelledby="results-title"]').first().innerText();
   check(hostResultsText.includes('parejas'), 'Los resultados de memoria muestran parejas');
+  check(/tablero y últimas jugadas/i.test(hostResultsText), 'los resultados de memoria muestran el tablero y las últimas jugadas');
   await host.waitForTimeout(350);
   await host.screenshot({ path: `${SHOTS}/memory-results-host.png` });
   await guest.screenshot({ path: `${SHOTS}/memory-results-guest-mobile.png` });

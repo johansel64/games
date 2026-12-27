@@ -190,22 +190,52 @@ final class ConnectFourEngine extends AbstractGame
         if ($legal === []) {
             return null;
         }
-        foreach ($legal as $option) {
-            $column = $option['column'];
-            $row = $option['row'];
-            $index = $row * self::COLS + $column;
-            $board[$index] = $botPlayerId;
-            $wins = $this->findWinningLine($board, $row, $column, $botPlayerId) !== null;
-            $board[$index] = null;
-            if ($wins) {
-                return ['type' => 'move', 'column' => $column];
+        $winChance = match ($difficulty) {
+            BotDifficulty::EASY => 50,
+            BotDifficulty::NORMAL => 88,
+            default => 100,
+        };
+        if (BotDifficulty::chance($winChance)) {
+            foreach ($legal as $option) {
+                $column = $option['column'];
+                $row = $option['row'];
+                $index = $row * self::COLS + $column;
+                $board[$index] = $botPlayerId;
+                $wins = $this->findWinningLine($board, $row, $column, $botPlayerId) !== null;
+                $board[$index] = null;
+                if ($wins) {
+                    return ['type' => 'move', 'column' => $column];
+                }
             }
         }
         if ($difficulty === BotDifficulty::EASY) {
             $option = $legal[random_int(0, count($legal) - 1)];
             return ['type' => 'move', 'column' => $option['column']];
         }
-        $depth = $difficulty === BotDifficulty::HARD ? 5 : 4;
+        if (BotDifficulty::chance(BotDifficulty::blunderPercent($difficulty))) {
+            $option = $legal[random_int(0, count($legal) - 1)];
+            return ['type' => 'move', 'column' => $option['column']];
+        }
+        // Bloquear al rival: Normal 45 %, Difícil 78 %.
+        if (BotDifficulty::chance($difficulty === BotDifficulty::HARD ? 78 : 45)) {
+            foreach ($legal as $option) {
+                $column = $option['column'];
+                $row = $option['row'];
+                $index = $row * self::COLS + $column;
+                $board[$index] = $opponentId;
+                $blocks = $this->findWinningLine($board, $row, $column, $opponentId) !== null;
+                $board[$index] = null;
+                if ($blocks) {
+                    return ['type' => 'move', 'column' => $column];
+                }
+            }
+        }
+        $thinkChance = $difficulty === BotDifficulty::HARD ? 55 : 25;
+        if (!BotDifficulty::chance($thinkChance)) {
+            $option = $legal[random_int(0, count($legal) - 1)];
+            return ['type' => 'move', 'column' => $option['column']];
+        }
+        $depth = $difficulty === BotDifficulty::HARD ? 4 : 2;
         $bestScore = -PHP_INT_MAX;
         $bestColumn = null;
         foreach ($legal as $option) {

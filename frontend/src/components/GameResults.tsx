@@ -7,6 +7,7 @@ import { getGameTheme, scoreText } from '../lib/games';
 import { botDifficultyLabel } from '../lib/bot';
 import { useSound } from '../contexts/SoundContext';
 import { Avatar } from './Avatar';
+import { FinalBoardPreview } from './FinalBoardPreview';
 import { Spinner } from './Spinner';
 
 interface GameResultsProps {
@@ -272,6 +273,8 @@ export function GameResults({
             {subline}
           </p>
         </div>
+
+        <FinalBoardPreview snapshot={snapshot} />
 
         {isTeams && teams.length > 0 && (
           <div className="mt-4 grid grid-cols-2 gap-2.5" aria-label="Puntaje final por equipos">

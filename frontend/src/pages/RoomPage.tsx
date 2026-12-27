@@ -4,7 +4,8 @@ import clsx from 'clsx';
 import { Home, KeyRound, RefreshCw, Trophy, Users } from 'lucide-react';
 import { api, ApiError, isTerminalRoomError } from '../lib/api';
 import { newClientMoveId } from '../lib/id';
-import { getGameIcon, getGameTheme } from '../lib/games';
+import { getGameTheme } from '../lib/games';
+import { GameArt } from '../components/GameArt';
 import { botDifficultyLabel } from '../lib/bot';
 import type { BingoModalityId } from '../lib/bingo';
 import { useRoomState } from '../hooks/useRoomState';
@@ -482,7 +483,6 @@ function RoomSession({ code }: { code: string }) {
   const showResults = isFinished && resultsVisible && !isTelephone;
   const canRestart = mode.type !== 'tournament' && mode.type !== 'league';
   const theme = getGameTheme(game.theme);
-  const GameIcon = getGameIcon(game.icon);
   const session = snapshot.session;
   const currentMatch =
     mode.type === 'tournament' && mode.current_match_index !== null
@@ -556,15 +556,8 @@ function RoomSession({ code }: { code: string }) {
           <>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span
-                  className={clsx(
-                    'grid size-12 shrink-0 place-items-center rounded-[18px] shadow-[0_5px_0_0_rgba(43,36,64,0.08)] ring-1 ring-white/70 sm:size-14 sm:rounded-[20px]',
-                    theme.soft,
-                    theme.text,
-                  )}
-                  aria-hidden
-                >
-                  <GameIcon className="size-6 sm:size-7" strokeWidth={2.3} />
+                <span className="relative block size-16 shrink-0 overflow-hidden rounded-[20px] border border-white/15 shadow-card sm:size-[72px] sm:rounded-[22px]" aria-hidden>
+                  <GameArt slug={game.slug} theme={game.theme} compact />
                 </span>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">

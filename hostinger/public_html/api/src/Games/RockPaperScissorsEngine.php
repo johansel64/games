@@ -235,7 +235,7 @@ final class RockPaperScissorsEngine extends AbstractGame
             $history = $state['history'];
             $lastRound = end($history);
             $lastChoice = is_array($lastRound) ? ($lastRound['choices'][$opponentId] ?? null) : null;
-            if (is_string($lastChoice) && in_array($lastChoice, self::CHOICES, true) && random_int(1, 100) <= 65) {
+            if (is_string($lastChoice) && in_array($lastChoice, self::CHOICES, true) && random_int(1, 100) <= 35) {
                 foreach (self::BEATS as $candidate => $beaten) {
                     if ($beaten === $lastChoice) {
                         return ['type' => 'choose', 'choice' => $candidate];

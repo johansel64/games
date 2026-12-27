@@ -4,6 +4,7 @@ import { Dices, Layers3, RefreshCw, Sparkles } from 'lucide-react';
 import type { Game } from '../../types';
 import { isAvailable } from '../../lib/games';
 import { ComingSoonCard, GameCard } from '../GameCard';
+import { CategoryArt, categoryPalette } from '../CategoryArt';
 import { Spinner } from '../Spinner';
 
 interface HomeCatalogProps {
@@ -133,54 +134,70 @@ export function HomeCatalog({ games, loading, error, onRetry, onPlay }: HomeCata
 
         {!loading && !error && (
           <>
-            <div className="mt-7 flex flex-wrap items-center gap-2">
+            <div className="mt-7 space-y-2.5">
               <div
-                className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0"
+                className="flex min-w-0 gap-2 overflow-x-auto pb-1 no-scrollbar sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0 lg:grid-cols-7"
                 role="group"
                 aria-label="Filtrar juegos por categoría"
               >
                 {categories.map((item) => {
                   const active = item === category;
                   const count = item === 'Todos' ? available.length : available.filter((game) => game.category === item).length;
+                  const palette = categoryPalette(item);
                   return (
                     <button
                       key={item}
                       type="button"
                       aria-pressed={active}
+                      aria-label={`${item}, ${count} ${count === 1 ? 'juego' : 'juegos'}`}
                       onClick={() => setCategory(item)}
                       className={clsx(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
+                        'group relative flex h-[104px] w-[132px] shrink-0 flex-col justify-between overflow-hidden rounded-[22px] border-2 bg-gradient-to-br p-2.5 text-left transition-all duration-200 sm:w-auto sm:min-w-0',
+                        palette.bg,
                         active
-                          ? 'border-grape bg-grape text-white shadow-[0_4px_0_0_#4c1d95]'
-                          : 'border-white/10 bg-surface text-muted hover:-translate-y-0.5 hover:border-grape/45 hover:text-ink',
+                          ? 'border-grape shadow-[0_5px_0_0_#4c1d95] sm:-translate-y-0.5'
+                          : 'border-white/[0.07] hover:-translate-y-0.5 hover:border-grape/45',
                       )}
                     >
-                      {item}
-                      <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] leading-none', active ? 'bg-white/20' : 'bg-white/[0.06]')}>
-                        {count}
+                      <CategoryArt
+                        category={item}
+                        className="pointer-events-none absolute -right-3 -top-1 h-[88px] w-[118px] opacity-95 transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <span
+                        className={clsx(
+                          'relative z-10 inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[9px] font-extrabold leading-none backdrop-blur-sm',
+                          active ? 'bg-grape text-white' : 'bg-black/35 text-white/85',
+                        )}
+                      >
+                        {count} {count === 1 ? 'juego' : 'juegos'}
+                      </span>
+                      <span className="relative z-10 max-w-[96px] text-[12px] font-extrabold leading-[1.12] text-white drop-shadow-sm">
+                        {item}
                       </span>
                     </button>
                   );
                 })}
               </div>
-              <button
-                type="button"
-                aria-pressed={onlyBot}
-                onClick={() => setOnlyBot((value) => !value)}
-                title="Mostrar solo juegos con modo contra la IA"
-                className={clsx(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
-                  onlyBot
-                    ? 'border-sky/60 bg-sky-soft text-sky-dark shadow-[0_4px_0_0_rgba(34,211,238,0.25)]'
-                    : 'border-white/10 bg-surface text-muted hover:-translate-y-0.5 hover:border-sky/40 hover:text-sky-dark',
-                )}
-              >
-                <Sparkles className="size-4" aria-hidden />
-                Con IA
-                <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] leading-none', onlyBot ? 'bg-white/10' : 'bg-sky-soft text-sky-dark')}>
-                  {available.filter((game) => game.supports_bot === true).length}
-                </span>
-              </button>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  aria-pressed={onlyBot}
+                  onClick={() => setOnlyBot((value) => !value)}
+                  title="Mostrar solo juegos con modo contra la IA"
+                  className={clsx(
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-extrabold transition-all duration-200',
+                    onlyBot
+                      ? 'border-sky/60 bg-sky-soft text-sky-dark shadow-[0_4px_0_0_rgba(34,211,238,0.25)]'
+                      : 'border-white/10 bg-surface text-muted hover:-translate-y-0.5 hover:border-sky/40 hover:text-sky-dark',
+                  )}
+                >
+                  <Sparkles className="size-4" aria-hidden />
+                  Con IA
+                  <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] leading-none', onlyBot ? 'bg-white/10' : 'bg-sky-soft text-sky-dark')}>
+                    {available.filter((game) => game.supports_bot === true).length}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {filtered.length > 0 ? (

@@ -260,7 +260,7 @@ await test('Dificultad de la IA: se guarda, se actualiza en el lobby y se limpia
 });
 
 // ---------------------------------------------------------------------------
-await test('La IA encadena acciones de su turno en una sola petición (Adivina quién)', async () => {
+await test('Adivina quién con IA: chat interactivo, la IA responde y pregunta, y decide en la misma petición', async () => {
   const { code, actor: host, snapshot } = await createRoom('adivina-quien', 'ChainHost', 'zorro', {
     bot: true,
     botDifficulty: 'normal',
@@ -268,13 +268,33 @@ await test('La IA encadena acciones de su turno en una sola petición (Adivina q
   const bot = snapshot.players.find((p: any) => p.is_bot);
   let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar adivina quién');
   eq(snap.session.state.turn_player_id, host.playerId, 'empieza el humano');
+
+  // El humano pregunta y la IA responde automáticamente en la misma petición.
+  snap = await act(code, host.token, 'ask', { text: '¿Tiene gafas?', bank_id: 'gafas' });
+  eq(snap.session.state.phase, 'deciding', 'tras preguntar, la IA ya respondió');
+  assert(snap.session.state.pending_question === null, 'no queda pregunta pendiente');
+  const firstAnswer = snap.session.state.history[snap.session.state.history.length - 1];
+  assert(firstAnswer.type === 'question' && firstAnswer.player_id === host.playerId, 'pregunta del humano registrada');
+  assert(firstAnswer.answered_by === bot.id, 'la IA respondió la pregunta');
+  eq(typeof firstAnswer.answer, 'boolean', 'respuesta Sí/No de la IA');
+
+  // El humano pasa y la IA formula una pregunta de su banco; ahora responde el humano.
   snap = await act(code, host.token, 'pass', {});
+  eq(snap.session.state.phase, 'answering', 'la IA pregunta y espera respuesta humana');
+  const pending = snap.session.state.pending_question;
+  assert(pending && pending.asker_id === bot.id, 'la IA hizo su pregunta');
+  assert(typeof pending.text === 'string' && pending.text.length >= 3, 'la pregunta de la IA tiene texto');
+  snap = await act(code, host.token, 'answer', { answer: true });
   const history: any[] = snap.session.state.history ?? [];
-  assert(history.some((event) => event.type === 'question' && event.player_id === bot.id), 'la IA hizo su pregunta');
+  assert(
+    history.some((event) => event.type === 'question' && event.player_id === bot.id && event.answered_by === host.playerId),
+    'la respuesta humana queda registrada',
+  );
+  eq(snap.session.state.pending_question, null, 'sin pregunta pendiente tras responder');
   eq(
     snap.session.state.turn_player_id,
     host.playerId,
-    'tras preguntar, la IA decide y devuelve el turno en la misma petición',
+    'tras la respuesta, la IA decide y devuelve el turno en la misma petición',
   );
   await api('POST', `/rooms/${code}/close`, { token: host.token });
 });

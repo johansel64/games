@@ -8,12 +8,16 @@ use GameHub\ApiException;
 
 /**
  * Adivina quién · 2 jugadores.
- * Cada jugador recibe un personaje secreto distinto. En su turno puede hacer una pregunta de sí/no
- * (el servidor la responde automáticamente según el personaje rival), descartar candidatos en su tablero,
- * acusar a un personaje o pasar. Acusar mal entrega el turno al rival; acertar gana la partida.
+ * Cada jugador recibe un personaje secreto distinto y ve el suyo. En su turno escribe una pregunta
+ * de sí/no en el chat; el rival la responde manualmente con Sí o No (la IA la responde si juega sola).
+ * Después el preguntador puede descartar personajes en su tablero, acusar o pasar el turno.
+ * El servidor ya no responde preguntas por los jugadores humanos: la conversación es entre ellos.
  */
 final class GuessWhoEngine extends AbstractGame
 {
+    public const MIN_QUESTION_LENGTH = 3;
+    public const MAX_QUESTION_LENGTH = 160;
+
     /** @var list<array{id:int,name:string,skin:string,hair:string,accessory:string}> */
     private const CHARACTERS = [
         ['id' => 1, 'name' => 'Zorg', 'skin' => 'verde', 'hair' => 'rojo', 'accessory' => 'gafas'],
@@ -42,24 +46,46 @@ final class GuessWhoEngine extends AbstractGame
         ['id' => 24, 'name' => 'Zeta', 'skin' => 'morado', 'hair' => 'verde', 'accessory' => 'gafas'],
     ];
 
-    /** @var list<array{id:string,label:string,attribute:string,value:string}> */
+    /**
+     * Banco ampliado de preguntas sugeridas (33). Cada una está asociada a un atributo para que
+     * la IA pueda responder y razonar cuando juega sola; las personas pueden escribir cualquier otra.
+     *
+     * @var list<array{id:string,label:string,attr:string,value:string,negate?:bool}>
+     */
     private const QUESTIONS = [
-        ['id' => 'piel_verde', 'label' => '¿Tiene la piel verde?', 'attribute' => 'skin', 'value' => 'verde'],
-        ['id' => 'piel_azul', 'label' => '¿Tiene la piel azul?', 'attribute' => 'skin', 'value' => 'azul'],
-        ['id' => 'piel_rosa', 'label' => '¿Tiene la piel rosa?', 'attribute' => 'skin', 'value' => 'rosa'],
-        ['id' => 'piel_amarilla', 'label' => '¿Tiene la piel amarilla?', 'attribute' => 'skin', 'value' => 'amarillo'],
-        ['id' => 'piel_naranja', 'label' => '¿Tiene la piel naranja?', 'attribute' => 'skin', 'value' => 'naranja'],
-        ['id' => 'piel_morada', 'label' => '¿Tiene la piel morada?', 'attribute' => 'skin', 'value' => 'morado'],
-        ['id' => 'pelo_rojo', 'label' => '¿Tiene el pelo rojo?', 'attribute' => 'hair', 'value' => 'rojo'],
-        ['id' => 'pelo_azul', 'label' => '¿Tiene el pelo azul?', 'attribute' => 'hair', 'value' => 'azul'],
-        ['id' => 'pelo_amarillo', 'label' => '¿Tiene el pelo amarillo?', 'attribute' => 'hair', 'value' => 'amarillo'],
-        ['id' => 'pelo_verde', 'label' => '¿Tiene el pelo verde?', 'attribute' => 'hair', 'value' => 'verde'],
-        ['id' => 'pelo_morado', 'label' => '¿Tiene el pelo morado?', 'attribute' => 'hair', 'value' => 'morado'],
-        ['id' => 'pelo_naranja', 'label' => '¿Tiene el pelo naranja?', 'attribute' => 'hair', 'value' => 'naranja'],
-        ['id' => 'gafas', 'label' => '¿Tiene gafas?', 'attribute' => 'accessory', 'value' => 'gafas'],
-        ['id' => 'sombrero', 'label' => '¿Lleva sombrero?', 'attribute' => 'accessory', 'value' => 'sombrero'],
-        ['id' => 'bigote', 'label' => '¿Tiene bigote?', 'attribute' => 'accessory', 'value' => 'bigote'],
-        ['id' => 'corona', 'label' => '¿Lleva corona?', 'attribute' => 'accessory', 'value' => 'corona'],
+        ['id' => 'piel_verde', 'label' => '¿Tiene la piel verde?', 'attr' => 'skin', 'value' => 'verde'],
+        ['id' => 'piel_azul', 'label' => '¿Tiene la piel azul?', 'attr' => 'skin', 'value' => 'azul'],
+        ['id' => 'piel_rosa', 'label' => '¿Tiene la piel rosa?', 'attr' => 'skin', 'value' => 'rosa'],
+        ['id' => 'piel_amarilla', 'label' => '¿Tiene la piel amarilla?', 'attr' => 'skin', 'value' => 'amarillo'],
+        ['id' => 'piel_naranja', 'label' => '¿Tiene la piel naranja?', 'attr' => 'skin', 'value' => 'naranja'],
+        ['id' => 'piel_morada', 'label' => '¿Tiene la piel morada?', 'attr' => 'skin', 'value' => 'morado'],
+        ['id' => 'piel_no_verde', 'label' => '¿Su piel no es verde?', 'attr' => 'skin', 'value' => 'verde', 'negate' => true],
+        ['id' => 'piel_no_azul', 'label' => '¿Su piel no es azul?', 'attr' => 'skin', 'value' => 'azul', 'negate' => true],
+        ['id' => 'piel_no_rosa', 'label' => '¿Su piel no es rosa?', 'attr' => 'skin', 'value' => 'rosa', 'negate' => true],
+        ['id' => 'piel_no_amarilla', 'label' => '¿Su piel no es amarilla?', 'attr' => 'skin', 'value' => 'amarillo', 'negate' => true],
+        ['id' => 'piel_no_naranja', 'label' => '¿Su piel no es naranja?', 'attr' => 'skin', 'value' => 'naranja', 'negate' => true],
+        ['id' => 'piel_no_morada', 'label' => '¿Su piel no es morada?', 'attr' => 'skin', 'value' => 'morado', 'negate' => true],
+        ['id' => 'pelo_rojo', 'label' => '¿Tiene el pelo rojo?', 'attr' => 'hair', 'value' => 'rojo'],
+        ['id' => 'pelo_azul', 'label' => '¿Tiene el pelo azul?', 'attr' => 'hair', 'value' => 'azul'],
+        ['id' => 'pelo_amarillo', 'label' => '¿Tiene el pelo amarillo?', 'attr' => 'hair', 'value' => 'amarillo'],
+        ['id' => 'pelo_verde', 'label' => '¿Tiene el pelo verde?', 'attr' => 'hair', 'value' => 'verde'],
+        ['id' => 'pelo_morado', 'label' => '¿Tiene el pelo morado?', 'attr' => 'hair', 'value' => 'morado'],
+        ['id' => 'pelo_naranja', 'label' => '¿Tiene el pelo naranja?', 'attr' => 'hair', 'value' => 'naranja'],
+        ['id' => 'pelo_no_rojo', 'label' => '¿Su pelo no es rojo?', 'attr' => 'hair', 'value' => 'rojo', 'negate' => true],
+        ['id' => 'pelo_no_azul', 'label' => '¿Su pelo no es azul?', 'attr' => 'hair', 'value' => 'azul', 'negate' => true],
+        ['id' => 'pelo_no_amarillo', 'label' => '¿Su pelo no es amarillo?', 'attr' => 'hair', 'value' => 'amarillo', 'negate' => true],
+        ['id' => 'pelo_no_verde', 'label' => '¿Su pelo no es verde?', 'attr' => 'hair', 'value' => 'verde', 'negate' => true],
+        ['id' => 'pelo_no_morado', 'label' => '¿Su pelo no es morado?', 'attr' => 'hair', 'value' => 'morado', 'negate' => true],
+        ['id' => 'pelo_no_naranja', 'label' => '¿Su pelo no es naranja?', 'attr' => 'hair', 'value' => 'naranja', 'negate' => true],
+        ['id' => 'gafas', 'label' => '¿Tiene gafas?', 'attr' => 'accessory', 'value' => 'gafas'],
+        ['id' => 'sombrero', 'label' => '¿Lleva sombrero?', 'attr' => 'accessory', 'value' => 'sombrero'],
+        ['id' => 'bigote', 'label' => '¿Tiene bigote?', 'attr' => 'accessory', 'value' => 'bigote'],
+        ['id' => 'corona', 'label' => '¿Lleva corona?', 'attr' => 'accessory', 'value' => 'corona'],
+        ['id' => 'sin_accesorio', 'label' => '¿No lleva ningún accesorio?', 'attr' => 'accessory', 'value' => 'ninguno'],
+        ['id' => 'sin_gafas', 'label' => '¿No tiene gafas?', 'attr' => 'accessory', 'value' => 'gafas', 'negate' => true],
+        ['id' => 'sin_sombrero', 'label' => '¿No lleva sombrero?', 'attr' => 'accessory', 'value' => 'sombrero', 'negate' => true],
+        ['id' => 'sin_bigote', 'label' => '¿No tiene bigote?', 'attr' => 'accessory', 'value' => 'bigote', 'negate' => true],
+        ['id' => 'sin_corona', 'label' => '¿No lleva corona?', 'attr' => 'accessory', 'value' => 'corona', 'negate' => true],
     ];
 
     public function slug(): string
@@ -93,6 +119,8 @@ final class GuessWhoEngine extends AbstractGame
             'player_ids' => $ids,
             'secrets' => [$ids[0] => $first, $ids[1] => $second],
             'turn_player_id' => $ids[0],
+            'pending_question' => null,
+            'next_question_number' => 1,
             'eliminated' => [$ids[0] => [], $ids[1] => []],
             'history' => [],
             'winner_player_id' => null,
@@ -116,6 +144,20 @@ final class GuessWhoEngine extends AbstractGame
             static fn (array $q): array => ['id' => $q['id'], 'label' => $q['label']],
             self::QUESTIONS
         );
+        $pending = $state['pending_question'] ?? null;
+        $publicPending = null;
+        if (is_array($pending)) {
+            $publicPending = [
+                'id' => (string) ($pending['id'] ?? ''),
+                'asker_id' => (int) ($pending['asker_id'] ?? 0),
+                'text' => (string) ($pending['text'] ?? ''),
+                'asked_at' => (int) ($pending['asked_at'] ?? 0),
+            ];
+        }
+        $answererId = null;
+        if ($state['phase'] === 'answering' && is_array($pending)) {
+            $answererId = (int) $pending['asker_id'] === (int) $viewerPlayerId ? null : $viewerPlayerId;
+        }
         return [
             'phase' => $state['phase'],
             'player_ids' => $ids,
@@ -124,6 +166,10 @@ final class GuessWhoEngine extends AbstractGame
             'forfeited_by' => $state['forfeited_by'],
             'characters' => self::CHARACTERS,
             'questions' => $questions,
+            'pending_question' => $publicPending,
+            'answerer_player_id' => $state['phase'] === 'answering' && is_array($pending)
+                ? ($answererId !== null ? $viewerPlayerId : ($opponentId ?? 0))
+                : null,
             'your_secret_id' => $state['secrets'][$viewerPlayerId] ?? null,
             'opponent_secret_id' => $finished && $opponentId !== null ? ($state['secrets'][$opponentId] ?? null) : null,
             'eliminated' => array_values($state['eliminated'][$viewerPlayerId] ?? []),
@@ -160,54 +206,77 @@ final class GuessWhoEngine extends AbstractGame
             return $state;
         }
 
+        if ($type === 'answer') {
+            $pending = $state['pending_question'] ?? null;
+            if ($state['phase'] !== 'answering' || !is_array($pending)) {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'No hay ninguna pregunta esperando respuesta.');
+            }
+            if ((int) $pending['asker_id'] === $playerId) {
+                throw new ApiException(403, 'FORBIDDEN', 'Solo tu rival puede responder la pregunta.');
+            }
+            if (!array_key_exists('answer', $action) || !is_bool($action['answer'])) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'La respuesta debe ser Sí o No.', ['field' => 'answer']);
+            }
+            $state['history'][] = [
+                'type' => 'question',
+                'id' => (string) $pending['id'],
+                'player_id' => (int) $pending['asker_id'],
+                'text' => (string) $pending['text'],
+                'bank_id' => $pending['bank_id'] ?? null,
+                'answer' => $action['answer'],
+                'answered_by' => $playerId,
+                'asked_at' => (int) $pending['asked_at'],
+                'answered_at' => $nowMs,
+            ];
+            $state['pending_question'] = null;
+            $state['phase'] = 'deciding';
+            return $state;
+        }
+
         if ((int) $state['turn_player_id'] !== $playerId) {
             throw new ApiException(409, 'INVALID_MOVE', 'Todavía no es tu turno.');
         }
 
         if ($type === 'ask') {
             if ($state['phase'] !== 'asking') {
-                throw new ApiException(409, 'INVALID_MOVE', 'Primero decide si acusas o pasas el turno.');
+                throw new ApiException(409, 'INVALID_MOVE', 'Primero espera la respuesta, acusa o pasa el turno.');
             }
-            $questionId = $action['question_id'] ?? null;
-            $question = null;
-            foreach (self::QUESTIONS as $candidate) {
-                if ($candidate['id'] === $questionId) {
-                    $question = $candidate;
-                    break;
+            $text = $this->normalizeQuestionText($action['text'] ?? null);
+            $bankId = null;
+            if (array_key_exists('bank_id', $action) && $action['bank_id'] !== null && $action['bank_id'] !== '') {
+                if (!is_string($action['bank_id']) || $this->bankQuestion($action['bank_id']) === null) {
+                    throw new ApiException(422, 'VALIDATION_ERROR', 'La pregunta sugerida no existe.', ['field' => 'bank_id']);
                 }
+                $bankId = $action['bank_id'];
             }
-            if ($question === null) {
-                throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una pregunta válida.');
-            }
-            foreach ($state['history'] as $event) {
-                if (($event['type'] ?? '') === 'question' && $event['player_id'] === $playerId && $event['question_id'] === $questionId) {
-                    throw new ApiException(409, 'INVALID_MOVE', 'Ya hiciste esa pregunta. Prueba con otra.');
-                }
-            }
-            $targetCharacterId = (int) $state['secrets'][$opponentId];
-            $targetCharacter = $this->characterById($targetCharacterId);
-            $answer = $targetCharacter !== null && $targetCharacter[$question['attribute']] === $question['value'];
-            $state['history'][] = [
-                'type' => 'question',
-                'player_id' => $playerId,
-                'question_id' => $question['id'],
-                'label' => $question['label'],
-                'answer' => $answer,
+            $number = (int) ($state['next_question_number'] ?? 1);
+            $state['next_question_number'] = $number + 1;
+            $state['pending_question'] = [
+                'id' => 'q' . $number,
+                'asker_id' => $playerId,
+                'text' => $text,
+                'bank_id' => $bankId,
+                'asked_at' => $nowMs,
             ];
-            $state['phase'] = 'deciding';
+            $state['phase'] = 'answering';
             return $state;
         }
 
         if ($type === 'pass') {
             if ($state['phase'] !== 'asking' && $state['phase'] !== 'deciding') {
-                throw new ApiException(409, 'INVALID_MOVE', 'No puedes pasar el turno ahora.');
+                throw new ApiException(409, 'INVALID_MOVE', 'Espera la respuesta antes de pasar el turno.');
             }
+            $state['history'][] = ['type' => 'pass', 'player_id' => $playerId, 'at' => $nowMs];
             $state['turn_player_id'] = $opponentId;
             $state['phase'] = 'asking';
+            $state['pending_question'] = null;
             return $state;
         }
 
         if ($type === 'guess') {
+            if ($state['phase'] !== 'asking' && $state['phase'] !== 'deciding') {
+                throw new ApiException(409, 'INVALID_MOVE', 'Espera la respuesta antes de acusar.');
+            }
             $characterId = $this->requireInt($action['character_id'] ?? null, 'Personaje inválido.');
             $character = $this->characterById($characterId);
             if ($character === null) {
@@ -220,14 +289,17 @@ final class GuessWhoEngine extends AbstractGame
                 'character_id' => $characterId,
                 'name' => $character['name'],
                 'correct' => $correct,
+                'at' => $nowMs,
             ];
             if ($correct) {
                 $state['phase'] = 'finished';
                 $state['winner_player_id'] = $playerId;
                 $state['turn_player_id'] = null;
+                $state['pending_question'] = null;
             } else {
                 $state['turn_player_id'] = $opponentId;
                 $state['phase'] = 'asking';
+                $state['pending_question'] = null;
             }
             return $state;
         }
@@ -255,6 +327,7 @@ final class GuessWhoEngine extends AbstractGame
         $remaining = $this->withoutPlayer($ids, $leftPlayerId);
         $state['player_ids'] = $remaining;
         unset($state['secrets'][$leftPlayerId], $state['eliminated'][$leftPlayerId]);
+        $state['pending_question'] = null;
         if ($state['phase'] === 'finished') {
             return $state;
         }
@@ -276,18 +349,37 @@ final class GuessWhoEngine extends AbstractGame
         int $nowMs,
         string $difficulty = BotDifficulty::NORMAL,
     ): ?array {
-        if (($state['phase'] ?? '') === 'finished' || (int) ($state['turn_player_id'] ?? 0) !== $botPlayerId) {
+        if (($state['phase'] ?? '') === 'finished') {
+            return null;
+        }
+        $pending = $state['pending_question'] ?? null;
+        if (($state['phase'] ?? '') === 'answering' && is_array($pending)) {
+            if ((int) $pending['asker_id'] === $botPlayerId) {
+                return null;
+            }
+            $secret = $this->characterById((int) ($state['secrets'][$botPlayerId] ?? 0));
+            return [
+                'type' => 'answer',
+                'answer' => $this->botAnswerQuestion($pending, $secret),
+            ];
+        }
+        if ((int) ($state['turn_player_id'] ?? 0) !== $botPlayerId) {
             return null;
         }
         $difficulty = BotDifficulty::normalize($difficulty);
         $candidates = $this->botCandidates($state, $botPlayerId);
+
         if ($state['phase'] === 'deciding') {
-            $guessLimit = $difficulty === BotDifficulty::HARD ? 2 : 1;
-            if (count($candidates) <= $guessLimit) {
+            if (count($candidates) <= 1) {
                 $candidate = reset($candidates);
-                if (is_array($candidate)) {
+                if (is_array($candidate) && ($difficulty !== BotDifficulty::EASY || BotDifficulty::chance(70))) {
                     return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
                 }
+                return ['type' => 'pass'];
+            }
+            if ($difficulty === BotDifficulty::HARD && count($candidates) === 2 && BotDifficulty::chance(40)) {
+                $candidate = $candidates[array_rand($candidates)];
+                return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
             }
             return ['type' => 'pass'];
         }
@@ -297,7 +389,7 @@ final class GuessWhoEngine extends AbstractGame
         $asked = [];
         foreach ($state['history'] as $event) {
             if (($event['player_id'] ?? null) === $botPlayerId && ($event['type'] ?? '') === 'question') {
-                $asked[(string) ($event['question_id'] ?? '')] = true;
+                $asked[(string) ($event['bank_id'] ?? '')] = true;
             }
         }
         if (count($candidates) === 1) {
@@ -306,16 +398,16 @@ final class GuessWhoEngine extends AbstractGame
                 return ['type' => 'guess', 'character_id' => (int) $candidate['id']];
             }
         }
-        if ($difficulty === BotDifficulty::EASY) {
-            $available = [];
-            foreach (self::QUESTIONS as $question) {
-                if (!isset($asked[$question['id']])) {
-                    $available[] = $question;
-                }
+        $available = [];
+        foreach (self::QUESTIONS as $question) {
+            if (!isset($asked[$question['id']])) {
+                $available[] = $question;
             }
+        }
+        if ($difficulty === BotDifficulty::EASY || ($difficulty === BotDifficulty::NORMAL && BotDifficulty::chance(55))) {
             if ($available !== []) {
                 $question = $available[random_int(0, count($available) - 1)];
-                return ['type' => 'ask', 'question_id' => $question['id']];
+                return ['type' => 'ask', 'text' => $question['label'], 'bank_id' => $question['id']];
             }
         }
         $bestQuestion = null;
@@ -327,7 +419,7 @@ final class GuessWhoEngine extends AbstractGame
             $trueCount = 0;
             $falseCount = 0;
             foreach ($candidates as $candidate) {
-                if (($candidate[$question['attribute']] ?? null) === $question['value']) {
+                if ($this->questionMatchesCharacter($question, $candidate)) {
                     $trueCount++;
                 } else {
                     $falseCount++;
@@ -343,7 +435,7 @@ final class GuessWhoEngine extends AbstractGame
             }
         }
         if ($bestQuestion !== null) {
-            return ['type' => 'ask', 'question_id' => $bestQuestion['id']];
+            return ['type' => 'ask', 'text' => $bestQuestion['label'], 'bank_id' => $bestQuestion['id']];
         }
         if ($candidates !== []) {
             $candidate = reset($candidates);
@@ -352,6 +444,76 @@ final class GuessWhoEngine extends AbstractGame
             }
         }
         return ['type' => 'pass'];
+    }
+
+    /**
+     * @param array<string, mixed> $pending
+     * @param array{id:int,name:string,skin:string,hair:string,accessory:string}|null $secret
+     */
+    private function botAnswerQuestion(array $pending, ?array $secret): bool
+    {
+        if ($secret === null) {
+            return false;
+        }
+        $bankId = $pending['bank_id'] ?? null;
+        if (is_string($bankId)) {
+            $bank = $this->bankQuestion($bankId);
+            if ($bank !== null) {
+                return $this->questionMatchesCharacter($bank, $secret);
+            }
+        }
+        return $this->inferAnswerFromText((string) ($pending['text'] ?? ''), $secret);
+    }
+
+    /**
+     * Interpretación básica de preguntas libres para partidas contra la IA.
+     *
+     * @param array{id:int,name:string,skin:string,hair:string,accessory:string} $secret
+     */
+    private function inferAnswerFromText(string $text, array $secret): bool
+    {
+        $clean = mb_strtolower($text, 'UTF-8');
+        $negated = (bool) preg_match('/\b(no|sin|ning[uú]n|ninguna|nunca|tampoco)\b/u', $clean);
+        $colorMap = [
+            'verde' => 'verde', 'azul' => 'azul', 'rosa' => 'rosa', 'rosado' => 'rosa', 'rosada' => 'rosa',
+            'amarillo' => 'amarillo', 'amarilla' => 'amarillo', 'naranja' => 'naranja',
+            'morado' => 'morado', 'morada' => 'morado', 'rojo' => 'rojo', 'roja' => 'rojo',
+        ];
+        $colors = implode('|', array_keys($colorMap));
+        $matched = null;
+        if (preg_match('/\b(?:piel|cara)\b[^?]*\b(' . $colors . ')\b/u', $clean, $m)) {
+            $matched = ['attr' => 'skin', 'value' => $colorMap[$m[1]]];
+        } elseif (preg_match('/\b(?:pelo|cabello)\b[^?]*\b(' . $colors . ')\b/u', $clean, $m)) {
+            $matched = ['attr' => 'hair', 'value' => $colorMap[$m[1]]];
+        } elseif (preg_match('/\bpelirroj[oa]\b/u', $clean)) {
+            $matched = ['attr' => 'hair', 'value' => 'rojo'];
+        } elseif (preg_match('/\bgafas\b/u', $clean)) {
+            $matched = ['attr' => 'accessory', 'value' => 'gafas'];
+        } elseif (preg_match('/\bsombrero\b/u', $clean)) {
+            $matched = ['attr' => 'accessory', 'value' => 'sombrero'];
+        } elseif (preg_match('/\bbigote\b/u', $clean)) {
+            $matched = ['attr' => 'accessory', 'value' => 'bigote'];
+        } elseif (preg_match('/\bcorona\b/u', $clean)) {
+            $matched = ['attr' => 'accessory', 'value' => 'corona'];
+        } elseif (preg_match('/\b(?:ning[uú]n accesorio|sin accesorio|nada)\b/u', $clean)) {
+            $matched = ['attr' => 'accessory', 'value' => 'ninguno'];
+            $negated = false;
+        }
+        if ($matched === null) {
+            return false;
+        }
+        $matches = ($secret[$matched['attr']] ?? null) === $matched['value'];
+        return $negated ? !$matches : $matches;
+    }
+
+    /**
+     * @param array<string, mixed> $question
+     * @param array{id:int,name:string,skin:string,hair:string,accessory:string} $character
+     */
+    private function questionMatchesCharacter(array $question, array $character): bool
+    {
+        $matches = ($character[$question['attr'] ?? ''] ?? null) === ($question['value'] ?? null);
+        return !empty($question['negate']) ? !$matches : $matches;
     }
 
     /**
@@ -364,24 +526,19 @@ final class GuessWhoEngine extends AbstractGame
         foreach (self::CHARACTERS as $character) {
             $candidates[(int) $character['id']] = $character;
         }
-        $questions = [];
-        foreach (self::QUESTIONS as $question) {
-            $questions[$question['id']] = $question;
-        }
         foreach ($state['history'] as $event) {
             if (($event['player_id'] ?? null) !== $botPlayerId) {
                 continue;
             }
             $type = $event['type'] ?? '';
             if ($type === 'question') {
-                $question = $questions[$event['question_id'] ?? ''] ?? null;
-                if ($question === null) {
+                $bank = is_string($event['bank_id'] ?? null) ? $this->bankQuestion($event['bank_id']) : null;
+                if ($bank === null) {
                     continue;
                 }
                 $answer = (bool) ($event['answer'] ?? false);
                 foreach ($candidates as $id => $candidate) {
-                    $matches = ($candidate[$question['attribute']] ?? null) === $question['value'];
-                    if ($matches !== $answer) {
+                    if ($this->questionMatchesCharacter($bank, $candidate) !== $answer) {
                         unset($candidates[$id]);
                     }
                 }
@@ -417,6 +574,38 @@ final class GuessWhoEngine extends AbstractGame
             }
         }
         return $rows;
+    }
+
+    private function normalizeQuestionText(mixed $value): string
+    {
+        if (!is_string($value)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Escribe una pregunta de Sí o No.', ['field' => 'text']);
+        }
+        $text = trim((string) preg_replace('/\s+/u', ' ', $value));
+        $length = mb_strlen($text, 'UTF-8');
+        if ($length < self::MIN_QUESTION_LENGTH || $length > self::MAX_QUESTION_LENGTH) {
+            throw new ApiException(
+                422,
+                'VALIDATION_ERROR',
+                'La pregunta debe tener entre ' . self::MIN_QUESTION_LENGTH . ' y ' . self::MAX_QUESTION_LENGTH . ' caracteres.',
+                ['field' => 'text']
+            );
+        }
+        if (!preg_match('/[\p{L}\p{N}]/u', $text)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Escribe una pregunta con texto válido.', ['field' => 'text']);
+        }
+        return $text;
+    }
+
+    /** @return array{id:string,label:string,attr:string,value:string,negate?:bool}|null */
+    private function bankQuestion(string $id): ?array
+    {
+        foreach (self::QUESTIONS as $question) {
+            if ($question['id'] === $id) {
+                return $question;
+            }
+        }
+        return null;
     }
 
     /** @return array{id:int,name:string,skin:string,hair:string,accessory:string}|null */

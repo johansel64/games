@@ -105,6 +105,9 @@ try {
   console.log('   resultado host:', hostTitle, '| guest:', guestTitle);
   check(hostTitle?.includes('Ganaste'), 'El anfitrión debe ver que ganó');
   check(guestTitle?.includes('Mamá') && guestTitle?.includes('gana'), 'El invitado debe ver que gana Mamá');
+  const tttResultsText = await host.locator('[aria-labelledby="results-title"]').innerText();
+  check(/tablero final/i.test(tttResultsText), 'los resultados muestran el tablero final');
+  check(/casillas doradas.*línea ganadora/i.test(tttResultsText), 'los resultados explican la línea ganadora');
   await host.waitForTimeout(500);
   await host.screenshot({ path: `${SHOTS}/results-host.png`, fullPage: false });
   await guest.screenshot({ path: `${SHOTS}/results-guest-mobile.png`, fullPage: false });

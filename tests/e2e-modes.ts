@@ -335,44 +335,74 @@ try {
     await waitForApi(code, hostToken, (s) => s.settings.category === 'trabajos', 'categoría trabajos');
 
     await joinViaUi(guest, code, 'WhoGuest', 'Panda');
+    const guestToken = await tokenOf(guest);
     await host.getByText('WhoGuest', { exact: true }).first().waitFor({ timeout: 8000 });
     await host.getByRole('button', { name: /Empezar partida/ }).click();
     await host.getByRole('heading', { name: 'Tu personaje secreto' }).waitFor({ timeout: 8000 });
     await host.getByText('No puedes verlo').waitFor({ timeout: 5000 });
-    await host.getByRole('heading', { name: 'Preguntas de sí o no' }).waitFor({ timeout: 5000 });
-    await host.getByRole('heading', { name: 'Personajes' }).waitFor({ timeout: 5000 });
+    await host.getByRole('heading', { name: 'Chat de Sí o No' }).waitFor({ timeout: 5000 });
+    await host.getByRole('heading', { name: 'Tus candidatos' }).waitFor({ timeout: 5000 });
     await host.screenshot({ path: `${SHOTS}/whoami-host-start.png`, fullPage: true });
     await guest.screenshot({ path: `${SHOTS}/whoami-guest-start.png`, fullPage: true });
 
-    let snap = await fetchState(code, hostToken);
-    check(snap.session.state.questions.length === 18, '18 preguntas de trabajos');
-    const firstQuestionLabel: string = snap.session.state.questions[0].label;
-    await host.locator('button').filter({ hasText: firstQuestionLabel }).first().click();
-    await host.getByText(/^(Sí|No) · /).first().waitFor({ timeout: 7000 });
+    const initial = await fetchState(code, hostToken);
+    check(initial.session.state.questions.length >= 30, 'más de 30 ideas de pregunta de trabajos');
+    check(Array.isArray(initial.session.state.eliminated) && initial.session.state.eliminated.length === 0, 'sin descartes iniciales');
+    check(!('candidates' in initial.session.state), 'sin filtro automático de candidatos');
 
-    // Resto de preguntas por API hasta reducir a un único candidato.
-    let guard = 0;
-    while (guard < 25) {
-      guard++;
-      snap = await fetchState(code, hostToken);
-      const st = snap.session.state;
-      if (st.candidates.length <= 1) break;
-      const asked = new Set(st.history.filter((e: any) => e.type === 'question').map((e: any) => e.question_id));
-      const nextQuestion = st.questions.find((q: any) => !asked.has(q.id));
-      check(nextQuestion, 'debe quedar pregunta disponible');
-      await sendAction(code, hostToken, 'ask', { question_id: nextQuestion.id });
-    }
-    await host.getByText('1 candidato posible').waitFor({ timeout: 8000 });
-    snap = await fetchState(code, hostToken);
-    const candidateId: number = snap.session.state.candidates[0];
-    const candidate = snap.session.state.characters.find((c: any) => c.id === candidateId);
-    check(candidate, 'candidato en catálogo');
-    await host.getByRole('button', { name: candidate.name, exact: true }).click();
-    await host.getByRole('button', { name: `Acusar a ${candidate.name}` }).click();
-    await host.getByText('¡Lo descubriste!').waitFor({ timeout: 8000 });
-    snap = await waitForApi(code, hostToken, (s) => s.session.state.your_solved === true, 'personaje resuelto');
-    check(snap.session.state.scores[snap.viewer.player_id] === 100, 'primer acierto suma 100');
-    await host.screenshot({ path: `${SHOTS}/whoami-host-solved.png`, fullPage: true });
+    // El anfitrión pregunta desde el chat; el invitado responde manualmente con Sí o No.
+    const guestView = await fetchState(code, guestToken);
+    const hostId = initial.viewer.player_id;
+    const hostSecretId = guestView.session.state.others_secrets[String(hostId)];
+    const hostSecretChar = guestView.session.state.characters.find((c: any) => c.id === hostSecretId);
+    check(hostSecretChar, 'el invitado ve el personaje secreto del anfitrión');
+    const hospitalAnswer = hostSecretChar.attrs?.lugar === 'hospital';
+    const askInput = host.getByLabel('Pregunta de Sí o No sobre tu personaje');
+    await askInput.fill('¿Trabajo en un hospital?');
+    await host.getByRole('button', { name: 'Preguntar', exact: true }).click();
+    await host.getByText(/está esperando respuesta/).waitFor({ timeout: 7000 });
+    await guest.getByText('Respuesta sobre WhoHost:').waitFor({ timeout: 8000 });
+    await guest.getByRole('button', { name: `Responder ${hospitalAnswer ? 'Sí' : 'No'} a WhoHost` }).click();
+    await host.getByText('respondió WhoGuest').waitFor({ timeout: 8000 });
+    check(await host.getByText('¿Trabajo en un hospital?').count() > 0, 'la pregunta y respuesta quedan en el chat');
+
+    // La invitada pregunta en móvil y el anfitrión responde con la ropa de su personaje visible.
+    const hostView2 = await fetchState(code, hostToken);
+    const guestId = hostView2.session.state.player_ids.find((id: number) => id !== hostId);
+    const guestSecretId = hostView2.session.state.others_secrets[String(guestId)];
+    const guestSecretChar = hostView2.session.state.characters.find((c: any) => c.id === guestSecretId);
+    check(guestSecretChar, 'el anfitrión ve el personaje secreto del invitado');
+    const uniformAnswer = guestSecretChar.attrs?.ropa === 'uniforme';
+    await guest.getByLabel('Pregunta de Sí o No sobre tu personaje').fill('¿Uso uniforme?');
+    await guest.getByRole('button', { name: 'Preguntar', exact: true }).click();
+    await host.getByText('Respuesta sobre WhoGuest:').waitFor({ timeout: 8000 });
+    await host.getByRole('button', { name: `Responder ${uniformAnswer ? 'Sí' : 'No'} a WhoGuest` }).click();
+    await guest.getByText('respondió WhoHost').waitFor({ timeout: 8000 });
+    await guest.screenshot({ path: `${SHOTS}/whoami-guest-mobile-chat.png`, fullPage: true });
+
+    // Descarte manual privado de un candidato
+    const firstCharacter = hostView2.session.state.characters[0];
+    await host.getByRole('button', { name: `Descartar a ${firstCharacter.name}` }).click();
+    await host.getByRole('button', { name: `Quitar descartado de ${firstCharacter.name}` }).waitFor({ timeout: 5000 });
+    await host.getByText('23 de 24 posibles').waitFor();
+    check((await guest.getByRole('button', { name: `Descartar a ${firstCharacter.name}` }).count()) === 1, 'el invitado no ve los descartes ajenos');
+
+    // Acusación fallida: aparece el bloqueo de 6 segundos
+    const wrongCharacter = hostView2.session.state.characters.find(
+      (c: any) => c.id !== hostSecretId && c.id !== firstCharacter.id,
+    );
+    check(wrongCharacter, 'personaje incorrecto disponible');
+    await host.getByRole('button', { name: `Acusar a ${wrongCharacter.name}` }).click();
+    const accuseDialog = host.getByRole('dialog').filter({ hasText: `¿Acusar a ${wrongCharacter.name}?` });
+    await accuseDialog.waitFor();
+    await accuseDialog.getByRole('button', { name: 'Sí, acusar' }).click();
+    await accuseDialog.waitFor({ state: 'hidden' });
+    await host.getByText('No era ese personaje. Espera unos segundos antes de volver a acusar.').waitFor({ timeout: 8000 });
+    const blocked = await waitForApi(code, hostToken, (s) => s.session.state.your_guess_blocked_until > 0, 'bloqueo tras fallar');
+    check(blocked.session.state.your_solved === false, 'sin resolver tras fallar');
+    check(blocked.session.state.chat.some((event: any) => event.type === 'guess' && event.correct === false), 'la acusación fallida queda en el chat');
+    await host.screenshot({ path: `${SHOTS}/whoami-host-accused.png`, fullPage: true });
+
     await closeFromMenu(host);
     await guest.getByRole('heading', { name: 'Esta sala ya cerró' }).waitFor({ timeout: 8000 });
     await host.context().close();

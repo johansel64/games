@@ -379,11 +379,11 @@ await test('Teléfono descompuesto: cadena secreta, validaciones, dibujo, revela
 });
 
 // ---------------------------------------------------------------------------
-await test('¿Quién soy?: categorías, secretos ocultos, preguntas, candidatos, bloqueo y acierto', async () => {
+await test('¿Quién soy?: categorías, chat manual de Sí/No, descartes privados y bloqueo', async () => {
   const { code, actor: host } = await createRoom('quien-soy', 'WhoHost', 'zorro');
   const g1 = await joinRoom(code, 'WhoGuest1', 'panda');
   const g2 = await joinRoom(code, 'WhoGuest2', 'rana');
-  let snap = (await state(code, host.token));
+  let snap = await state(code, host.token);
   eq(snap.mode.categories.length, 4, '4 categorías disponibles');
   eq(snap.mode.selected_category, 'animales', 'categoría por defecto animales');
   expectError(await api('POST', `/rooms/${code}/settings`, { token: g1.token, body: { category: 'trabajos' } }), 403, 'FORBIDDEN', 'invitado cambia categoría');
@@ -398,62 +398,70 @@ await test('¿Quién soy?: categorías, secretos ocultos, preguntas, candidatos,
   eq(st.category, 'trabajos', 'categoría de partida');
   eq(st.category_label, 'Trabajos', 'etiqueta de categoría');
   eq(st.characters.length, 24, '24 personajes de trabajos');
-  eq(st.questions.length, 18, '18 preguntas de trabajos');
+  assert(st.questions.length >= 30, 'más de 30 ideas de pregunta de trabajos');
   eq(st.your_character_id, null, 'personaje propio oculto');
   eq(st.your_solved, false, 'sin resolver');
-  eq(st.candidates.length, 24, 'todos los candidatos al inicio');
+  eq(st.eliminated.length, 0, 'sin descartes iniciales');
+  eq(st.chat.length, 0, 'chat vacío al inicio');
+  assert(!('candidates' in st) && !('history' in st), 'sin filtro automático de candidatos');
   eq(Object.keys(st.others_secrets).length, 2, 've los secretos de los otros dos');
   assert(!(String(host.playerId) in st.others_secrets), 'no aparece su propio secreto');
-  const firstQuestion = st.questions[0];
-  expectError(await action(code, host.token, 'ask', { question_id: 'inventada' }), 422, 'VALIDATION_ERROR', 'pregunta inexistente');
-  snap = await act(code, host.token, 'ask', { question_id: firstQuestion.id }, 'pregunta inicial');
-  st = snap.session.state;
-  eq(st.history.length, 1, 'una pregunta en el historial');
-  eq(typeof st.history[0].answer, 'boolean', 'respuesta sí/no');
-  assert(st.candidates.length < 24, 'los candidatos se filtran con la respuesta');
-  expectError(await action(code, host.token, 'ask', { question_id: firstQuestion.id }), 409, 'INVALID_MOVE', 'pregunta repetida');
 
-  // Resolver el personaje propio respondiendo preguntas hasta que quede 1 candidato.
-  let guard = 0;
-  while (guard < 25) {
-    guard++;
-    if (st.candidates.length <= 1) break;
-    const asked = new Set(st.history.filter((e: any) => e.type === 'question').map((e: any) => e.question_id));
-    const nextQuestion = st.questions.find((q: any) => !asked.has(q.id));
-    assert(nextQuestion, 'debe quedar una pregunta por hacer');
-    snap = await act(code, host.token, 'ask', { question_id: nextQuestion.id }, 'pregunta de descarte');
-    st = snap.session.state;
-  }
-  eq(st.candidates.length, 1, 'un único candidato posible');
-  const ownCharacterId = st.candidates[0];
-  snap = await act(code, host.token, 'guess', { character_id: ownCharacterId }, 'acertar personaje');
+  // Pregunta libre del anfitrión: queda pendiente hasta que otro jugador responde.
+  expectError(await action(code, host.token, 'ask', { text: 'a' }), 422, 'VALIDATION_ERROR', 'pregunta demasiado corta');
+  snap = await act(code, host.token, 'ask', { text: '  ¿Trabajo   en un hospital? ' }, 'pregunta libre');
   st = snap.session.state;
-  eq(st.your_solved, true, 'personaje resuelto');
-  eq(st.your_character_id, ownCharacterId, 'se revela el personaje propio al acertar');
-  eq(st.scores[host.playerId], 100, '+100 al primero en resolver');
-  expectError(await action(code, host.token, 'ask', { question_id: firstQuestion.id }), 409, 'INVALID_MOVE', 'resuelto no pregunta');
-  expectError(await action(code, host.token, 'guess', { character_id: ownCharacterId }), 409, 'INVALID_MOVE', 'resuelto no vuelve a acusar');
+  eq(st.chat.length, 1, 'una pregunta en el chat');
+  eq(st.chat[0].type, 'question', 'tipo pregunta');
+  eq(st.chat[0].text, '¿Trabajo en un hospital?', 'texto normalizado');
+  eq(st.chat[0].answer, null, 'pendiente de respuesta manual');
+  expectError(await action(code, host.token, 'ask', { text: '¿Otra pregunta?' }), 409, 'INVALID_MOVE', 'una sola pregunta pendiente por jugador');
+  expectError(await action(code, host.token, 'answer', { question_id: st.chat[0].id, answer: true }), 403, 'FORBIDDEN', 'no se responde la propia pregunta');
+  expectError(await action(code, g1.token, 'answer', { question_id: 'm999', answer: true }), 422, 'VALIDATION_ERROR', 'pregunta inexistente');
+  expectError(await action(code, g1.token, 'answer', { question_id: st.chat[0].id, answer: 'si' }), 422, 'VALIDATION_ERROR', 'respuesta no booleana');
+  snap = await act(code, g1.token, 'answer', { question_id: st.chat[0].id, answer: true }, 'respuesta manual de invitado 1');
+  st = snap.session.state;
+  eq(st.chat[0].answer, true, 'respuesta Sí guardada');
+  eq(st.chat[0].answered_by, g1.playerId, 'autor de la respuesta registrado');
+  expectError(await action(code, g2.token, 'answer', { question_id: st.chat[0].id, answer: false }), 409, 'INVALID_MOVE', 'una pregunta respondida no se cambia');
 
-  // Invitado 1 hace una acusación fallida usando el secreto visible del invitado 2.
+  // Otra pregunta (de invitado 1) respondida por el anfitrión con No.
+  snap = await act(code, g1.token, 'ask', { text: '¿Uso uniforme?' }, 'pregunta de invitado 1');
+  const secondQuestion = snap.session.state.chat.find((event: any) => event.player_id === g1.playerId && event.answer === null);
+  assert(secondQuestion, 'pregunta pendiente de invitado 1');
+  snap = await act(code, host.token, 'answer', { question_id: secondQuestion.id, answer: false }, 'respuesta manual del anfitrión');
+  st = snap.session.state;
+  const answeredSecond = st.chat.find((event: any) => event.id === secondQuestion.id);
+  eq(answeredSecond.answer, false, 'respuesta No guardada');
+  eq(answeredSecond.answered_by, host.playerId, 'anfitrión como autor de la respuesta');
+
+  // Descartes manuales privados (no hay filtrado automático por respuestas).
+  snap = await act(code, host.token, 'set_eliminated', { ids: [1, 2, 3] }, 'descartes manuales');
+  eq(JSON.stringify(snap.session.state.eliminated), JSON.stringify([1, 2, 3]), 'descartes guardados para el anfitrión');
   const g1View = await state(code, g1.token);
+  eq(g1View.session.state.eliminated.length, 0, 'los descartes ajenos son privados');
+  expectError(await action(code, host.token, 'set_eliminated', { ids: [99] }), 422, 'VALIDATION_ERROR', 'descarte inválido');
+
+  // Acusación fallida de invitado 1 usando el secreto visible de invitado 2: bloqueo de 6 s.
   const g1State = g1View.session.state;
   const wrongId = g1State.others_secrets[String(g2.playerId)];
   assert(typeof wrongId === 'number', 'secreto de invitado 2 visible para invitado 1');
   snap = await act(code, g1.token, 'guess', { character_id: wrongId }, 'acusación fallida');
   st = snap.session.state;
   eq(st.your_solved, false, 'sigue sin resolver');
-  eq(st.history[st.history.length - 1].correct, false, 'fallo registrado');
+  eq(st.chat[st.chat.length - 1].type, 'guess', 'la acusación aparece en el chat');
+  eq(st.chat[st.chat.length - 1].correct, false, 'fallo registrado');
   assert(st.your_guess_blocked_until > snap.server_time, 'bloqueo activo tras fallar');
   expectError(await action(code, g1.token, 'guess', { character_id: wrongId }), 409, 'INVALID_MOVE', 'bloqueo impide acusar');
 
-  // Salidas: al quedar solo el anfitrión (ya resuelto), gana por abandono.
+  // Salidas: al quedar solo el anfitrión, termina por abandono.
   expectOk(await api('POST', `/rooms/${code}/leave`, { token: g1.token }), 'sale invitado 1');
   expectOk(await api('POST', `/rooms/${code}/leave`, { token: g2.token }), 'sale invitado 2');
   snap = await state(code, host.token);
   eq(snap.room.status, 'finished', 'partida terminada al quedar uno');
   eq(snap.results.length, 1, 'un resultado');
-  eq(snap.results[0].player_id, host.playerId, 'gana el anfitrión');
-  eq(snap.results[0].score, 100, 'conserva puntos');
+  eq(snap.results[0].player_id, host.playerId, 'gana el anfitrión por abandono');
+  assert(snap.session.state.chat.length >= 3, 'el chat se conserva al finalizar');
 });
 
 // ---------------------------------------------------------------------------

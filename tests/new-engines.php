@@ -257,10 +257,67 @@ $view = $who->sanitizeState($state, 1);
 check($view['your_character_id'] === null, 'no se revela el personaje propio');
 check(!isset($view['others_secrets'][1]) && isset($view['others_secrets'][2]) && isset($view['others_secrets'][3]), 'se ven los personajes de los demás, no el propio');
 check(count($view['others_secrets']) === 2, 'hay dos secretos ajenos visibles');
-check(count($view['candidates']) === 24 && count($view['questions']) === 18 && count($view['characters']) === 24, 'estado inicial de trabajos');
+check(count($view['questions']) >= 30 && count($view['characters']) === 24, 'estado inicial de trabajos con más de 30 ideas de pregunta');
+check($view['eliminated'] === [] && $view['chat'] === [] && !isset($view['candidates']) && !isset($view['history']), 'sin descartes ni chat iniciales y sin filtro automático de candidatos');
+
+// Descartes manuales privados
+$state = $who->handleAction($state, 1, ['type' => 'set_eliminated', 'ids' => [1, 2, 3]], 1000);
+$viewOwn = $who->sanitizeState($state, 1);
+$viewOther = $who->sanitizeState($state, 2);
+check($viewOwn['eliminated'] === [1, 2, 3], 'el jugador descarta manualmente sus candidatos');
+check($viewOther['eliminated'] === [], 'los descartes son privados');
+expectApiError(
+    fn () => $who->handleAction($state, 1, ['type' => 'set_eliminated', 'ids' => [99]], 1000),
+    'VALIDATION_ERROR',
+    'descarte inválido se rechaza'
+);
+
+// Chat interactivo: preguntas humanas y respuestas manuales
+$time = 1000;
+expectApiError(
+    fn () => $who->handleAction($state, 1, ['type' => 'ask', 'text' => 'a'], $time),
+    'VALIDATION_ERROR',
+    'pregunta demasiado corta se rechaza'
+);
+$state = $who->handleAction($state, 1, ['type' => 'ask', 'text' => '¿Trabajo en un hospital?'], $time);
+$chatView = $who->sanitizeState($state, 2)['chat'];
+check(count($chatView) === 1 && $chatView[0]['type'] === 'question' && $chatView[0]['text'] === '¿Trabajo en un hospital?', 'la pregunta aparece en el chat compartido');
+check($chatView[0]['answer'] === null && $chatView[0]['answered_by'] === null, 'la pregunta queda pendiente de respuesta');
+expectApiError(
+    fn () => $who->handleAction($state, 1, ['type' => 'ask', 'text' => '¿Otra pregunta?'], $time),
+    'INVALID_MOVE',
+    'no se puede tener más de una pregunta pendiente'
+);
+$state = $who->handleAction($state, 2, ['type' => 'ask', 'text' => '¿Uso uniforme?'], $time);
+expectApiError(
+    fn () => $who->handleAction($state, 1, ['type' => 'answer', 'question_id' => 'm1', 'answer' => true], $time),
+    'FORBIDDEN',
+    'no se puede responder la propia pregunta'
+);
+expectApiError(
+    fn () => $who->handleAction($state, 2, ['type' => 'answer', 'question_id' => 'm999', 'answer' => true], $time),
+    'VALIDATION_ERROR',
+    'responder una pregunta inexistente falla'
+);
+expectApiError(
+    fn () => $who->handleAction($state, 2, ['type' => 'answer', 'question_id' => 'm1', 'answer' => 'si'], $time),
+    'VALIDATION_ERROR',
+    'la respuesta debe ser booleana'
+);
+$state = $who->handleAction($state, 2, ['type' => 'answer', 'question_id' => 'm1', 'answer' => true], $time);
+$state = $who->handleAction($state, 1, ['type' => 'answer', 'question_id' => 'm2', 'answer' => false], $time);
+$chatView = $who->sanitizeState($state, 3)['chat'];
+check($chatView[0]['answer'] === true && $chatView[0]['answered_by'] === 2, 'otro jugador responde Sí manualmente');
+check($chatView[1]['answer'] === false && $chatView[1]['answered_by'] === 1, 'otro jugador responde No manualmente');
+expectApiError(
+    fn () => $who->handleAction($state, 3, ['type' => 'answer', 'question_id' => 'm1', 'answer' => false], $time),
+    'INVALID_MOVE',
+    'una pregunta ya respondida no se puede cambiar'
+);
+
+// Acusaciones, bloqueo y puntaje
 $ownSecret = (int) $state['secrets'][1];
 $wrongId = (int) $state['secrets'][2];
-$time = 1000;
 $state = $who->handleAction($state, 1, ['type' => 'guess', 'character_id' => $wrongId], $time);
 check($state['solved'][1] === false && $state['guess_blocked_until'][1] === $time + WhoAmIEngine::GUESS_COOLDOWN_MS, 'acusación fallida bloquea 6 segundos');
 expectApiError(
@@ -269,45 +326,30 @@ expectApiError(
     'no se puede acusar durante el bloqueo'
 );
 $time += WhoAmIEngine::GUESS_COOLDOWN_MS + 1;
-// Preguntar todas las preguntas hasta que solo quede un candidato.
-$questions = $view['questions'];
-$guard = 0;
-while ($guard < count($questions)) {
-    $candidateView = $who->sanitizeState($state, 1);
-    if (count($candidateView['candidates']) <= 1) {
-        break;
-    }
-    $askedIds = array_map(static fn (array $event): string => $event['question_id'] ?? '', array_filter($candidateView['history'], static fn (array $event): bool => $event['type'] === 'question'));
-    $nextQuestion = null;
-    foreach ($questions as $question) {
-        if (!in_array($question['id'], $askedIds, true)) {
-            $nextQuestion = $question;
-            break;
-        }
-    }
-    if ($nextQuestion === null) {
-        break;
-    }
-    $state = $who->handleAction($state, 1, ['type' => 'ask', 'question_id' => $nextQuestion['id']], $time);
-    $guard++;
-}
-$candidateView = $who->sanitizeState($state, 1);
-check(count($candidateView['candidates']) === 1, 'las preguntas permiten reducir a un único candidato');
-check($candidateView['candidates'][0] === $ownSecret, 'el candidato único es el personaje secreto propio');
 $state = $who->handleAction($state, 1, ['type' => 'guess', 'character_id' => $ownSecret], $time);
 check($state['solved'][1] === true && $state['scores'][1] === 100, 'acertar suma 100 al primero');
 $viewSolved = $who->sanitizeState($state, 1);
 check($viewSolved['your_character_id'] === $ownSecret && $viewSolved['your_solved'] === true, 'al acertar se revela el personaje propio');
+check($viewSolved['chat'][count($viewSolved['chat']) - 1]['type'] === 'guess', 'la acusación se registra en el chat');
 expectApiError(
-    fn () => $who->handleAction($state, 1, ['type' => 'ask', 'question_id' => $questions[0]['id']], $time),
+    fn () => $who->handleAction($state, 1, ['type' => 'ask', 'text' => '¿Sigo preguntando?'], $time),
     'INVALID_MOVE',
     'quien ya descubrió su personaje no sigue preguntando'
+);
+expectApiError(
+    fn () => $who->handleAction($state, 1, ['type' => 'guess', 'character_id' => $ownSecret], $time),
+    'INVALID_MOVE',
+    'quien ya acertó no vuelve a acusar'
 );
 $expired = $state;
 $expired['deadline_at'] = $time;
 $next = $who->advance($expired, $time + 1);
 check($next !== null && $next['phase'] === 'finished', 'el tiempo global termina la partida');
-$leaveWho = $who->initState([1, 2], ['category' => 'animales'], 1000);
+
+$leaveWho = $who->initState([1, 2, 3], ['category' => 'animales'], 1000);
+$leaveWho = $who->handleAction($leaveWho, 2, ['type' => 'set_eliminated', 'ids' => [1, 2]], 1000);
+$leaveWho = $who->onPlayerLeave($leaveWho, 2, 1000);
+check(!isset($leaveWho['eliminated'][2]) && !isset($leaveWho['secrets'][2]) && count($leaveWho['player_ids']) === 2, 'al salir un jugador se limpian sus datos privados');
 $leaveWho = $who->onPlayerLeave($leaveWho, 1, 1000);
 check($leaveWho['phase'] === 'finished' && $leaveWho['forfeited_by'] === 1, 'si sale un jugador en duelo termina por abandono');
 

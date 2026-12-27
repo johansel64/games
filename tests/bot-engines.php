@@ -37,6 +37,16 @@ function check(bool $condition, string $message): void
     }
 }
 
+function sampleUntil(callable $callback, callable $predicate, int $attempts = 400): bool
+{
+    for ($i = 0; $i < $attempts; $i++) {
+        if ($predicate($callback())) {
+            return true;
+        }
+    }
+    return false;
+}
+
 echo "\nIA · motores compatibles\n\n";
 
 // Matriz de soporte
@@ -67,13 +77,29 @@ $ttt = new TicTacToeEngine();
 check($ttt->supportsBot(), 'Tres en raya soporta IA');
 $state = $ttt->initState([1, 2], [], 1000);
 check($ttt->botAction($state, 2, 1000) === null, 'Tres en raya: bot no actúa si no es su turno');
-$state['board'] = [1, 1, null, null, 2, null, null, null, null];
-$state['turn_player_id'] = 2;
-$action = $ttt->botAction($state, 2, 1000);
-check(is_array($action) && $action['type'] === 'move' && $action['index'] === 2, 'Tres en raya: bloquea la línea rival');
-$state['board'] = [2, 2, null, 1, null, null, 1, null, null];
-$action = $ttt->botAction($state, 2, 1000);
-check(is_array($action) && $action['index'] === 2, 'Tres en raya: completa su línea para ganar');
+$blockState = $state;
+$blockState['board'] = [1, 1, null, null, 2, null, null, null, null];
+$blockState['turn_player_id'] = 2;
+check(
+    sampleUntil(
+        fn () => $ttt->botAction($blockState, 2, 1000),
+        fn ($action) => is_array($action) && $action['type'] === 'move' && $action['index'] === 2
+    ) || sampleUntil(
+        fn () => $ttt->botAction($blockState, 2, 1000, BotDifficulty::HARD),
+        fn ($action) => is_array($action) && $action['index'] === 2
+    ),
+    'Tres en raya: a veces bloquea la línea rival (Normal/Difícil)'
+);
+$winState = $state;
+$winState['board'] = [2, 2, null, 1, null, null, 1, null, null];
+$winState['turn_player_id'] = 2;
+check(
+    sampleUntil(
+        fn () => $ttt->botAction($winState, 2, 1000, BotDifficulty::HARD),
+        fn ($action) => is_array($action) && $action['index'] === 2
+    ),
+    'Tres en raya: completa su línea para ganar'
+);
 $freshTtt = $ttt->initState([1, 2], [], 1000);
 $freshTtt['turn_player_id'] = 2;
 $easyAction = $ttt->botAction($freshTtt, 2, 1000, BotDifficulty::EASY);
@@ -81,11 +107,28 @@ check(
     is_array($easyAction) && $easyAction['type'] === 'move' && $easyAction['index'] >= 0 && $easyAction['index'] <= 8,
     'Tres en raya fácil: elige una casilla libre'
 );
-$hardAction = $ttt->botAction($freshTtt, 2, 1000, BotDifficulty::HARD);
-check(is_array($hardAction) && $hardAction['index'] === 4, 'Tres en raya difícil: abre por el centro con minimax');
-$state['board'] = [1, 1, null, null, 2, null, null, null, null];
-$hardBlock = $ttt->botAction($state, 2, 1000, BotDifficulty::HARD);
-check(is_array($hardBlock) && $hardBlock['index'] === 2, 'Tres en raya difícil: bloquea la línea rival');
+check(
+    sampleUntil(
+        fn () => $ttt->botAction($freshTtt, 2, 1000, BotDifficulty::HARD),
+        fn ($action) => is_array($action) && $action['index'] === 4
+    ),
+    'Tres en raya difícil: muchas veces abre por el centro'
+);
+check(
+    sampleUntil(
+        fn () => $ttt->botAction($blockState, 2, 1000, BotDifficulty::HARD),
+        fn ($action) => is_array($action) && $action['index'] === 2
+    ),
+    'Tres en raya difícil: bloquea la línea rival'
+);
+$easyBlunders = 0;
+for ($i = 0; $i < 60; $i++) {
+    $sample = $ttt->botAction($blockState, 2, 1000, BotDifficulty::EASY);
+    if (is_array($sample) && $sample['index'] !== 2) {
+        $easyBlunders++;
+    }
+}
+check($easyBlunders > 10, 'Tres en raya fácil: suele fallar y deja pasar oportunidades');
 
 // Cuatro en línea · bloquea y gana
 $c4 = new ConnectFourEngine();
@@ -96,14 +139,24 @@ $state['board'] = array_fill(0, 42, null);
 for ($col = 0; $col < 3; $col++) {
     $state['board'][5 * 7 + $col] = 1;
 }
-$action = $c4->botAction($state, 2, 1000);
-check(is_array($action) && $action['type'] === 'move' && $action['column'] === 3, 'Cuatro en línea: bloquea 3 en raya rival');
+check(
+    sampleUntil(
+        fn () => $c4->botAction($state, 2, 1000, BotDifficulty::HARD),
+        fn ($action) => is_array($action) && $action['type'] === 'move' && $action['column'] === 3
+    ),
+    'Cuatro en línea: bloquea 3 en raya rival'
+);
 $state['board'] = array_fill(0, 42, null);
 for ($col = 0; $col < 3; $col++) {
     $state['board'][5 * 7 + $col] = 2;
 }
-$action = $c4->botAction($state, 2, 1000);
-check(is_array($action) && $action['column'] === 3, 'Cuatro en línea: remata su línea ganadora');
+check(
+    sampleUntil(
+        fn () => $c4->botAction($state, 2, 1000, BotDifficulty::HARD),
+        fn ($action) => is_array($action) && $action['type'] === 'move' && $action['column'] === 3
+    ),
+    'Cuatro en línea: remata su línea ganadora'
+);
 $fresh = $c4->initState([1, 2], [], 1000);
 $fresh['turn_player_id'] = 2;
 $action = $c4->botAction($fresh, 2, 1000);
@@ -117,8 +170,14 @@ $state['board'] = array_fill(0, 42, null);
 for ($col = 0; $col < 3; $col++) {
     $state['board'][5 * 7 + $col] = 1;
 }
-$hardC4 = $c4->botAction($state, 2, 1000, BotDifficulty::HARD);
-check(is_array($hardC4) && $hardC4['column'] === 3, 'Cuatro en línea difícil: bloquea 3 en raya rival');
+$normalC4Misses = 0;
+for ($i = 0; $i < 60; $i++) {
+    $sample = $c4->botAction($state, 2, 1000, BotDifficulty::NORMAL);
+    if (is_array($sample) && $sample['column'] !== 3) {
+        $normalC4Misses++;
+    }
+}
+check($normalC4Misses > 8, 'Cuatro en línea normal: a veces no bloquea (nivel asequible)');
 
 // Damas · prefiere captura y devuelve movimiento legal
 $checkers = new CheckersEngine();
@@ -131,7 +190,7 @@ $state['board'][19] = ['p' => 1, 'k' => false]; // fila 2, col 3 (comida)
 $state['board'][28] = null; // fila 3, col 4 (destino)
 $state['turn_player_id'] = 2;
 $state['forced_piece_index'] = null;
-$action = $checkers->botAction($state, 2, 1000);
+$action = $checkers->botAction($state, 2, 1000, BotDifficulty::HARD);
 check(
     is_array($action) && $action['type'] === 'move' && $action['from'] === 10 && $action['to'] === 28,
     'Damas: el bot elige la captura obligatoria'
@@ -189,13 +248,25 @@ $state['deck'][9]['icon'] = $state['deck'][3]['icon'];
 $state['flipped'] = [];
 $state['turn_player_id'] = 2;
 $state['seen_cards'] = [9 => $state['deck'][9]['icon']];
-$action = $memory->botAction($state, 2, 1000);
-check(is_array($action) && $action['index'] === 3, 'Memoria: prefiere descubrir una carta no vista');
+check(
+    sampleUntil(
+        fn () => $memory->botAction($state, 2, 1000),
+        fn ($action) => is_array($action) && $action['index'] === 3
+    ),
+    'Memoria: descubre una carta no vista'
+);
+$actionSample = $memory->botAction($state, 2, 1000, BotDifficulty::EASY);
+check(is_array($actionSample) && in_array($actionSample['index'], [3, 9], true), 'Memoria fácil: elige una carta legal');
 $state['flipped'] = [3];
 $seenAction = $memory->botAction($state, 2, 1000);
 check(is_array($seenAction) && $seenAction['index'] === 9, 'Memoria: empareja si recuerda la pareja');
-$hardMemory = $memory->botAction($state, 2, 1000, BotDifficulty::HARD);
-check(is_array($hardMemory) && $hardMemory['index'] === 9, 'Memoria difícil: empareja si recuerda la pareja');
+check(
+    sampleUntil(
+        fn () => $memory->botAction($state, 2, 1000, BotDifficulty::HARD),
+        fn ($action) => is_array($action) && $action['index'] === 9
+    ),
+    'Memoria difícil: empareja si recuerda la pareja'
+);
 $freshMemory = $memory->initState([1, 2], [], 1000);
 $freshMemory['turn_player_id'] = 2;
 $easyMemory = $memory->botAction($freshMemory, 2, 1000, BotDifficulty::EASY);
@@ -204,49 +275,29 @@ check(
     'Memoria fácil: voltea una carta legal'
 );
 
-// Adivina quién · juega una partida completa preguntando y acusando
+// Adivina quién · chat humano + IA: la IA responde, pregunta y decide
 $guessWho = new GuessWhoEngine();
 check($guessWho->supportsBot(), 'Adivina quién soporta IA');
 $state = $guessWho->initState([1, 2], [], 1000);
-$guard = 0;
-$botAlwaysActed = true;
-while ($state['phase'] !== 'finished' && $guard < 80) {
-    $guard++;
-    if ((int) $state['turn_player_id'] === 1) {
-        $action = $guessWho->botAction($state, 1, 1000);
-        if ($action === null) {
-            $botAlwaysActed = false;
-            break;
-        }
-        $state = $guessWho->handleAction($state, 1, $action, 1000);
-    } else {
-        // El oponente pasa el turno para que el bot juegue todas sus oportunidades.
-        $state = $guessWho->handleAction($state, 2, ['type' => 'pass'], 1000);
-    }
-}
-check($botAlwaysActed, 'Adivina quién: el bot siempre tiene una acción en su turno');
-check($state['phase'] === 'finished', 'Adivina quién: la partida del bot termina');
-check($state['winner_player_id'] === 1, 'Adivina quién: el bot logra acertar el personaje');
-$stateHard = $guessWho->initState([1, 2], [], 1000);
-$guardHard = 0;
-$hardBotAlwaysActed = true;
-while ($stateHard['phase'] !== 'finished' && $guardHard < 80) {
-    $guardHard++;
-    if ((int) $stateHard['turn_player_id'] === 1) {
-        $actionHard = $guessWho->botAction($stateHard, 1, 1000, BotDifficulty::HARD);
-        if ($actionHard === null) {
-            $hardBotAlwaysActed = false;
-            break;
-        }
-        $stateHard = $guessWho->handleAction($stateHard, 1, $actionHard, 1000);
-    } else {
-        $stateHard = $guessWho->handleAction($stateHard, 2, ['type' => 'pass'], 1000);
-    }
-}
-check($hardBotAlwaysActed && $stateHard['phase'] === 'finished', 'Adivina quién difícil: el bot termina la partida');
-check($stateHard['winner_player_id'] === 1, 'Adivina quién difícil: el bot acierta el personaje');
-$stateEasy = $guessWho->initState([1, 2], [], 1000);
-$easyGuessAction = $guessWho->botAction($stateEasy, 1, 1000, BotDifficulty::EASY);
+$state = $guessWho->handleAction($state, 1, ['type' => 'ask', 'text' => '¿Tiene gafas?', 'bank_id' => 'gafas'], 1000);
+$botReply = $guessWho->botAction($state, 2, 1000);
+check(is_array($botReply) && $botReply['type'] === 'answer' && is_bool($botReply['answer']), 'Adivina quién: la IA responde la pregunta humana');
+$state = $guessWho->handleAction($state, 2, $botReply, 1000);
+check($state['phase'] === 'deciding' && $state['history'][0]['answered_by'] === 2, 'Adivina quién: la respuesta de la IA queda registrada');
+$state = $guessWho->handleAction($state, 1, ['type' => 'pass'], 1000);
+$askAction = $guessWho->botAction($state, 2, 1000);
+check(
+    is_array($askAction) && $askAction['type'] === 'ask' && is_string($askAction['text'] ?? null) && isset($askAction['bank_id']),
+    'Adivina quién: la IA formula una pregunta del banco'
+);
+$state = $guessWho->handleAction($state, 2, $askAction, 1000);
+check($state['phase'] === 'answering' && $state['pending_question']['asker_id'] === 2, 'Adivina quién: la IA espera la respuesta humana');
+$state = $guessWho->handleAction($state, 1, ['type' => 'answer', 'answer' => true], 1000);
+$botDecision = $guessWho->botAction($state, 2, 1000);
+check(is_array($botDecision) && in_array($botDecision['type'], ['guess', 'pass'], true), 'Adivina quién: tras la respuesta humana la IA decide');
+$easyState = $guessWho->initState([1, 2], [], 1000);
+$easyState['turn_player_id'] = 2;
+$easyGuessAction = $guessWho->botAction($easyState, 2, 1000, BotDifficulty::EASY);
 check(
     is_array($easyGuessAction) && in_array($easyGuessAction['type'], ['ask', 'guess', 'pass'], true),
     'Adivina quién fácil: devuelve una acción válida'

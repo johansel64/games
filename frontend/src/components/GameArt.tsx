@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react';
 import clsx from 'clsx';
-import { Circle, Drama, Phone, Puzzle, Sparkles, Search, UserRound, X } from 'lucide-react';
+import { Circle, Sparkles, Search, X } from 'lucide-react';
 import { getGameTheme } from '../lib/games';
 
 interface GameArtProps {
@@ -55,10 +54,10 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
         {slug === 'adivina-quien' && <GuessWhoArt />}
         {slug === 'damas' && <CheckersArt />}
         {slug === 'palabras' && <WordsArt />}
-        {slug === 'quien-soy' && <IconCardArt icon={<UserRound className="size-11" strokeWidth={2.4} />} badge="?" tone="bg-grape" />}
-        {slug === 'charadas' && <IconCardArt icon={<Drama className="size-11" strokeWidth={2.4} />} badge="🎭" tone="bg-sun" dark />}
-        {slug === 'telefono-descompuesto' && <IconCardArt icon={<Phone className="size-11" strokeWidth={2.4} />} badge="💬" tone="bg-rose" />}
-        {slug === 'ahorcado' && <IconCardArt icon={<Puzzle className="size-11" strokeWidth={2.4} />} badge="A?" tone="bg-sky" dark />}
+        {slug === 'quien-soy' && <WhoAmIArt />}
+        {slug === 'charadas' && <CharadasArt />}
+        {slug === 'telefono-descompuesto' && <TelefonoArt />}
+        {slug === 'ahorcado' && <AhorcadoArt />}
         {slug === 'bingo-familiar' && <BingoArt />}
         {![
           'tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar',
@@ -67,31 +66,6 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
         ].includes(slug) && (
           <Sparkles className="size-16 text-white" />
         )}
-      </div>
-    </div>
-  );
-}
-
-function IconCardArt({
-  icon,
-  badge,
-  tone,
-  dark = false,
-}: {
-  icon: ReactNode;
-  badge: string;
-  tone: string;
-  dark?: boolean;
-}) {
-  return (
-    <div className="relative">
-      <span className={clsx('absolute -right-8 -top-4 grid size-9 -rotate-6 place-items-center rounded-2xl px-1 text-sm font-extrabold shadow-[0_8px_18px_-8px_rgba(43,36,64,0.4)]', tone, dark ? 'text-ink' : 'text-white')}>
-        {badge}
-      </span>
-      <div className="grid size-24 -rotate-3 place-items-center rounded-[26px] bg-white text-ink shadow-[0_18px_25px_-14px_rgba(43,36,64,0.45)]">
-        <span className={clsx('grid size-16 place-items-center rounded-[20px]', tone, dark ? 'text-ink' : 'text-white')}>
-          {icon}
-        </span>
       </div>
     </div>
   );
@@ -373,6 +347,96 @@ function WordsArt() {
         </span>
       ))}
       <Sparkles className="absolute -right-2 top-12 size-7 text-white drop-shadow" />
+    </div>
+  );
+}
+
+function WhoAmIArt() {
+  return (
+    <div className="relative h-32 w-44">
+      <span className="absolute left-0 top-6 grid size-[74px] -rotate-6 place-items-center rounded-[24px] bg-gradient-to-br from-sky to-[#0369a1] text-4xl shadow-[0_16px_24px_-14px_rgba(43,36,64,0.5)] ring-4 ring-white/50" aria-hidden>
+        🦁
+      </span>
+      <span className="absolute left-[46px] top-1 grid size-[76px] rotate-3 place-items-center rounded-[24px] bg-gradient-to-br from-grape to-[#4c1d95] text-4xl shadow-[0_16px_24px_-14px_rgba(43,36,64,0.5)] ring-4 ring-white/40" aria-hidden>
+        🧑‍🚀
+      </span>
+      <span className="absolute right-0 top-5 grid size-[82px] -rotate-3 place-items-center rounded-[26px] bg-white shadow-[0_18px_26px_-14px_rgba(43,36,64,0.55)]" aria-hidden>
+        <span className="grid size-16 place-items-center rounded-[20px] bg-gradient-to-br from-grape-soft to-sky-soft font-display text-5xl font-bold text-grape">
+          ?
+        </span>
+      </span>
+      <span className="absolute -right-1 -top-1 grid size-8 rotate-12 place-items-center rounded-xl bg-sun font-display text-sm font-bold text-ink shadow" aria-hidden>
+        ?
+      </span>
+    </div>
+  );
+}
+
+function CharadasArt() {
+  return (
+    <div className="relative h-32 w-44">
+      <span className="absolute left-3 top-4 grid size-[74px] -rotate-12 place-items-center rounded-[24px] bg-gradient-to-br from-[#f472b6] to-[#be185d] text-4xl shadow-[0_16px_24px_-14px_rgba(43,36,64,0.5)] ring-4 ring-white/50" aria-hidden>
+        🎭
+      </span>
+      <span className="absolute right-3 top-1 grid size-[84px] rotate-6 place-items-center rounded-[28px] bg-white shadow-[0_18px_26px_-14px_rgba(43,36,64,0.5)]" aria-hidden>
+        <span className="grid size-16 place-items-center rounded-[22px] bg-gradient-to-br from-sun to-[#f97316] text-4xl">
+          🎪
+        </span>
+      </span>
+      <span className="absolute bottom-0 left-[70px] grid size-9 -rotate-6 place-items-center rounded-2xl bg-sky text-lg font-bold text-ink shadow" aria-hidden>
+        ✨
+      </span>
+    </div>
+  );
+}
+
+function TelefonoArt() {
+  return (
+    <div className="relative h-32 w-44">
+      <div className="absolute left-0 top-2 -rotate-6 rounded-[20px] bg-white p-2 shadow-[0_14px_22px_-14px_rgba(43,36,64,0.5)] ring-4 ring-white/40">
+        <div className="rounded-2xl bg-rose-soft px-3 py-2 font-display text-2xl font-bold leading-none text-rose-dark">💬</div>
+        <span className="mt-1.5 block rounded-full bg-cream px-2 py-1 text-center text-[10px] font-extrabold text-ink/70">«Un gato…»</span>
+      </div>
+      <div className="absolute right-2 top-0 rotate-6 rounded-[20px] bg-white p-2 shadow-[0_14px_22px_-14px_rgba(43,36,64,0.5)] ring-4 ring-white/40">
+        <div className="rounded-2xl bg-sky-soft px-3 py-2 font-display text-2xl font-bold leading-none text-sky-dark">✏️</div>
+        <span className="mt-1.5 block rounded-full bg-cream px-2 py-1 text-center text-[10px] font-extrabold text-ink/70">garabato</span>
+      </div>
+      <div className="absolute bottom-0 left-[62px] -rotate-3 rounded-[20px] bg-white p-2 shadow-[0_16px_24px_-14px_rgba(43,36,64,0.55)] ring-4 ring-white/50">
+        <div className="rounded-2xl bg-grape-soft px-3 py-2 font-display text-2xl font-bold leading-none text-grape-dark">❓</div>
+        <span className="mt-1.5 block rounded-full bg-cream px-2 py-1 text-center text-[10px] font-extrabold text-ink/70">¿un pez?</span>
+      </div>
+    </div>
+  );
+}
+
+function AhorcadoArt() {
+  return (
+    <div className="relative h-32 w-44">
+      <div className="absolute left-4 top-1 rotate-[-4deg] rounded-[24px] bg-white p-3 shadow-[0_18px_26px_-14px_rgba(43,36,64,0.5)] ring-4 ring-white/45">
+        <svg viewBox="0 0 110 86" className="h-[86px] w-[118px]" aria-hidden>
+          <path d="M18 78h74M40 78V14m0 0h40m0 0v14" fill="none" stroke="#2b2440" strokeWidth="7" strokeLinecap="round" />
+          <circle cx="80" cy="40" r="11" fill="none" stroke="#2b2440" strokeWidth="6" />
+          <path d="M80 51v20m0-10l-11 10m11-10l11 10" fill="none" stroke="#2b2440" strokeWidth="6" strokeLinecap="round" />
+        </svg>
+      </div>
+      <div className="absolute -right-1 top-1 flex -rotate-6 gap-1">
+        {['A', '?', 'E'].map((letter, index) => (
+          <span
+            key={`${letter}-${index}`}
+            className={clsx(
+              'grid size-9 place-items-center rounded-xl font-display text-lg font-bold shadow-[0_8px_14px_-8px_rgba(43,36,64,0.45)] ring-2 ring-white/50',
+              letter === '?'
+                ? 'bg-sun text-ink'
+                : index === 0
+                  ? 'bg-sky text-[#06222a]'
+                  : 'bg-coral text-white',
+            )}
+          >
+            {letter}
+          </span>
+        ))}
+      </div>
+      <Sparkles className="absolute bottom-1 right-4 size-6 text-white drop-shadow" />
     </div>
   );
 }

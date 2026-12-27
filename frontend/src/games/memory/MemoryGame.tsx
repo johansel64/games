@@ -14,6 +14,14 @@ interface MemoryCardState {
   matched: boolean;
 }
 
+interface MemoryLogEntry {
+  player_id: number;
+  indices: number[];
+  icons: string[];
+  matched: boolean;
+  at: number;
+}
+
 interface MemoryState {
   phase: 'playing' | 'resolve' | 'finished';
   player_ids: number[];
@@ -23,6 +31,7 @@ interface MemoryState {
   resolve_at: number | null;
   cards: MemoryCardState[];
   last_match: { player_id: number; indices: number[]; icon: string } | null;
+  log: MemoryLogEntry[];
   pairs_total: number;
   pairs_found: number;
   card_count: number;
@@ -51,6 +60,8 @@ export function MemoryGame({ snapshot, onAction }: GameComponentProps) {
   const turnPlayer = displayPlayer(snapshot, state.turn_player_id);
   const progress = Math.min(100, Math.round((state.pairs_found / Math.max(1, state.pairs_total)) * 100));
   const lastIndices = state.last_match?.indices ?? [];
+  const recentLog = [...(state.log ?? [])].reverse().slice(0, 4);
+  const lastLog = recentLog[0] ?? null;
 
   const flip = async (index: number) => {
     if (!myTurn) return;
@@ -115,13 +126,57 @@ export function MemoryGame({ snapshot, onAction }: GameComponentProps) {
           finished
             ? '¡Tablero completado! Todas las parejas están encontradas.'
             : isResolve
-              ? 'No coinciden… en un instante se voltean y cambia el turno.'
+              ? lastLog
+                ? `${displayPlayer(snapshot, lastLog.player_id).nickname} volteó ${lastLog.icons.join(' y ')}: no coinciden.`
+                : 'No coinciden… en un instante se voltean y cambia el turno.'
               : myTurn
                 ? '¡Tu turno! Voltea dos cartas y busca una pareja.'
                 : `Turno de ${turnPlayer.nickname}${turnPlayer.online ? '' : ' (desconectado)'}…`
         }
         icon={myTurn ? <span aria-hidden>🔎</span> : undefined}
       />
+
+      {recentLog.length > 0 && (
+        <div className="mt-3 rounded-[22px] border border-white/[0.07] bg-surface p-3" aria-label="Últimas jugadas">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Últimas jugadas</p>
+            <span className="pill bg-white/[0.05] px-2 py-0.5 text-[9px] text-muted">Se ve lo que hizo cada jugador</span>
+          </div>
+          <ul className="mt-2 space-y-1.5">
+            {recentLog.map((entry, index) => {
+              const actor = displayPlayer(snapshot, entry.player_id);
+              return (
+                <li
+                  key={`${entry.at}-${entry.indices.join('-')}-${index}`}
+                  className={clsx(
+                    'flex flex-wrap items-center gap-2 rounded-2xl border px-2.5 py-1.5 text-xs font-bold',
+                    index === 0 ? 'animate-pop-in border-white/15 bg-white/[0.05]' : 'border-white/[0.05] bg-white/[0.02] opacity-75',
+                    entry.matched ? 'text-ink' : 'text-muted',
+                  )}
+                >
+                  <Avatar avatar={actor.avatar} size="xs" className="!size-7 !text-base ring-2 ring-white/10" />
+                  <span className="min-w-0 flex-1">
+                    <strong className="text-ink">{actor.is_you ? 'Tú' : actor.nickname}</strong> volteó{' '}
+                    <span className="inline-flex items-center gap-1 align-middle text-base" aria-hidden>
+                      {entry.icons.map((icon, iconIndex) => (
+                        <span key={`${icon}-${iconIndex}`}>{icon}</span>
+                      ))}
+                    </span>
+                  </span>
+                  <span
+                    className={clsx(
+                      'pill shrink-0 px-2 py-0.5 text-[9px]',
+                      entry.matched ? 'bg-mint-soft text-mint-dark' : 'bg-coral-soft text-coral-dark',
+                    )}
+                  >
+                    {entry.matched ? '¡Pareja!' : 'No coincide'}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       <div className="mx-auto mt-4 grid max-w-[400px] grid-cols-4 gap-2 sm:gap-2.5" role="grid" aria-label="Tablero de memoria">
         {state.cards.map((card, index) => {

@@ -267,6 +267,10 @@ final class CheckersEngine extends AbstractGame
             $move = $moves[random_int(0, count($moves) - 1)];
             return ['type' => 'move', 'from' => $move['from'], 'to' => $move['to']];
         }
+        if (BotDifficulty::chance(BotDifficulty::blunderPercent($difficulty))) {
+            $move = $moves[random_int(0, count($moves) - 1)];
+            return ['type' => 'move', 'from' => $move['from'], 'to' => $move['to']];
+        }
         $ids = $state['player_ids'];
         $opponent = $this->withoutPlayer($ids, $botPlayerId)[0] ?? null;
         $direction = $this->forwardDirection($state, $botPlayerId);

@@ -151,6 +151,7 @@ async function closeRoomFromMenu(page: Page): Promise<void> {
   await host.getByText('WhoGuest', { exact: true }).first().waitFor({ timeout: 8000 });
   await host.getByRole('button', { name: /Empezar partida/ }).click();
   await host.getByRole('heading', { name: 'Personajes' }).waitFor();
+  await host.getByRole('heading', { name: 'Chat de preguntas' }).waitFor();
   await guest.getByRole('heading', { name: 'Personajes' }).waitFor();
   await host.screenshot({ path: `${SHOTS}/adivina-host.png`, fullPage: true });
   await guest.screenshot({ path: `${SHOTS}/adivina-guest-mobile.png`, fullPage: true });
@@ -165,47 +166,57 @@ async function closeRoomFromMenu(page: Page): Promise<void> {
   const guestSecretId = guestState.your_secret_id;
   check(hostSecretId !== guestSecretId, 'secretos distintos');
   check(guestState.opponent_secret_id === null, 'secreto rival oculto');
+  check(hostState.questions.length >= 30, 'banco ampliado de ideas');
+  check(hostState.pending_question === null, 'sin pregunta pendiente al iniciar');
   const chars: any[] = hostState.characters;
   const target = chars.find((c) => c.id === guestSecretId);
+  const hostChar = chars.find((c) => c.id === hostSecretId);
   const wrong = chars.find((c) => c.id !== guestSecretId && c.id !== hostSecretId);
-  check(target && wrong, 'personajes de prueba disponibles');
+  check(target && hostChar && wrong, 'personajes de prueba disponibles');
 
-  // Tachar y destachar una tarjeta
+  // Tachar y destachar una tarjeta (descarte manual)
   await host.getByRole('button', { name: new RegExp(`^Tachar a ${wrong.name}\\.`) }).click();
   await host.getByRole('button', { name: new RegExp(`^Quitar tachado de ${wrong.name}\\.`) }).waitFor({ timeout: 5000 });
   check((await guest.getByRole('button', { name: new RegExp(`^Tachar a ${wrong.name}\\.`) }).count()) === 1, 'el invitado no ve los descartes ajenos');
   await host.getByRole('button', { name: new RegExp(`^Quitar tachado de ${wrong.name}\\.`) }).click();
   await host.getByRole('button', { name: new RegExp(`^Tachar a ${wrong.name}\\.`) }).waitFor({ timeout: 5000 });
 
-  // Acusación incorrecta
+  // Acusación incorrecta: pierde el turno
   await host.getByRole('button', { name: `Acusar a ${wrong.name}` }).click();
   const guessDialog = host.getByRole('dialog').filter({ hasText: `¿Acusar a ${wrong.name}?` });
   await guessDialog.waitFor();
   await guessDialog.getByRole('button', { name: 'Sí, acusar' }).click();
   await guessDialog.waitFor({ state: 'hidden' });
-  await host.getByText('Turno de WhoGuest…').first().waitFor({ timeout: 7000 });
-  await host.getByText('Fallo', { exact: true }).waitFor({ timeout: 5000 });
+  await guest.getByLabel('Tu pregunta de Sí o No').waitFor({ timeout: 8000 });
+  await host.getByText(/acusó a .* · Fallo/).waitFor({ timeout: 5000 });
 
-  // Turno del invitado: pasa
+  // Turno del invitado (móvil): escribe una pregunta y el anfitrión responde manualmente.
+  await guest.getByLabel('Tu pregunta de Sí o No').fill('¿Tiene el pelo rojo?');
+  await guest.getByRole('button', { name: 'Enviar pregunta' }).click();
+  await host.getByRole('button', { name: 'Responder Sí' }).waitFor({ timeout: 8000 });
+  const expectedHostAnswer = hostChar.hair === 'rojo';
+  await host.getByRole('button', { name: expectedHostAnswer ? 'Responder Sí' : 'Responder No' }).click();
+  await guest.getByText('respondió WhoHost').waitFor({ timeout: 8000 });
+  await guest.getByText('¿Tiene el pelo rojo?').waitFor();
+  await guest.screenshot({ path: `${SHOTS}/adivina-guest-mobile-chat.png`, fullPage: true });
   await guest.getByRole('button', { name: 'Pasar turno' }).click();
-  await host.getByText('Haz una pregunta sobre el personaje rival').waitFor({ timeout: 8000 });
 
-  // El anfitrión pregunta por la piel del personaje secreto del invitado
-  const skinToQuestion: Record<string, string> = {
-    verde: 'piel_verde', azul: 'piel_azul', rosa: 'piel_rosa',
-    amarillo: 'piel_amarilla', naranja: 'piel_naranja', morado: 'piel_morada',
-  };
-  await host.locator('#guess-question').selectOption(skinToQuestion[target.skin]);
-  await host.getByRole('button', { name: 'Preguntar' }).click();
-  await host.getByText('La respuesta fue ¡SÍ!').waitFor({ timeout: 7000 });
-  await guest.getByText(new RegExp(`WhoHost.*preguntó`)).first().waitFor({ timeout: 7000 }).catch(() => undefined);
+  // Turno del anfitrión: pregunta por el personaje del invitado y el invitado responde Sí o No.
+  await host.getByLabel('Tu pregunta de Sí o No').waitFor({ timeout: 8000 });
+  await host.getByLabel('Tu pregunta de Sí o No').fill('¿Tiene la piel verde?');
+  await host.getByRole('button', { name: 'Enviar pregunta' }).click();
+  await guest.getByRole('button', { name: 'Responder Sí' }).waitFor({ timeout: 8000 });
+  const expectedGuestAnswer = target.skin === 'verde';
+  await guest.getByRole('button', { name: expectedGuestAnswer ? 'Responder Sí' : 'Responder No' }).click();
+  await host.getByText('respondió WhoGuest').waitFor({ timeout: 8000 });
+  await host.getByText('¿Tiene la piel verde?').waitFor();
   await host.screenshot({ path: `${SHOTS}/adivina-host-question.png`, fullPage: true });
-
   await host.getByRole('button', { name: 'Pasar turno' }).click();
-  await guest.getByRole('button', { name: 'Pasar turno' }).click();
-  await host.getByText('Haz una pregunta sobre el personaje rival').waitFor({ timeout: 8000 });
+  await guest.getByRole('button', { name: 'Pasar turno' }).waitFor({ timeout: 8000 });
 
-  // Acusación correcta
+  // El invitado pasa y el anfitrión vuelve a tener el turno para acusar correctamente.
+  await guest.getByRole('button', { name: 'Pasar turno' }).click();
+  await host.getByRole('button', { name: `Acusar a ${target.name}` }).waitFor({ timeout: 8000 });
   await host.getByRole('button', { name: `Acusar a ${target.name}` }).click();
   const finalDialog = host.getByRole('dialog').filter({ hasText: `¿Acusar a ${target.name}?` });
   await finalDialog.waitFor();
@@ -217,6 +228,7 @@ async function closeRoomFromMenu(page: Page): Promise<void> {
   const guestTitle = (await guest.locator('#results-title').textContent()) ?? '';
   check(hostTitle.includes('Ganaste'), `título del anfitrión: ${hostTitle}`);
   check(guestTitle.includes('WhoHost') && guestTitle.includes('gana'), `título del invitado: ${guestTitle}`);
+  await host.getByText('Los personajes de la partida').waitFor({ timeout: 5000 });
   await host.locator('[aria-labelledby="results-title"]').getByRole('button', { name: 'Cerrar sala' }).click();
   await host.getByRole('dialog').filter({ hasText: '¿Cerrar la sala?' }).getByRole('button', { name: 'Cerrar sala' }).click();
   await host.waitForURL(`${BASE}/`, { timeout: 8000 });

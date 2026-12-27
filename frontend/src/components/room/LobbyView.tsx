@@ -23,6 +23,7 @@ import type { BingoModalityId } from '../../lib/bingo';
 import { getGameTheme, playersLabel } from '../../lib/games';
 import { useToast } from '../../contexts/ToastContext';
 import { Avatar } from '../Avatar';
+import { GameArt } from '../GameArt';
 import { Spinner } from '../Spinner';
 import { ModePanel } from './ModePanel';
 
@@ -152,19 +153,31 @@ export function LobbyView({
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <div className="mb-6 text-center sm:mb-8">
-        <span className={clsx('pill', theme.soft, theme.text)}>{game.category}</span>
-        <h1 className="mt-2.5 text-[34px] font-bold leading-[1.05] text-ink sm:text-[44px]">{game.name}</h1>
-        <p className="mx-auto mt-2 max-w-xl text-[15px] font-semibold leading-relaxed text-muted sm:text-base">
-          Sala de espera · Comparte la invitación y empiecen cuando estén todos.
-        </p>
-        {isHost && (
-          <button type="button" onClick={onChangeGame} disabled={busy} className="btn btn-white btn-sm mt-3">
-            <Shuffle className="size-4" aria-hidden />
-            Cambiar de juego
-          </button>
-        )}
-      </div>
+      <section className="relative mb-5 overflow-hidden rounded-[32px] border border-white/[0.07] bg-surface shadow-card sm:mb-7">
+        <div className="grid items-stretch md:grid-cols-[1.15fr_0.85fr]">
+          <div className="relative z-10 flex flex-col items-center justify-center px-5 py-6 text-center sm:px-8 sm:py-8 md:items-start md:text-left">
+            <div className="pointer-events-none absolute -left-16 -top-20 size-52 rounded-full bg-grape/15 blur-3xl" aria-hidden />
+            <span className={clsx('pill relative', theme.soft, theme.text)}>{game.category}</span>
+            <h1 className="relative mt-3 text-[34px] font-bold leading-[1.02] text-ink sm:text-[46px]">{game.name}</h1>
+            <p className="relative mt-2.5 max-w-lg text-[15px] font-semibold leading-relaxed text-muted sm:text-base">
+              Sala de espera · Comparte la invitación y empiecen cuando estén todos.
+            </p>
+            {isHost && (
+              <button type="button" onClick={onChangeGame} disabled={busy} className="btn btn-white btn-sm relative mt-4">
+                <Shuffle className="size-4" aria-hidden />
+                Cambiar de juego
+              </button>
+            )}
+          </div>
+          <div className="relative h-40 overflow-hidden md:h-auto md:min-h-[230px]">
+            <div className="absolute inset-0">
+              <GameArt slug={game.slug} theme={game.theme} />
+            </div>
+            <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-surface via-transparent to-transparent md:block" aria-hidden />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-surface to-transparent md:hidden" aria-hidden />
+          </div>
+        </div>
+      </section>
 
       <div className="grid gap-5 lg:grid-cols-[1.04fr_0.96fr]">
         {/* Invitación */}

@@ -628,6 +628,9 @@ await test('Memoria: tablero oculto, turnos, parejas, resolución y final comple
   // Segundo giro de Karla: si no coincide, se abre la fase resolve.
   snap = await action(karla, 1);
   st = snap.session.state;
+  assert(Array.isArray(st.log) && st.log.length >= 1, 'el estado guarda el registro público de jugadas');
+  eq(st.log[st.log.length - 1].player_id, karla.playerId, 'el registro identifica quién volteó las cartas');
+  eq(st.log[st.log.length - 1].icons.length, 2, 'el registro muestra los dos iconos volteados');
   if (st.phase === 'resolve') {
     eq(st.flipped.length, 2, 'dos cartas visibles en resolve');
     assert(Number.isInteger(st.resolve_at), 'resolve_at presente');

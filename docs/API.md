@@ -227,12 +227,13 @@ Límite de reacciones: una cada 700 ms por jugador (`429 SLOW_DOWN`).
 | Cuatro en línea | `move` | `{ "column": 0..6 }` | No es tu turno, columna llena, partida terminada |
 | Piedra, papel o tijera | `choose` | `{ "choice": "piedra"\|"papel"\|"tijera" }` | Ya elegiste, fase incorrecta, tiempo agotado |
 | Trivia familiar | `answer` | `{ "choice": 0..3 }` | Ya respondiste, pregunta cerrada, tiempo agotado |
-| Memoria | `flip` | `{ "index": 0..15 }` | No es tu turno, carta ya volteada/emparejada, fase `resolve` |
+| Memoria | `flip` | `{ "index": 0..15 }` | No es tu turno, carta ya volteada/emparejada, fase `resolve`. Cada intento queda en `log[]` (público) con autor, iconos y si acertó |
 | Damas | `move` | `{ "from": 0..63, "to": 0..63 }` (índice = fila×8 + columna) | Fuera de turno, movimiento ilegal, captura obligatoria, cadena pendiente con otra ficha |
-| Adivina quién | `ask` | `{ "question_id": "piel_verde" … }` | Fuera de turno, pregunta repetida, fase incorrecta |
-| Adivina quién | `set_eliminated` | `{ "ids": [1,2,3] }` (0–24 ids de personajes) | Personaje inválido; permitido en cualquier turno mientras la partida siga |
+| Adivina quién | `ask` | `{ "text": "¿Tiene gafas?", "bank_id"?: "gafas" }` (3–160 caracteres; `bank_id` opcional si se elige una sugerencia) | Fuera de turno, fase incorrecta, texto inválido, `bank_id` inexistente |
+| Adivina quién | `answer` | `{ "answer": true\|false }` | Solo el rival que no preguntó, en fase `answering`; respuesta booleana obligatoria |
+| Adivina quién | `set_eliminated` | `{ "ids": [1,2,3] }` (ids 1–24 de personajes) | Personaje inválido; descarte manual privado, permitido en cualquier momento mientras la partida siga |
 | Adivina quién | `guess` | `{ "character_id": 1..24 }` | Fuera de turno, personaje inexistente; fallar cede el turno |
-| Adivina quién | `pass` | `{}` | Fuera de turno o partida terminada |
+| Adivina quién | `pass` | `{}` | En fase `asking` o `deciding`; no se puede pasar esperando respuesta |
 | Dibuja y adivina | `choose_word` | `{ "word_index": 0..2 }` | Solo el dibujante, solo en fase `choosing` |
 | Dibuja y adivina | `stroke` | `{ "color": "#FF6B5E", "size": 8\|16\|28, "points": [[x,y], …] }` (`x`,`y` 0–1000, máx. 250 puntos; paleta y grosores permitidos) | Solo el dibujante en `drawing`; color/grosor/trazo inválido; lienzo lleno (240 trazos) |
 | Dibuja y adivina | `undo` | `{}` | Solo el dibujante en `drawing` |
@@ -244,7 +245,9 @@ Límite de reacciones: una cada 700 ms por jugador (`429 SLOW_DOWN`).
 | Charadas | `skip` | `{}` | Solo quien actúa en `acting`; pasa a `reveal` sin puntos |
 | Teléfono descompuesto | `submit_phrase` | `{ "text": "frase de 3 a 100 caracteres" }` | Solo el actor actual en paso `phrase`; texto fuera de rango |
 | Teléfono descompuesto | `submit_drawing` | `{ "strokes": [{ "color": "#FF6B5E", "size": 8\|16\|28, "points": [[x,y], …] }] }` (1–80 trazos, ≤120 puntos por trazo, paleta permitida) | Solo el actor actual en paso `drawing`; color/grosor/trazo inválido |
-| ¿Quién soy? | `ask` | `{ "question_id": "hab_selva" … }` | Pregunta de la categoría, no repetida, jugador sin resolver |
+| ¿Quién soy? | `ask` | `{ "text": "¿Soy un animal que vuela?" }` (3–160 caracteres) | Máximo una pregunta pendiente por jugador; jugador ya resuelto; texto inválido |
+| ¿Quién soy? | `answer` | `{ "question_id": "m1", "answer": true\|false }` | Cualquier jugador distinto de quien preguntó; la pregunta debe existir, estar pendiente y ser de alguien activo |
+| ¿Quién soy? | `set_eliminated` | `{ "ids": [1,2,3] }` (ids válidos de la categoría) | Descarte manual privado de candidatos |
 | ¿Quién soy? | `guess` | `{ "character_id": 1..35 según categoría }` | Bloqueo de 6 s tras fallar, jugador ya resuelto, personaje inválido |
 | Bingo familiar | `draw` | `{}` | Solo anfitrión; fase `playing`; `409 GAME_PAUSED` en pausa; `409 ALL_NUMBERS_DRAWN` al agotar 1–75 |
 | Bingo familiar | `auto` | `{ "enabled": true\|false }` | Solo anfitrión; activa/desactiva sorteo automático cada 4 s (el polling avanza `next_draw_at`) |
@@ -266,10 +269,12 @@ Notas de estado para los juegos nuevos:
 - **Ahorcado**: `sanitizeState` entrega `category`, `pattern`, `length`, `guessed_letters`, `wrong_letters`, `mistakes`, `max_mistakes`, `turn_player_id`, `last_action` y `word: null` hasta `finished`. Al completar o agotar 6 fallos, `results` ordena por puntaje.
 - **Charadas**: `sanitizeState` entrega `phase`, `round`, `total_rounds`, `actor_player_id`, `is_actor`, plazos, `guessed_player_id`, `round_reason`, `word_pattern`, `word_count`; `word` y `word_options` solo se muestran a quien actúa (y la palabra se revela a todos en `reveal`/`finished`).
 - **Teléfono descompuesto**: `sanitizeState` entrega `total_steps`, `step_index`, `current_type`, `current_player_id`, `is_current_actor`, `palette`, `brush_sizes`, `max_strokes`, `max_text_length`; `previous_entry` solo al actor actual y `entries[]` completo únicamente en `finished`.
-- **¿Quién soy?**: `sanitizeState` entrega `category`, `category_label`, `characters`, `questions`, `scores`, `solved`, `solved_order`, `deadline_at`, `duration_ms`, `others_secrets`, `candidates`, `history`, `your_solved`, `your_score`, `your_character_id` (solo si está resuelto) y `your_guess_blocked_until`. Los personajes secretos propios no se incluyen hasta acertar.
+- **¿Quién soy?**: `sanitizeState` entrega `category`, `category_label`, `characters`, `questions` (más de 30 ideas por categoría), `scores`, `solved`, `solved_order`, `deadline_at`, `duration_ms`, `others_secrets`, `eliminated` (solo los descartes del espectador), `chat` (preguntas, respuestas y acusaciones públicas), `your_solved`, `your_score`, `your_character_id` (solo si está resuelto) y `your_guess_blocked_until`. Ya no existe filtrado automático (`candidates`/`history`): las preguntas se responden manualmente entre jugadores y cada uno descarta sus candidatos.
 
 - **Damas**: `sanitizeState` incluye `legal_moves` (`from`, `to`, `captured`, `promotes`, `capture`). El estado incluye `forced_piece_index` cuando hay una cadena de capturas pendiente y `last_move`.
-- **Adivina quién**: el estado saneado incluye `characters` (24), `questions` (16), `your_secret_id`, `eliminated` (solo los descartes del espectador), `history` (preguntas y acusaciones públicas) y `phase` (`asking`, `deciding`, `finished`). `opponent_secret_id` solo aparece al terminar.
+- **Memoria**: además de `cards[]`, `flipped`, `scores` y `last_match`, el estado incluye `log[]` con los últimos 16 intentos `{ player_id, indices, icons, matched, at }`, de modo que todos ven qué volteó cada jugador (incluida la IA cuando encadena jugadas en un mismo sondeo).
+- **Adivina quién**: el estado saneado incluye `characters` (24), `questions` (33 ideas), `pending_question` (`id`, `asker_id`, `text`, `asked_at`), `answerer_player_id`, `your_secret_id`, `eliminated` (solo los descartes manuales del espectador), `history` (preguntas respondidas, acusaciones y pases) y `phase` (`asking`, `answering`, `deciding`, `finished`). Las preguntas libres las responde el rival humano; la IA responde si juega sola. `opponent_secret_id` solo aparece al terminar.
+- **Resultados en el cliente**: para Tres en raya, Cuatro en línea, Damas, Memoria, Adivina quién y Palabras encadenadas, el panel de resultados incluye un resumen visual de la jugada final (tablero, línea ganadora, personajes o últimas jugadas) usando el estado final ya disponible en el snapshot.
 - **Dibuja y adivina**: durante `drawing`, el adivinador recibe `word: null` y `word_pattern` con guiones; el dibujante recibe `word`, `is_drawer: true` y `word_options` en `choosing`. `strokes` es público. En `reveal` se publica `word`, `guessed_player_id` y `scores`.
 - **Palabras encadenadas**: incluye `dictionary` (438 palabras), `chain` (palabras jugadas con autor y puntos), `lives`, `required_letter`, `last_word` y `turn_player_id`.
 

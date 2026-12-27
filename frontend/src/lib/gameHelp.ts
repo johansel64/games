@@ -80,13 +80,13 @@ export const GAME_HELP: Record<string, GameHelp> = {
   'adivina-quien': {
     objective: 'Adivina el personaje secreto de tu rival antes de que adivine el tuyo.',
     steps: [
-      'Cada jugador recibe un personaje secreto distinto; solo ve el del rival.',
-      'En tu turno haces una pregunta de sí o no y el servidor la responde.',
-      'Tacha en tu tablero personajes y, cuando lo tengas claro, acúsalo. Si fallas, pierdes el turno.',
+      'Cada jugador recibe un personaje secreto distinto y ve el suyo; intenta descubrir el del rival.',
+      'En tu turno escribe una pregunta de Sí o No en el chat; tu rival la responde manualmente.',
+      'Tacha o destacha personajes en tu tablero según lo que deduzcas y acusa cuando lo tengas claro. Si fallas, pierdes el turno.',
     ],
-    controls: 'Elige una pregunta y pulsa “Preguntar”; toca personajes para tacharlos y usa “Acusar”.',
+    controls: 'Escribe tu pregunta (o toca una idea para completarla) y pulsa “Enviar pregunta”. Cuando te toque responder, pulsa “Sí” o “No”. Toca tarjetas para tacharlas y “Acusar” para intentar adivinar.',
     points: 'Adivinar el personaje correcto gana la partida.',
-    tip: 'La opción “Aplicar mis pistas” tacha automáticamente los personajes descartados.',
+    tip: 'Empieza por preguntas amplias (color de piel, pelo o accesorio) y ve tachando con calma; las ideas son solo sugerencias, puedes preguntar lo que quieras.',
   },
   'dibuja-y-adivina': {
     objective: 'Adivina lo que dibuja tu equipo o haz que adivinen tu dibujo.',
@@ -162,12 +162,12 @@ export const GAME_HELP: Record<string, GameHelp> = {
     objective: 'Descubre tu propio personaje secreto antes que nadie.',
     steps: [
       'Cada jugador recibe un personaje que no puede ver, pero los demás sí ven en su pantalla.',
-      'En cualquier momento puedes hacer preguntas de sí o no para descartar candidatos.',
-      'Cuando creas saberlo, acusa a un personaje. Si fallas, esperas 6 segundos para volver a intentarlo.',
+      'Escribe preguntas de Sí o No en el chat sobre tu personaje. Los demás jugadores te responden manualmente (tú también respondes las suyas).',
+      'Toca tus candidatos para descartar los que creas que no van. Cuando estés seguro, pulsa “Acusar”. Si fallas, esperas 6 segundos.',
       'Los aciertos suman por orden de llegada: 100, 80, 65, 50, 40, 30, 25, 20.',
     ],
-    controls: 'Toca una pregunta para hacerla y elige un candidato para acusarlo.',
+    controls: 'Escribe tu pregunta (o toca una idea para copiarla), pulsa “Preguntar” y espera la respuesta. Responde las preguntas de los demás con “Sí” o “No” mirando su personaje. Toca tarjetas para descartarlas y “Acusar” para intentar adivinar.',
     points: '100, 80, 65, 50, 40, 30, 25, 20 puntos según el orden de acierto.',
-    tip: 'Las preguntas de atributos como hábitat, dieta o tamaño suelen descartar muchos candidatos.',
+    tip: 'Las preguntas sobre hábitat, dieta, tamaño, lugar de trabajo o época suelen descartar muchos candidatos; recuerda que las sugerencias son solo ideas y puedes escribir las tuyas.',
   },
 };

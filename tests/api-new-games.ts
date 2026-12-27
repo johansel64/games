@@ -171,7 +171,7 @@ await test('Damas: tablero inicial, captura obligatoria, captura real y abandono
 });
 
 // ---------------------------------------------------------------------------
-await test('Adivina quién: secreto oculto, descartes privados, pregunta automática, fallo y acierto', async () => {
+await test('Adivina quién: chat de preguntas y respuestas manuales, descartes privados, fallo y acierto', async () => {
   const { code, actor: host } = await createRoom('adivina-quien', 'AdivinaHost', 'zorro');
   const guest = await joinRoom(code, 'AdivinaGuest', 'panda');
   let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar adivina quién');
@@ -181,8 +181,9 @@ await test('Adivina quién: secreto oculto, descartes privados, pregunta automá
   eq(hState.opponent_secret_id, null, 'el secreto rival no se revela al inicio');
   assert(!('secrets' in hState), 'el estado saneado no contiene el mapa de secretos');
   eq(hState.characters.length, 24, '24 personajes');
-  eq(hState.questions.length, 16, '16 preguntas');
+  assert(hState.questions.length >= 30, 'banco ampliado de más de 30 preguntas sugeridas');
   eq(hState.turn_player_id, host.playerId, 'empieza el anfitrión');
+  eq(hState.pending_question, null, 'sin pregunta pendiente al inicio');
 
   const gState0 = (await state(code, guest.token)).session.state;
   const guestSecret = gState0.your_secret_id;
@@ -196,48 +197,53 @@ await test('Adivina quién: secreto oculto, descartes privados, pregunta automá
   eq(gState.eliminated.length, 0, 'el invitado no ve los descartes ajenos');
   expectError(await action(code, host.token, 'set_eliminated', { ids: [99] }), 422, 'VALIDATION_ERROR', 'descarte inválido');
 
-  // Anfitrión acusa a su propio personaje: seguro es incorrecto (los secretos son distintos).
-  let hostAfter = await act(code, host.token, 'guess', { character_id: hostSecret }, 'acusación incorrecta');
+  // Validaciones de la pregunta libre
+  expectError(await action(code, host.token, 'ask', { text: 'a' }), 422, 'VALIDATION_ERROR', 'pregunta demasiado corta');
+  expectError(await action(code, host.token, 'ask', { text: 'x'.repeat(161) }), 422, 'VALIDATION_ERROR', 'pregunta demasiado larga');
+  expectError(await action(code, guest.token, 'ask', { text: '¿Tiene gafas?' }), 409, 'INVALID_MOVE', 'no se pregunta fuera de turno');
+  expectError(await action(code, host.token, 'answer', { answer: true }), 409, 'ACTION_NOT_ALLOWED', 'no se responde sin pregunta pendiente');
+
+  // El anfitrión escribe una pregunta y el invitado la responde manualmente.
+  hState = (await act(code, host.token, 'ask', { text: '  ¿Tiene   la piel verde?  ' }, 'pregunta libre del anfitrión')).session.state;
+  eq(hState.phase, 'answering', 'fase esperando respuesta del rival');
+  eq(hState.pending_question.text, '¿Tiene la piel verde?', 'texto normalizado en la pregunta pendiente');
+  eq(hState.pending_question.asker_id, host.playerId, 'autor de la pregunta pendiente');
+  eq(hState.history.length, 0, 'la pregunta aún no está respondida');
+  expectError(await action(code, host.token, 'answer', { answer: true }), 403, 'FORBIDDEN', 'el pregunton no se autorresponde');
+  expectError(await action(code, host.token, 'pass', {}), 409, 'INVALID_MOVE', 'no se pasa turno esperando respuesta');
+  expectError(await action(code, guest.token, 'answer', { answer: 'si' }), 422, 'VALIDATION_ERROR', 'la respuesta debe ser Sí o No booleana');
+  let guestAfter = await act(code, guest.token, 'answer', { answer: true }, 'respuesta manual Sí');
+  gState = guestAfter.session.state;
+  eq(gState.phase, 'deciding', 'fase de decisión tras responder');
+  eq(gState.pending_question, null, 'sin pregunta pendiente tras responder');
+  const firstAnswer = gState.history[gState.history.length - 1];
+  eq(firstAnswer.type, 'question', 'evento de pregunta respondida');
+  eq(firstAnswer.text, '¿Tiene la piel verde?', 'la pregunta libre se conserva en el historial');
+  eq(firstAnswer.answer, true, 'la respuesta es la que dio el rival humano');
+  eq(firstAnswer.answered_by, guest.playerId, 'queda registrado quién respondió');
+  expectError(await action(code, guest.token, 'answer', { answer: false }), 409, 'ACTION_NOT_ALLOWED', 'no se responde dos veces');
+
+  // Turno del invitado: pregunta sobre accesorio y el anfitrión responde No.
+  await act(code, host.token, 'pass', {}, 'el anfitrión pasa tras decidir');
+  expectError(await action(code, host.token, 'ask', { text: '¿Tiene gafas?' }), 409, 'INVALID_MOVE', 'no se pregunta fuera de turno');
+  gState = (await act(code, guest.token, 'ask', { text: '¿Tiene gafas?', bank_id: 'gafas' }, 'pregunta del invitado')).session.state;
+  eq(gState.phase, 'answering', 'esperando respuesta del anfitrión');
+  eq(gState.pending_question.asker_id, guest.playerId, 'pregunta pendiente del invitado');
+  let hostAfter = await act(code, host.token, 'answer', { answer: false }, 'respuesta manual No');
   hState = hostAfter.session.state;
+  eq(hState.phase, 'deciding', 'el invitado decide tras la respuesta');
+  eq(hState.turn_player_id, guest.playerId, 'el turno sigue siendo del preguntón');
+  eq(hState.history[hState.history.length - 1].answer, false, 'la respuesta No queda registrada');
+
+  // El invitado pasa y el anfitrión acusa a su propio personaje (siempre incorrecto).
+  await act(code, guest.token, 'pass', {}, 'el invitado pasa');
+  hState = (await act(code, host.token, 'guess', { character_id: hostSecret }, 'acusación incorrecta')).session.state;
   eq(hState.phase, 'asking', 'sigue la partida tras fallar');
   eq(hState.winner_player_id, null, 'sin ganador aún');
   eq(hState.turn_player_id, guest.playerId, 'el turno pasa al invitado');
   const wrongGuess = hState.history[hState.history.length - 1];
   eq(wrongGuess.type, 'guess', 'evento de acusación');
   eq(wrongGuess.correct, false, 'acusación incorrecta registrada');
-
-  const hostChar = hState.characters.find((c: any) => c.id === hostSecret);
-  const skinQuestion: Record<string, string> = {
-    verde: 'piel_verde', azul: 'piel_azul', rosa: 'piel_rosa',
-    amarillo: 'piel_amarilla', naranja: 'piel_naranja', morado: 'piel_morada',
-  };
-
-  // Invitado en su turno: pregunta inválida y luego pregunta correcta sobre el secreto del anfitrión.
-  gState = (await state(code, guest.token)).session.state;
-  eq(gState.turn_player_id, guest.playerId, 'turno del invitado');
-  expectError(await action(code, guest.token, 'ask', { question_id: 'inventada' }), 422, 'VALIDATION_ERROR', 'pregunta inexistente');
-  const skinId = skinQuestion[hostChar.skin];
-  gState = (await act(code, guest.token, 'ask', { question_id: skinId }, 'pregunta de piel')).session.state;
-  eq(gState.phase, 'deciding', 'fase de decisión tras preguntar');
-  eq(gState.opponent_secret_id, null, 'secreto rival sigue oculto durante la partida');
-  const skinAnswer = gState.history[gState.history.length - 1];
-  eq(skinAnswer.type, 'question', 'evento de pregunta');
-  eq(skinAnswer.answer, true, 'la respuesta coincide con el secreto del anfitrión');
-
-  // Pasar turnos y comprobar pregunta repetida
-  await act(code, guest.token, 'pass', {}, 'invitado pasa');
-  await act(code, host.token, 'pass', {}, 'anfitrión pasa');
-  gState = (await state(code, guest.token)).session.state;
-  expectError(await action(code, guest.token, 'ask', { question_id: skinId }), 409, 'INVALID_MOVE', 'pregunta repetida');
-  const hairId = `pelo_${hostChar.hair}`;
-  gState = (await act(code, guest.token, 'ask', { question_id: hairId }, 'pregunta de pelo')).session.state;
-  eq(gState.history[gState.history.length - 1].answer, true, 'respuesta de pelo correcta');
-  if (hostChar.accessory !== 'ninguno') {
-    await act(code, guest.token, 'pass', {}, 'invitado pasa');
-    await act(code, host.token, 'pass', {}, 'anfitrión pasa');
-    gState = (await act(code, guest.token, 'ask', { question_id: hostChar.accessory }, 'pregunta de accesorio')).session.state;
-    eq(gState.history[gState.history.length - 1].answer, true, 'respuesta de accesorio correcta');
-  }
 
   // Acusación correcta del invitado
   snap = await act(code, guest.token, 'guess', { character_id: hostSecret }, 'acusación correcta');
@@ -256,6 +262,7 @@ await test('Adivina quién: secreto oculto, descartes privados, pregunta automá
   const rematch = expectOk(await api('POST', `/rooms/${code}/rematch`, { token: host.token }), 'revancha adivina quién');
   eq(rematch.session.state.phase, 'asking', 'nueva partida');
   eq(rematch.session.state.history.length, 0, 'historial limpio');
+  eq(rematch.session.state.pending_question, null, 'sin pregunta pendiente en la revancha');
   assert(rematch.session.state.your_secret_id !== rematch.session.state.opponent_secret_id, 'nuevos secretos distintos');
   await api('POST', `/rooms/${code}/close`, { token: host.token });
 });
