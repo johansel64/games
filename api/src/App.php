@@ -38,6 +38,7 @@ final class App
 
         $r->add('POST', '/rooms', fn (Request $req): array => $room->create($req));
         $r->add('GET', '/rooms/{code}/preview', fn (Request $req, array $p): array => $room->preview($req, $p));
+        $r->add('GET', '/rooms/{code}/tv', fn (Request $req, array $p): array => $room->tv($req, $p));
         $r->add('POST', '/rooms/{code}/join', fn (Request $req, array $p): array => $room->join($req, $p));
         $r->add('GET', '/rooms/{code}/state', fn (Request $req, array $p): array => $room->state($req, $p));
         $r->add('POST', '/rooms/{code}/kick', fn (Request $req, array $p): array => $room->kick($req, $p));

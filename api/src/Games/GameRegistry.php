@@ -27,6 +27,7 @@ final class GameRegistry
             new CharadesEngine(),
             new TelephoneEngine(),
             new WhoAmIEngine(),
+            new BingoEngine(),
         ] as $engine) {
             $this->engines[$engine->slug()] = $engine;
         }

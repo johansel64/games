@@ -8,6 +8,7 @@ use GameHub\ApiException;
 use GameHub\Clock;
 use GameHub\Config;
 use GameHub\Database;
+use GameHub\Games\BingoEngine;
 use GameHub\Games\BotDifficulty;
 use GameHub\Games\GameModes;
 use GameHub\Games\TriviaEngine;
@@ -134,6 +135,87 @@ final class RoomService
             'code' => $code,
             'token' => $resolved['token'],
             'snapshot' => $this->snapshotForGuest($code, $guestId),
+        ];
+    }
+
+    /**
+     * Datos públicos de la sala para una pantalla grande (Modo TV), sin requerir token de invitado.
+     * Solo expone el estado público de Bingo (números cantados, jugadores y ganadores), nunca los cartones.
+     *
+     * @return array<string, mixed>
+     */
+    public function tvSnapshot(string $rawCode): array
+    {
+        $code = Validator::roomCode($rawCode);
+        // La pantalla TV también puede hacer avanzar el sorteo automático aunque el anfitrión no esté sondeando.
+        $this->games->advanceTimersIfNeeded($code);
+        $stmt = $this->pdo->prepare(
+            'SELECT r.*, g.slug AS g_slug, g.name AS g_name, g.description AS g_description,
+                    g.category AS g_category, g.min_players AS g_min_players, g.max_players AS g_max_players,
+                    g.status AS g_status, g.icon AS g_icon, g.theme AS g_theme, g.sort_order AS g_sort_order
+             FROM rooms r
+             JOIN games g ON g.id = r.game_id
+             WHERE r.code = ? LIMIT 1'
+        );
+        $stmt->execute([$code]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            throw new ApiException(404, 'ROOM_NOT_FOUND', 'No encontramos una sala con ese código.');
+        }
+        if ($row['status'] === 'closed' || $this->games->isExpired($row)) {
+            throw new ApiException(410, 'ROOM_CLOSED', 'Esta sala ya no está disponible.');
+        }
+        $roomId = (int) $row['id'];
+        $stmt = $this->pdo->prepare(
+            'SELECT id, nickname, avatar, role FROM room_players
+             WHERE room_id = ? AND status = \'active\' ORDER BY id ASC'
+        );
+        $stmt->execute([$roomId]);
+        $players = [];
+        foreach ($stmt->fetchAll() as $player) {
+            $players[] = [
+                'id' => (int) $player['id'],
+                'nickname' => (string) $player['nickname'],
+                'avatar' => (string) $player['avatar'],
+                'is_host' => $player['role'] === 'host',
+            ];
+        }
+        $publicState = null;
+        if ($row['status'] !== 'lobby') {
+            $session = $this->games->latestSessionRow($roomId);
+            if ($session !== null && in_array($session['status'], ['active', 'finished'], true)) {
+                $raw = $this->games->decodeState((string) $session['state']);
+                $roundIndex = (int) ($raw['round_index'] ?? 0);
+                $modalities = is_array($raw['modalities'] ?? null) ? $raw['modalities'] : BingoEngine::DEFAULT_MODALITIES;
+                $publicState = [
+                    'phase' => (string) ($raw['phase'] ?? 'finished'),
+                    'round_index' => $roundIndex,
+                    'round_number' => $roundIndex + 1,
+                    'total_rounds' => count($modalities),
+                    'modalities' => $modalities,
+                    'current_modality' => $modalities[$roundIndex] ?? null,
+                    'drawn' => is_array($raw['drawn'] ?? null) ? $raw['drawn'] : [],
+                    'last_number' => $raw['last_number'] ?? null,
+                    'paused' => (bool) ($raw['paused'] ?? false),
+                    'auto_draw' => (bool) ($raw['auto_draw'] ?? false),
+                    'next_draw_at' => $raw['next_draw_at'] ?? null,
+                    'scores' => is_array($raw['scores'] ?? null) ? $raw['scores'] : [],
+                    'round_winners' => is_array($raw['round_winners'] ?? null) ? $raw['round_winners'] : [],
+                    'rounds_history' => is_array($raw['rounds_history'] ?? null) ? $raw['rounds_history'] : [],
+                    'host_player_id' => (int) ($raw['host_player_id'] ?? 0),
+                    'forfeited_by' => $raw['forfeited_by'] ?? null,
+                ];
+            }
+        }
+        return [
+            'server_time' => Clock::nowMs(),
+            'room' => [
+                'code' => (string) $row['code'],
+                'status' => (string) $row['status'],
+                'game' => $this->gameFromJoined($row),
+            ],
+            'players' => $players,
+            'state' => $publicState,
         ];
     }
 
@@ -411,6 +493,9 @@ final class RoomService
         $baseGame = $this->gameFromJoined($row);
         if ($baseGame['slug'] === 'quien-soy' && !isset($settings['category'])) {
             $settings['category'] = WhoAmIEngine::DEFAULT_CATEGORY;
+        }
+        if ($baseGame['slug'] === 'bingo-familiar') {
+            $settings['bingo_modalities'] = BingoEngine::normalizeModalities($settings['bingo_modalities'] ?? null);
         }
 
         $game = $baseGame;
@@ -964,7 +1049,7 @@ final class RoomService
     }
 
     /**
-     * Guarda ajustes de la sala. Por ahora solo la categoría de ¿Quién soy?.
+     * Guarda ajustes de la sala: categoría de ¿Quién soy? o modalidades de Bingo familiar.
      *
      * @param array<string, mixed> $body
      * @return array<string, mixed>
@@ -973,7 +1058,8 @@ final class RoomService
     {
         $code = Validator::roomCode($rawCode);
         $category = $body['category'] ?? null;
-        Database::transaction($this->pdo, function () use ($code, $guestId, $category): void {
+        $modalities = $body['bingo_modalities'] ?? null;
+        Database::transaction($this->pdo, function () use ($code, $guestId, $category, $modalities): void {
             $room = $this->games->lockRoom($code);
             $this->games->assertRoomOpen($room);
             $host = $this->games->requireActiveMembership((int) $room['id'], $guestId, true);
@@ -984,14 +1070,20 @@ final class RoomService
                 throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Los ajustes solo se pueden cambiar en la sala de espera.');
             }
             $game = $this->games->gameById((int) $room['game_id']);
-            if ($game['slug'] !== 'quien-soy') {
-                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Este juego no tiene categorías configurables.');
-            }
-            if (!is_string($category) || !WhoAmIEngine::categoryExists($category)) {
-                throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una categoría válida.', ['field' => 'category']);
-            }
             $settings = $this->decodeJsonArray($room['settings'] ?? null);
-            $settings['category'] = $category;
+            if ($game['slug'] === 'quien-soy') {
+                if (!is_string($category) || !WhoAmIEngine::categoryExists($category)) {
+                    throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una categoría válida.', ['field' => 'category']);
+                }
+                $settings['category'] = $category;
+            } elseif ($game['slug'] === 'bingo-familiar') {
+                if (!BingoEngine::isValidModalitiesList($modalities)) {
+                    throw new ApiException(422, 'VALIDATION_ERROR', 'Elige al menos una modalidad válida de bingo.', ['field' => 'bingo_modalities']);
+                }
+                $settings['bingo_modalities'] = BingoEngine::normalizeModalities($modalities);
+            } else {
+                throw new ApiException(409, 'ACTION_NOT_ALLOWED', 'Este juego no tiene ajustes configurables.');
+            }
             $stmt = $this->pdo->prepare(
                 'UPDATE rooms SET settings = ?, version = version + 1, updated_at = NOW(), expires_at = ? WHERE id = ?'
             );
@@ -2080,7 +2172,7 @@ final class RoomService
             $max = (int) $baseGame['max_players'];
             if ($playerCount < $min) {
                 $missing = $min - $playerCount;
-                return [false, sprintf('Faltan %d %s para empezar (mínimo %d).', $missing, $missing === 1 ? 'jugador' : 'jugadores', $min)];
+                return [false, sprintf('Falta%s %d %s para empezar (mínimo %d).', $missing === 1 ? '' : 'n', $missing, $missing === 1 ? 'jugador' : 'jugadores', $min)];
             }
             if ($playerCount > $max) {
                 return [false, sprintf('Hay más jugadores de los permitidos (máximo %d).', $max)];
