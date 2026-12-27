@@ -190,21 +190,35 @@ final class TicTacToeEngine extends AbstractGame
             return null;
         }
 
-        // Ganar de inmediato siempre que se pueda, en cualquier nivel.
-        foreach ($empty as $index) {
-            $board[$index] = $botPlayerId;
-            if ($this->findWinningLine($board) !== null) {
-                return ['type' => 'move', 'index' => $index];
+        // Ganar de inmediato: casi siempre en Normal/Difícil, a veces en Fácil.
+        $winChance = match ($difficulty) {
+            BotDifficulty::EASY => 50,
+            BotDifficulty::NORMAL => 88,
+            default => 100,
+        };
+        if (BotDifficulty::chance($winChance)) {
+            foreach ($empty as $index) {
+                $board[$index] = $botPlayerId;
+                if ($this->findWinningLine($board) !== null) {
+                    return ['type' => 'move', 'index' => $index];
+                }
+                $board[$index] = null;
             }
-            $board[$index] = null;
         }
 
+        // Fácil: casi siempre una casilla al azar.
         if ($difficulty === BotDifficulty::EASY) {
             return ['type' => 'move', 'index' => $empty[random_int(0, count($empty) - 1)]];
         }
 
-        if ($difficulty === BotDifficulty::NORMAL) {
-            // Bloquear siempre un remate rival y luego elegir con minimax el 75% de las veces.
+        // Descuido humano: a veces no ve la mejor jugada.
+        if (BotDifficulty::chance(BotDifficulty::blunderPercent($difficulty))) {
+            return ['type' => 'move', 'index' => $empty[random_int(0, count($empty) - 1)]];
+        }
+
+        // Bloquear un remate rival: Normal 45 %, Difícil 78 %.
+        $blockChance = $difficulty === BotDifficulty::HARD ? 78 : 45;
+        if (BotDifficulty::chance($blockChance)) {
             foreach ($empty as $index) {
                 $board[$index] = $opponentId;
                 $wins = $this->findWinningLine($board) !== null;
@@ -213,9 +227,12 @@ final class TicTacToeEngine extends AbstractGame
                     return ['type' => 'move', 'index' => $index];
                 }
             }
-            if (random_int(1, 100) > 75) {
-                return ['type' => 'move', 'index' => $empty[random_int(0, count($empty) - 1)]];
-            }
+        }
+
+        // Estrategia: Normal usa minimax pocas veces (25 %), Difícil la mitad de las veces.
+        $thinkChance = $difficulty === BotDifficulty::HARD ? 50 : 25;
+        if (!BotDifficulty::chance($thinkChance)) {
+            return ['type' => 'move', 'index' => $empty[random_int(0, count($empty) - 1)]];
         }
 
         $bestScore = -2;

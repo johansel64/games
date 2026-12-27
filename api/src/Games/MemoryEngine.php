@@ -57,6 +57,7 @@ final class MemoryEngine extends AbstractGame
             'turn_player_id' => $ids[0],
             'scores' => $scores,
             'last_match' => null,
+            'log' => [],
             'pairs_total' => count(self::ICONS),
             'pairs_found' => 0,
         ];
@@ -86,6 +87,7 @@ final class MemoryEngine extends AbstractGame
             'resolve_at' => $state['resolve_at'],
             'cards' => $cards,
             'last_match' => $state['last_match'],
+            'log' => array_values(is_array($state['log'] ?? null) ? $state['log'] : []),
             'pairs_total' => $state['pairs_total'],
             'pairs_found' => $state['pairs_found'],
             'card_count' => count($state['deck']),
@@ -141,6 +143,14 @@ final class MemoryEngine extends AbstractGame
                 'indices' => [$first, $second],
                 'icon' => $state['deck'][$first]['icon'],
             ];
+            $this->appendLog(
+                $state,
+                $playerId,
+                [$first, $second],
+                [(string) $state['deck'][$first]['icon'], (string) $state['deck'][$second]['icon']],
+                true,
+                $nowMs
+            );
             $state['flipped'] = [];
             $state['resolve_at'] = null;
             if ($state['pairs_found'] >= $state['pairs_total']) {
@@ -154,7 +164,40 @@ final class MemoryEngine extends AbstractGame
         $state['phase'] = 'resolve';
         $state['resolve_at'] = $nowMs + self::RESOLVE_MS;
         $state['last_match'] = null;
+        $this->appendLog(
+            $state,
+            $playerId,
+            [$first, $second],
+            [(string) $state['deck'][$first]['icon'], (string) $state['deck'][$second]['icon']],
+            false,
+            $nowMs
+        );
         return $state;
+    }
+
+    /**
+     * Guarda una pequeña crónica pública de cada intento para que todos vean qué volteó cada jugador
+     * (incluida la IA, cuyas jugadas encadenadas llegan juntas en un mismo sondeo).
+     *
+     * @param array<string, mixed> $state
+     * @param list<int> $indices
+     * @param list<string> $icons
+     */
+    private function appendLog(array &$state, int $playerId, array $indices, array $icons, bool $matched, int $nowMs): void
+    {
+        if (!is_array($state['log'] ?? null)) {
+            $state['log'] = [];
+        }
+        $state['log'][] = [
+            'player_id' => $playerId,
+            'indices' => $indices,
+            'icons' => $icons,
+            'matched' => $matched,
+            'at' => $nowMs,
+        ];
+        if (count($state['log']) > 16) {
+            $state['log'] = array_slice($state['log'], -16);
+        }
     }
 
     public function needsAdvance(array $state, int $nowMs): bool
@@ -238,7 +281,12 @@ final class MemoryEngine extends AbstractGame
         $matched = $state['matched'];
         $flipped = $state['flipped'];
         $seen = is_array($state['seen_cards'] ?? null) ? $state['seen_cards'] : [];
-        $useMemory = $difficulty !== BotDifficulty::EASY || random_int(1, 100) <= 35;
+        $memoryChance = match ($difficulty) {
+            BotDifficulty::EASY => 15,
+            BotDifficulty::HARD => 70,
+            default => 45,
+        };
+        $useMemory = BotDifficulty::chance($memoryChance);
 
         $open = [];
         foreach ($deck as $index => $card) {

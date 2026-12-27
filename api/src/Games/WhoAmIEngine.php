@@ -9,8 +9,9 @@ use GameHub\ApiException;
 /**
  * ¿Quién soy? · 2 a 8 jugadores.
  * Cada jugador recibe un personaje secreto que NO puede ver; los demás sí lo ven en su pantalla.
- * En paralelo, cada quien hace preguntas de sí/no (respondidas por el servidor) para descubrir su propio
- * personaje y lo acusa cuando lo tenga claro. El servidor calcula los candidatos posibles tras cada respuesta.
+ * La partida es interactiva: cualquiera escribe preguntas de sí/no en el chat y los demás jugadores
+ * responden manualmente con Sí o No. Cada jugador tacha o destacha sus propios candidatos y acusa
+ * cuando cree saber quién es. El servidor valida turnos, respuestas, acusaciones y puntajes.
  * Los aciertos suman por orden (100, 80, 65, 50, ...). Un fallo bloquea nuevas acusaciones 6 segundos.
  * La partida termina cuando todos descubren su personaje o al agotarse el tiempo (3 minutos).
  */
@@ -20,6 +21,8 @@ final class WhoAmIEngine extends AbstractGame
     public const GUESS_COOLDOWN_MS = 6000;
     public const POINTS_BY_ORDER = [100, 80, 65, 50, 40, 30, 25, 20];
     public const DEFAULT_CATEGORY = 'animales';
+    public const MIN_QUESTION_LENGTH = 3;
+    public const MAX_QUESTION_LENGTH = 160;
 
     /** @var array<string, array{label:string,emoji:string,characters:list<array<string,mixed>>,questions:list<array<string,string>>}> */
     private const CATEGORIES = [
@@ -231,6 +234,94 @@ final class WhoAmIEngine extends AbstractGame
         ],
     ];
 
+    /**
+     * Preguntas adicionales sugeridas para el chat (no se responden solas: las contesta otro jugador).
+     *
+     * @var array<string, list<array{id:string,label:string}>>
+     */
+    private const EXTRA_QUESTIONS = [
+        'animales' => [
+            ['id' => 'extra_vuela', 'label' => '¿Puede volar?'],
+            ['id' => 'extra_alas', 'label' => '¿Tiene alas?'],
+            ['id' => 'extra_pelo', 'label' => '¿Tiene el cuerpo cubierto de pelo?'],
+            ['id' => 'extra_escamas', 'label' => '¿Tiene escamas?'],
+            ['id' => 'extra_cola_larga', 'label' => '¿Tiene una cola larga?'],
+            ['id' => 'extra_mas_grande', 'label' => '¿Es más grande que una persona?'],
+            ['id' => 'extra_grupo', 'label' => '¿Suele vivir en grupo?'],
+            ['id' => 'extra_colores', 'label' => '¿Tiene colores muy llamativos?'],
+            ['id' => 'extra_cuernos', 'label' => '¿Tiene cuernos o astas?'],
+            ['id' => 'extra_domestico', 'label' => '¿Es un animal doméstico?'],
+            ['id' => 'extra_nada', 'label' => '¿Puede nadar?'],
+            ['id' => 'extra_manchas', 'label' => '¿Tiene manchas o rayas?'],
+            ['id' => 'extra_peligroso', 'label' => '¿Puede ser peligroso?'],
+            ['id' => 'extra_patas', 'label' => '¿Tiene patas?'],
+            ['id' => 'extra_ruido', 'label' => '¿Hace un sonido fuerte?'],
+            ['id' => 'extra_rapido', 'label' => '¿Es rápido?'],
+            ['id' => 'extra_frio', 'label' => '¿Vive en lugares fríos?'],
+            ['id' => 'extra_mascota', 'label' => '¿Podría ser una mascota?'],
+        ],
+        'trabajos' => [
+            ['id' => 'extra_noche', 'label' => '¿Suele trabajar de noche?'],
+            ['id' => 'extra_uniforme', 'label' => '¿Lleva uniforme en el trabajo?'],
+            ['id' => 'extra_personas', 'label' => '¿Trabaja cara al público?'],
+            ['id' => 'extra_peligro', 'label' => '¿Su trabajo implica algún peligro?'],
+            ['id' => 'extra_ordenador', 'label' => '¿Pasa muchas horas frente a una computadora?'],
+            ['id' => 'extra_creativo', 'label' => '¿Es un trabajo creativo?'],
+            ['id' => 'extra_numeros', 'label' => '¿Trabaja mucho con números?'],
+            ['id' => 'extra_aire_libre', 'label' => '¿Trabaja al aire libre?'],
+            ['id' => 'extra_viajar', 'label' => '¿Tiene que viajar por su trabajo?'],
+            ['id' => 'extra_delicado', 'label' => '¿Necesita precisión y cuidado?'],
+            ['id' => 'extra_equipo', 'label' => '¿Suele trabajar en equipo?'],
+            ['id' => 'extra_herramienta', 'label' => '¿Usa herramientas pesadas?'],
+            ['id' => 'extra_estudios', 'label' => '¿Necesita muchos años de estudio?'],
+            ['id' => 'extra_ruido', 'label' => '¿Trabaja en un lugar muy ruidoso?'],
+            ['id' => 'extra_salud', 'label' => '¿Ayuda a cuidar la salud?'],
+            ['id' => 'extra_artistico', 'label' => '¿Tiene que dibujar o pintar?'],
+            ['id' => 'extra_publico', 'label' => '¿Habla con mucha gente cada día?'],
+            ['id' => 'extra_aventura', 'label' => '¿Es un trabajo de aventura?'],
+        ],
+        'anime' => [
+            ['id' => 'extra_protagonista', 'label' => '¿Parece el protagonista de una historia?'],
+            ['id' => 'extra_villano', 'label' => '¿Parece un villano/a?'],
+            ['id' => 'extra_magica', 'label' => '¿Usa magia?'],
+            ['id' => 'extra_vuela', 'label' => '¿Puede volar?'],
+            ['id' => 'extra_arma', 'label' => '¿Lleva un arma?'],
+            ['id' => 'extra_animal', 'label' => '¿Tiene rasgos de animal?'],
+            ['id' => 'extra_mascota', 'label' => '¿Tendría una mascota?'],
+            ['id' => 'extra_energia', 'label' => '¿Tiene una personalidad muy energética?'],
+            ['id' => 'extra_calma', 'label' => '¿Parece tranquilo/a y misterioso/a?'],
+            ['id' => 'extra_sonrie', 'label' => '¿Suele sonreír mucho?'],
+            ['id' => 'extra_oscuro', 'label' => '¿Su ropa o estilo es oscuro?'],
+            ['id' => 'extra_colorido', 'label' => '¿Su pelo es de un color poco común?'],
+            ['id' => 'extra_lucha', 'label' => '¿Pelea en la historia?'],
+            ['id' => 'extra_amigos', 'label' => '¿Viaja con amigos?'],
+            ['id' => 'extra_futuro', 'label' => '¿Parece venir del futuro?'],
+            ['id' => 'extra_naturaleza', 'label' => '¿Su poder está ligado a la naturaleza?'],
+            ['id' => 'extra_corona', 'label' => '¿Parece de la realeza?'],
+            ['id' => 'extra_secreto', 'label' => '¿Esconde algún secreto?'],
+        ],
+        'personas' => [
+            ['id' => 'extra_vivo', 'label' => '¿Está vivo/a actualmente?'],
+            ['id' => 'extra_premio', 'label' => '¿Ganó un premio muy importante?'],
+            ['id' => 'extra_espanol', 'label' => '¿Habla español?'],
+            ['id' => 'extra_mujer', 'label' => '¿Es mujer?'],
+            ['id' => 'extra_siglo', 'label' => '¿Vivió antes del siglo XX?'],
+            ['id' => 'extra_artista', 'label' => '¿Es artista o músico/a?'],
+            ['id' => 'extra_libro', 'label' => '¿Escribió un libro famoso?'],
+            ['id' => 'extra_pelicula', 'label' => '¿Aparece en películas?'],
+            ['id' => 'extra_ciencia', 'label' => '¿Hizo un descubrimiento científico?'],
+            ['id' => 'extra_politica', 'label' => '¿Se dedicó a la política?'],
+            ['id' => 'extra_america', 'label' => '¿Nació en América?'],
+            ['id' => 'extra_deporte', 'label' => '¿Practicó un deporte profesionalmente?'],
+            ['id' => 'extra_fama', 'label' => '¿Es una persona muy famosa?'],
+            ['id' => 'extra_riesgo', 'label' => '¿Arriesgó su vida por una causa?'],
+            ['id' => 'extra_obra', 'label' => '¿Creó una obra muy conocida?'],
+            ['id' => 'extra_joven', 'label' => '¿Ganó fama siendo muy joven?'],
+            ['id' => 'extra_dinero', 'label' => '¿Nació en una familia humilde?'],
+            ['id' => 'extra_cambio', 'label' => '¿Cambió la historia o la cultura?'],
+        ],
+    ];
+
     public function slug(): string
     {
         return 'quien-soy';
@@ -246,9 +337,7 @@ final class WhoAmIEngine extends AbstractGame
         return 8;
     }
 
-    /**
-     * @return list<array{id:string,label:string,emoji:string}>
-     */
+    /** @return list<array{id:string,label:string,emoji:string}> */
     public static function availableCategories(): array
     {
         $out = [];
@@ -283,14 +372,14 @@ final class WhoAmIEngine extends AbstractGame
         $secrets = [];
         $solved = [];
         $scores = [];
-        $histories = [];
         $blocked = [];
+        $eliminated = [];
         foreach ($ids as $index => $id) {
             $secrets[$id] = $characterIds[$index % count($characterIds)];
             $solved[$id] = false;
             $scores[$id] = 0;
-            $histories[$id] = [];
             $blocked[$id] = 0;
+            $eliminated[$id] = [];
         }
         return [
             'phase' => 'playing',
@@ -300,7 +389,9 @@ final class WhoAmIEngine extends AbstractGame
             'solved' => $solved,
             'solved_order' => [],
             'scores' => $scores,
-            'histories' => $histories,
+            'eliminated' => $eliminated,
+            'chat' => [],
+            'next_message_number' => 1,
             'guess_blocked_until' => $blocked,
             'deadline_at' => $nowMs + self::DURATION_MS,
             'duration_ms' => self::DURATION_MS,
@@ -312,34 +403,6 @@ final class WhoAmIEngine extends AbstractGame
     {
         $categoryId = (string) $state['category'];
         $category = self::CATEGORIES[$categoryId] ?? self::CATEGORIES[self::DEFAULT_CATEGORY];
-        $characters = $category['characters'];
-        $questionsById = [];
-        foreach ($category['questions'] as $question) {
-            $questionsById[$question['id']] = $question;
-        }
-        $viewerHistory = $state['histories'][$viewerPlayerId] ?? [];
-        $candidates = [];
-        foreach ($characters as $character) {
-            $possible = true;
-            foreach ($viewerHistory as $event) {
-                if (($event['type'] ?? '') !== 'question') {
-                    continue;
-                }
-                $question = $questionsById[$event['question_id'] ?? ''] ?? null;
-                if ($question === null) {
-                    continue;
-                }
-                $matches = ($character['attrs'][$question['attr']] ?? null) === $question['value'];
-                if ($matches !== (bool) $event['answer']) {
-                    $possible = false;
-                    break;
-                }
-            }
-            if ($possible) {
-                $candidates[] = (int) $character['id'];
-            }
-        }
-
         $othersSecrets = [];
         foreach ($state['player_ids'] as $id) {
             if ((int) $id !== $viewerPlayerId && isset($state['secrets'][$id])) {
@@ -349,10 +412,13 @@ final class WhoAmIEngine extends AbstractGame
         $isSolved = (bool) ($state['solved'][$viewerPlayerId] ?? false);
         $questions = [];
         foreach ($category['questions'] as $question) {
+            $questions[] = ['id' => (string) $question['id'], 'label' => (string) $question['label']];
+        }
+        foreach (self::EXTRA_QUESTIONS[$categoryId] ?? self::EXTRA_QUESTIONS[self::DEFAULT_CATEGORY] as $question) {
             $questions[] = ['id' => $question['id'], 'label' => $question['label']];
         }
         $publicCharacters = [];
-        foreach ($characters as $character) {
+        foreach ($category['characters'] as $character) {
             $publicCharacters[] = [
                 'id' => (int) $character['id'],
                 'name' => (string) $character['name'],
@@ -374,8 +440,8 @@ final class WhoAmIEngine extends AbstractGame
             'deadline_at' => $state['deadline_at'],
             'duration_ms' => (int) $state['duration_ms'],
             'others_secrets' => $othersSecrets,
-            'candidates' => $candidates,
-            'history' => $viewerHistory,
+            'eliminated' => array_values(array_map('intval', $state['eliminated'][$viewerPlayerId] ?? [])),
+            'chat' => $state['chat'],
             'your_solved' => $isSolved,
             'your_score' => (int) ($state['scores'][$viewerPlayerId] ?? 0),
             'your_character_id' => $isSolved ? ($state['secrets'][$viewerPlayerId] ?? null) : null,
@@ -397,35 +463,82 @@ final class WhoAmIEngine extends AbstractGame
         $categoryId = (string) $state['category'];
         $category = self::CATEGORIES[$categoryId] ?? self::CATEGORIES[self::DEFAULT_CATEGORY];
 
+        if ($type === 'set_eliminated') {
+            $raw = $action['ids'] ?? null;
+            if (!is_array($raw) || count($raw) > count($category['characters'])) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Lista de descartes inválida.', ['field' => 'ids']);
+            }
+            $validIds = array_map(static fn (array $c): int => (int) $c['id'], $category['characters']);
+            $clean = [];
+            foreach ($raw as $id) {
+                if (!is_int($id) || !in_array($id, $validIds, true)) {
+                    throw new ApiException(422, 'VALIDATION_ERROR', 'Personaje inválido en los descartes.', ['field' => 'ids']);
+                }
+                $clean[$id] = $id;
+            }
+            $state['eliminated'][$playerId] = array_values($clean);
+            return $state;
+        }
+
         if ($type === 'ask') {
             if ((bool) ($state['solved'][$playerId] ?? false)) {
                 throw new ApiException(409, 'INVALID_MOVE', 'Ya descubriste tu personaje. Mira cómo juegan los demás.');
             }
+            $text = $this->normalizeQuestionText($action['text'] ?? null);
+            foreach ($state['chat'] as $entry) {
+                if (($entry['type'] ?? '') === 'question' && (int) ($entry['player_id'] ?? 0) === $playerId && ($entry['answer'] ?? null) === null) {
+                    throw new ApiException(409, 'INVALID_MOVE', 'Ya tienes una pregunta esperando respuesta.');
+                }
+            }
+            $number = (int) ($state['next_message_number'] ?? 1);
+            $state['next_message_number'] = $number + 1;
+            $state['chat'][] = [
+                'id' => 'm' . $number,
+                'type' => 'question',
+                'player_id' => $playerId,
+                'text' => $text,
+                'answer' => null,
+                'answered_by' => null,
+                'at' => $nowMs,
+                'answered_at' => null,
+            ];
+            return $state;
+        }
+
+        if ($type === 'answer') {
             $questionId = $action['question_id'] ?? null;
-            $question = null;
-            foreach ($category['questions'] as $candidate) {
-                if ($candidate['id'] === $questionId) {
-                    $question = $candidate;
+            if (!is_string($questionId) || $questionId === '') {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Indica qué pregunta quieres responder.', ['field' => 'question_id']);
+            }
+            if (!array_key_exists('answer', $action) || !is_bool($action['answer'])) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'La respuesta debe ser Sí o No.', ['field' => 'answer']);
+            }
+            $foundIndex = null;
+            foreach ($state['chat'] as $index => $entry) {
+                if (($entry['id'] ?? '') === $questionId) {
+                    $foundIndex = $index;
                     break;
                 }
             }
-            if ($question === null) {
-                throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una pregunta válida.');
+            if ($foundIndex === null) {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'La pregunta no existe.', ['field' => 'question_id']);
             }
-            foreach ($state['histories'][$playerId] ?? [] as $event) {
-                if (($event['type'] ?? '') === 'question' && ($event['question_id'] ?? '') === $questionId) {
-                    throw new ApiException(409, 'INVALID_MOVE', 'Ya hiciste esa pregunta. Prueba con otra.');
-                }
+            $entry = $state['chat'][$foundIndex];
+            if (($entry['type'] ?? '') !== 'question') {
+                throw new ApiException(422, 'VALIDATION_ERROR', 'Ese mensaje no es una pregunta.', ['field' => 'question_id']);
             }
-            $secretId = (int) $state['secrets'][$playerId];
-            $secret = $this->characterById($category, $secretId);
-            $answer = $secret !== null && ($secret['attrs'][$question['attr']] ?? null) === $question['value'];
-            $state['histories'][$playerId][] = [
-                'type' => 'question',
-                'question_id' => $question['id'],
-                'label' => $question['label'],
-                'answer' => $answer,
-            ];
+            if ((int) ($entry['player_id'] ?? 0) === $playerId) {
+                throw new ApiException(403, 'FORBIDDEN', 'No puedes responder tu propia pregunta.');
+            }
+            if (!in_array((int) ($entry['player_id'] ?? 0), $state['player_ids'], true)) {
+                throw new ApiException(409, 'INVALID_MOVE', 'La persona que preguntó ya no está en la partida.');
+            }
+            if (($entry['answer'] ?? null) !== null) {
+                throw new ApiException(409, 'INVALID_MOVE', 'Esa pregunta ya fue respondida.');
+            }
+            $state['chat'][$foundIndex]['answer'] = $action['answer'];
+            $state['chat'][$foundIndex]['answered_by'] = $playerId;
+            $state['chat'][$foundIndex]['answered_at'] = $nowMs;
             return $state;
         }
 
@@ -442,18 +555,22 @@ final class WhoAmIEngine extends AbstractGame
                 throw new ApiException(422, 'VALIDATION_ERROR', 'Ese personaje no existe en esta categoría.');
             }
             $correct = (int) $state['secrets'][$playerId] === $characterId;
-            $state['histories'][$playerId][] = [
+            $number = (int) ($state['next_message_number'] ?? 1);
+            $state['next_message_number'] = $number + 1;
+            $state['chat'][] = [
+                'id' => 'm' . $number,
                 'type' => 'guess',
+                'player_id' => $playerId,
                 'character_id' => $characterId,
                 'name' => $character['name'],
                 'correct' => $correct,
+                'at' => $nowMs,
             ];
             if ($correct) {
                 $state['solved'][$playerId] = true;
                 $state['solved_order'][] = $playerId;
                 $order = count($state['solved_order']) - 1;
-                $points = self::POINTS_BY_ORDER[$order] ?? 20;
-                $state['scores'][$playerId] = $points;
+                $state['scores'][$playerId] = self::POINTS_BY_ORDER[$order] ?? 20;
                 $allSolved = true;
                 foreach ($state['player_ids'] as $id) {
                     if (!($state['solved'][$id] ?? false)) {
@@ -509,7 +626,7 @@ final class WhoAmIEngine extends AbstractGame
             $state['secrets'][$leftPlayerId],
             $state['solved'][$leftPlayerId],
             $state['scores'][$leftPlayerId],
-            $state['histories'][$leftPlayerId],
+            $state['eliminated'][$leftPlayerId],
             $state['guess_blocked_until'][$leftPlayerId]
         );
         $state['solved_order'] = $this->withoutPlayer($state['solved_order'], $leftPlayerId);
@@ -564,6 +681,27 @@ final class WhoAmIEngine extends AbstractGame
         }
         usort($rows, static fn (array $a, array $b): int => $a['position'] <=> $b['position'] ?: $b['score'] <=> $a['score']);
         return $rows;
+    }
+
+    private function normalizeQuestionText(mixed $value): string
+    {
+        if (!is_string($value)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Escribe una pregunta de Sí o No.', ['field' => 'text']);
+        }
+        $text = trim((string) preg_replace('/\s+/u', ' ', $value));
+        $length = mb_strlen($text, 'UTF-8');
+        if ($length < self::MIN_QUESTION_LENGTH || $length > self::MAX_QUESTION_LENGTH) {
+            throw new ApiException(
+                422,
+                'VALIDATION_ERROR',
+                'La pregunta debe tener entre ' . self::MIN_QUESTION_LENGTH . ' y ' . self::MAX_QUESTION_LENGTH . ' caracteres.',
+                ['field' => 'text']
+            );
+        }
+        if (!preg_match('/[\p{L}\p{N}]/u', $text)) {
+            throw new ApiException(422, 'VALIDATION_ERROR', 'Escribe una pregunta con texto válido.', ['field' => 'text']);
+        }
+        return $text;
     }
 
     /**

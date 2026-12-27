@@ -346,9 +346,12 @@ final class WordChainEngine extends AbstractGame
             return ['type' => 'word', 'word' => $choice['canonical']];
         }
         if ($difficulty === BotDifficulty::NORMAL) {
-            $shortPool = array_values(array_filter($candidates, static fn (array $c): bool => $c['length'] <= 7));
-            $choices = $shortPool !== [] ? $shortPool : $candidates;
-            $choice = $choices[random_int(0, count($choices) - 1)];
+            $choice = $candidates[random_int(0, count($candidates) - 1)];
+            return ['type' => 'word', 'word' => $choice['canonical']];
+        }
+        // Nivel difícil: a veces elige la letra más difícil para el rival; otras juega una palabra normal.
+        if (!BotDifficulty::chance(55)) {
+            $choice = $candidates[random_int(0, count($candidates) - 1)];
             return ['type' => 'word', 'word' => $choice['canonical']];
         }
         // Nivel difícil: deja al rival la letra con menos palabras disponibles.

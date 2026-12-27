@@ -25,4 +25,29 @@ final class BotDifficulty
     {
         return self::isValid($value) ? (string) $value : self::NORMAL;
     }
+
+    /**
+     * Probabilidad (en %) de que la IA cometa un descuido y elija una jugada sencilla/aleatoria
+     * en lugar de la mejor. Hace que Fácil sea realmente fácil, Normal asequible y Difícil exigente
+     * pero no invencible.
+     */
+    public static function blunderPercent(string $difficulty): int
+    {
+        return match (self::normalize($difficulty)) {
+            self::EASY => 65,
+            self::HARD => 18,
+            default => 42,
+        };
+    }
+
+    public static function chance(int $percent): bool
+    {
+        if ($percent <= 0) {
+            return false;
+        }
+        if ($percent >= 100) {
+            return true;
+        }
+        return random_int(1, 100) <= $percent;
+    }
 }

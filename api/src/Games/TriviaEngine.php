@@ -296,9 +296,9 @@ final class TriviaEngine extends AbstractGame
         }
         $difficulty = BotDifficulty::normalize($difficulty);
         $accuracy = match ($difficulty) {
-            BotDifficulty::EASY => 35,
-            BotDifficulty::HARD => 85,
-            default => 65,
+            BotDifficulty::EASY => 25,
+            BotDifficulty::HARD => 65,
+            default => 45,
         };
         $optionCount = count($question['options']);
         $correct = max(0, min($optionCount - 1, (int) $question['correct']));
