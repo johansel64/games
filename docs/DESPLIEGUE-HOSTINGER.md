@@ -15,7 +15,7 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
 | Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado de la etapa anterior: build de `2db707b`, commit `37fdeb7` en `production`) |
-| Etapa 8 (rediseño + Bingo) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `438c378`, commit de build `af5076c` en `production`). Catálogo migrado a 14 juegos; revisa la sección 9 sobre la política de Bingo |
+| Etapa 8 (rediseño + Bingo) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `438c378`, build `af5076c`; actualización de ayuda visual opcional: fuente `a274bea`, build `5473734` en `production`, bundle `index-B6FC5yCb.js`). Catálogo migrado a 14 juegos; revisa la sección 9 sobre la política de Bingo |
 | Metadatos locales | `.hostinger/site.json` |
 
 > Hostinger guarda una copia de Git en `public_html/.git`; el `.htaccess` bloquea explícitamente el acceso a `.git` (además de la protección del propio hosting).
@@ -235,7 +235,8 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 ### Si Hostinger autoriza Bingo familiar (estado publicado actual)
 
 - La migración `backend/database/migrations/20261227_bingo_categorias.sql` ya está aplicada en `u690046906_gamehub` y `bingo-familiar` está en `available`.
-- Verificado en producción: `/api/games` devuelve 14 juegos, `/` sirve el bundle nuevo `index-DTuwfD0t.js`, y `tests/e2e-bingo.ts` pasa contra la URL pública (perfil local, recientes, lobby, partida completa, pausa/automático, Modo TV y resultados).
+- Verificado en producción: `/api/games` devuelve 14 juegos, `/` sirve el bundle nuevo `index-B6FC5yCb.js`, y `tests/e2e-bingo.ts` pasa contra la URL pública (perfil local, recientes, lobby, ayuda de números cantados desactivada por defecto y activable solo por el anfitrión, partida completa, pausa/automático, Modo TV y resultados).
+- La ayuda visual `bingo_highlight_called` no requiere migración SQL: se guarda en `rooms.settings` y las salas existentes toman `false` por defecto.
 - El Modo TV consulta `GET /api/rooms/{code}/tv` cada ~1,1 s sin token; no expone cartones ni datos privados. No añade WebSockets, cron ni servicios de pago.
 - No se incluyen apuestas, pagos, premios, rankings globales ni chat libre.
 
