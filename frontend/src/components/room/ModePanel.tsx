@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Check, Crown, ListOrdered, Shuffle, Sparkles, Swords, UserRound, Users } from 'lucide-react';
+import { Check, Crown, Eye, EyeOff, ListOrdered, Shuffle, Sparkles, Swords, UserRound, Users } from 'lucide-react';
 import type { GameModeType, Snapshot } from '../../types';
 import { BINGO_MODALITIES, normalizeBingoModalities, type BingoModalityId } from '../../lib/bingo';
 import { Avatar } from '../Avatar';
@@ -12,6 +12,7 @@ interface ModePanelProps {
   onSetTeam: (playerId: number, team: number) => void;
   onUpdateCategory: (category: string) => void;
   onUpdateBingoModalities: (modalities: BingoModalityId[]) => void;
+  onUpdateBingoHelp: (enabled: boolean) => void;
 }
 
 const MODE_META: Record<GameModeType, { label: string; short: string; description: string; icon: typeof UserRound }> = {
@@ -48,6 +49,7 @@ export function ModePanel({
   onSetTeam,
   onUpdateCategory,
   onUpdateBingoModalities,
+  onUpdateBingoHelp,
 }: ModePanelProps) {
   const mode = snapshot.mode;
   const game = snapshot.room.game;
@@ -93,6 +95,7 @@ export function ModePanel({
   const selectedCategory = mode.selected_category ?? snapshot.settings?.category ?? 'animales';
   const teamPlayer = (teamId: number) => snapshot.players.filter((player) => player.team === teamId);
   const isBingo = game.slug === 'bingo-familiar';
+  const bingoHighlightCalled = snapshot.settings?.bingo_highlight_called === true;
   const bingoModalities = normalizeBingoModalities(snapshot.settings?.bingo_modalities);
   const toggleBingoModality = (id: BingoModalityId) => {
     if (!isHost || busy) return;
@@ -420,13 +423,69 @@ export function ModePanel({
               );
             })}
           </div>
+          <div className="mt-4 rounded-[22px] border-2 border-white/[0.07] bg-white/[0.03] p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span
+                  className={clsx(
+                    'grid size-10 shrink-0 place-items-center rounded-2xl',
+                    bingoHighlightCalled ? 'bg-mint-soft text-mint-dark' : 'bg-white/[0.05] text-muted',
+                  )}
+                >
+                  {bingoHighlightCalled ? <Eye className="size-5" aria-hidden /> : <EyeOff className="size-5" aria-hidden />}
+                </span>
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 font-display text-base font-bold leading-tight text-ink">
+                    Resaltar números cantados
+                    <span className="pill bg-white/10 px-2 py-0.5 text-[9px] text-muted">Ayuda opcional</span>
+                  </p>
+                  <p className="mt-1 max-w-2xl text-xs font-semibold leading-relaxed text-muted">
+                    Si la activas, el tablero del 1 al 75 ilumina los números que ya salieron y tu cartón señala cuáles
+                    puedes marcar. Por defecto está desactivada para que cada persona siga el sorteo con atención.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={bingoHighlightCalled}
+                aria-label="Resaltar números cantados (ayuda opcional)"
+                disabled={!isHost || busy}
+                onClick={() => onUpdateBingoHelp(!bingoHighlightCalled)}
+                className={clsx(
+                  'relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 transition-colors',
+                  bingoHighlightCalled ? 'border-grape bg-grape' : 'border-white/15 bg-white/[0.06]',
+                  (!isHost || busy) && 'cursor-not-allowed opacity-60',
+                )}
+              >
+                {actionPending === 'bingo-help' ? (
+                  <Spinner className="mx-auto size-4 text-white" />
+                ) : (
+                  <span
+                    className={clsx(
+                      'inline-block size-5 rounded-full bg-white shadow transition-transform',
+                      bingoHighlightCalled ? 'translate-x-6' : 'translate-x-1',
+                    )}
+                    aria-hidden
+                  />
+                )}
+              </button>
+            </div>
+            <p className="mt-2.5 text-[11px] font-bold text-muted">
+              {isHost
+                ? bingoHighlightCalled
+                  ? 'Ayuda activada: se iluminan los números cantados en el tablero y en tu cartón.'
+                  : 'Ayuda desactivada (recomendado para el reto). Puedes activarla aquí o durante la partida.'
+                : `Solo el anfitrión puede cambiarla. Ahora está ${bingoHighlightCalled ? 'activada' : 'desactivada'}.`}
+            </p>
+          </div>
           <p className="mt-3 rounded-2xl bg-cream/60 px-3.5 py-2.5 text-xs font-bold text-muted">
             Bingo familiar es solo por diversión: sin apuestas, dinero ni premios.
           </p>
-          {actionPending === 'settings' && (
+          {(actionPending === 'settings' || actionPending === 'bingo-help') && (
             <p className="mt-3 flex items-center gap-2 text-xs font-bold text-muted">
               <Spinner className="size-4" />
-              Guardando modalidades…
+              Guardando ajustes de Bingo…
             </p>
           )}
         </section>

@@ -108,6 +108,10 @@ function cellLetter(index: number): string {
   return ['B', 'I', 'N', 'G', 'O'][index % 5];
 }
 
+function numberLetter(value: number): string {
+  return ['B', 'I', 'N', 'G', 'O'][Math.min(4, Math.floor((value - 1) / 15))];
+}
+
 async function markRow(page: Page, card: Array<number | null>, row: number, toggleFirst: boolean): Promise<void> {
   const grid = page.getByRole('grid', { name: 'Tu cartón de bingo' });
   let first = true;
@@ -233,6 +237,9 @@ try {
   await host.getByRole('heading', { name: 'Modalidades de Bingo' }).waitFor();
   check((await host.getByRole('button', { name: /^Línea horizontal/ }).getAttribute('aria-pressed')) === 'true', 'Línea horizontal activa por defecto');
   check(await host.getByRole('button', { name: /^Línea horizontal/ }).isDisabled(), 'la última modalidad activa no se puede quitar');
+  const hostHelpSwitch = host.getByRole('switch', { name: /Resaltar números cantados/ });
+  check((await hostHelpSwitch.getAttribute('aria-checked')) === 'false', 'la ayuda de números cantados viene desactivada por defecto');
+  check(!(await hostHelpSwitch.isDisabled()), 'el anfitrión puede activar la ayuda en el lobby');
   await host.getByRole('button', { name: /^Línea diagonal/ }).click();
   await host.getByRole('button', { name: /^Línea diagonal/ }).and(host.locator('[aria-pressed="true"]')).waitFor();
   await host.getByText(/2 rondas/i).first().waitFor();
@@ -256,11 +263,16 @@ try {
   await guest.waitForURL(new RegExp(`/sala/${code}$`));
   const guestToken = await tokenOf(guest);
   await guest.getByRole('heading', { name: 'Jugadores en la sala' }).waitFor();
+  const guestHelpSwitch = guest.getByRole('switch', { name: /Resaltar números cantados/ });
+  check(await guestHelpSwitch.isDisabled(), 'el invitado no puede cambiar la ayuda');
+  check((await guestHelpSwitch.getAttribute('aria-checked')) === 'false', 'el invitado ve la ayuda desactivada');
   await host.getByText('Luis', { exact: true }).first().waitFor({ timeout: 9000 });
   await host.getByRole('button', { name: /Empezar partida/ }).click();
   const gameHeading = host.getByRole('heading', { name: 'Bingo familiar' });
   await gameHeading.waitFor();
   await guest.getByRole('heading', { name: 'Bingo familiar' }).waitFor({ timeout: 9000 });
+  await host.getByRole('button', { name: 'Ayuda: OFF' }).waitFor();
+  await host.getByText('Ayuda desactivada: sigue el sorteo y busca cada número en tu cartón.').waitFor();
   await host.waitForTimeout(400);
   await host.screenshot({ path: `${SHOTS}/bingo-host-start.png`, fullPage: true });
   await guest.waitForTimeout(400);
@@ -285,6 +297,11 @@ try {
   check(tvSnap.ok && tvSnap.data.state.last_number === firstNumber, 'TV recibe el último número por API pública');
   check(!('your_card' in tvSnap.data.state) && !('cards' in tvSnap.data.state), 'TV nunca recibe cartones');
   await tv.waitForFunction((num) => document.body.innerText.includes(`· ${num}`), firstNumber, { timeout: 9000 });
+  const hostBoard = host.getByRole('grid', { name: 'Tablero de números cantados del 1 al 75' });
+  const neutralBoardCell = await hostBoard
+    .getByRole('gridcell', { name: new RegExp(`^${numberLetter(firstNumber)} ${firstNumber}$`) })
+    .getAttribute('aria-label');
+  check(neutralBoardCell === `${numberLetter(firstNumber)} ${firstNumber}`, 'sin ayuda, el tablero no revela qué número salió');
   await tv.screenshot({ path: `${SHOTS}/bingo-tv-drawn.png`, fullPage: true });
 
   await host.getByRole('button', { name: 'Automático OFF' }).click();
@@ -347,11 +364,45 @@ try {
   check(afterInvalidClick.session.state.your_marks.length === 0, 'el clic inválido no envía marcas al servidor');
 
   await drawUntil(code, hostToken, guestToken, neededRow, 'fila horizontal');
+  const drawnCount = (await fetchState(code, hostToken)).session.state.drawn.length;
   await host.waitForFunction(
     (count) => document.body.innerText.includes(`${count} de 75 números cantados`),
-    (await fetchState(code, hostToken)).session.state.drawn.length,
+    drawnCount,
     { timeout: 9000 },
   );
+  // Con la ayuda desactivada (por defecto), el cartón tampoco señala qué números ya salieron.
+  const firstTargetIndex = targetRow * 5;
+  const firstTargetNumber = card[firstTargetIndex]!;
+  const firstTargetLabel = `Casilla ${cellLetter(firstTargetIndex)}${targetRow + 1}: ${firstTargetNumber}.`;
+  await guest.waitForFunction(
+    (prefix) =>
+      document
+        .querySelector(`[role="gridcell"][aria-label^="${prefix}"]`)
+        ?.getAttribute('aria-label')
+        ?.includes('Sin marcar') ?? false,
+    firstTargetLabel,
+    { timeout: 9000 },
+  );
+  check(
+    !(await grid.getByRole('gridcell', { name: new RegExp(`^${firstTargetLabel}`) }).getAttribute('aria-label'))?.includes('Disponible'),
+    'sin ayuda, el cartón no revela qué números se pueden marcar',
+  );
+  await guest.screenshot({ path: `${SHOTS}/bingo-guest-no-help-mobile.png`, fullPage: true });
+
+  // El anfitrión activa la ayuda durante la partida; todos los dispositivos se sincronizan.
+  await host.getByRole('button', { name: 'Ayuda: OFF' }).click();
+  await host.getByRole('button', { name: 'Ayuda: ON' }).waitFor();
+  await waitForState(code, hostToken, (s) => s.settings.bingo_highlight_called === true, 'ayuda activada en partida');
+  await guest.waitForFunction(
+    (prefix) =>
+      document
+        .querySelector(`[role="gridcell"][aria-label^="${prefix}"]`)
+        ?.getAttribute('aria-label')
+        ?.includes('Disponible para marcar') ?? false,
+    firstTargetLabel,
+    { timeout: 9000 },
+  );
+  await guest.screenshot({ path: `${SHOTS}/bingo-guest-help-mobile.png`, fullPage: true });
   await markRow(guest, card, targetRow, true);
   const beforeBingo = await fetchState(code, guestToken);
   check(beforeBingo.session.state.your_marks.length === rowNumbers(targetRow).length, 'marcas guardadas en servidor');

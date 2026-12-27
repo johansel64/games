@@ -37,6 +37,7 @@ interface LobbyViewProps {
   onSetTeam: (playerId: number, team: number) => void;
   onUpdateCategory: (category: string) => void;
   onUpdateBingoModalities: (modalities: BingoModalityId[]) => void;
+  onUpdateBingoHelp: (enabled: boolean) => void;
   onToggleBot: (enabled: boolean) => void;
   onSetBotDifficulty: (difficulty: BotDifficulty) => void;
   onChangeGame: () => void;
@@ -71,6 +72,7 @@ export function LobbyView({
   onSetTeam,
   onUpdateCategory,
   onUpdateBingoModalities,
+  onUpdateBingoHelp,
   onToggleBot,
   onSetBotDifficulty,
   onChangeGame,
@@ -417,6 +419,7 @@ export function LobbyView({
         onSetTeam={onSetTeam}
         onUpdateCategory={onUpdateCategory}
         onUpdateBingoModalities={onUpdateBingoModalities}
+        onUpdateBingoHelp={onUpdateBingoHelp}
       />
 
       {/* Acción principal */}

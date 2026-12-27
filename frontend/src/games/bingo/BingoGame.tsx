@@ -4,6 +4,8 @@ import confetti from 'canvas-confetti';
 import {
   Check,
   Crown,
+  Eye,
+  EyeOff,
   Pause,
   Play,
   RotateCcw,
@@ -56,10 +58,11 @@ const LETTER_CHIP: Record<BingoLetter, string> = {
   O: 'bg-grape-soft text-grape-dark',
 };
 
-export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProps) {
+export function BingoGame({ snapshot, clockOffset, onAction, onUpdateBingoHelp }: GameComponentProps) {
   const state = snapshot.session?.state as BingoState | undefined;
   const { play } = useSound();
   const [pending, setPending] = useState<string | null>(null);
+  const [helpPending, setHelpPending] = useState(false);
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [cardNotice, setCardNotice] = useState<string | null>(null);
   const [shakeIndex, setShakeIndex] = useState<number | null>(null);
@@ -134,7 +137,8 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
   const currentModality = state.current_modality ?? state.modalities[state.round_index] ?? 'linea_horizontal';
   const currentModalityLabel = bingoModalityLabel(currentModality);
   const nextModality = state.modalities[state.round_index + 1] ?? null;
-  const busy = pending !== null || pendingIndex !== null;
+  const highlightCalled = snapshot.settings?.bingo_highlight_called === true;
+  const busy = pending !== null || pendingIndex !== null || helpPending;
   const winnerPlayers = state.round_winners.map((id) => displayPlayer(snapshot, id));
   const lastWinnersNames = winnerPlayers.map((player) => player.nickname).join(' y ');
   const roundHistory = state.rounds_history ?? [];
@@ -179,6 +183,14 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
   const finishGame = async () => {
     setFinishConfirmOpen(false);
     await runAction('finish', 'finish');
+  };
+
+  const toggleHelp = async () => {
+    if (busy || !onUpdateBingoHelp) return;
+    setHelpPending(true);
+    const ok = await onUpdateBingoHelp(!highlightCalled);
+    setHelpPending(false);
+    if (ok) play('click');
   };
 
   const toggleMark = async (index: number) => {
@@ -273,6 +285,23 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
               <Tv className="size-4 text-sky" aria-hidden />
               Modo TV
             </a>
+            {isHost && !finished && onUpdateBingoHelp && (
+              <button
+                type="button"
+                onClick={() => void toggleHelp()}
+                disabled={busy}
+                aria-pressed={highlightCalled}
+                title={
+                  highlightCalled
+                    ? 'Ocultar la ayuda que resalta los números cantados'
+                    : 'Resaltar en el tablero y en tu cartón los números que ya salieron'
+                }
+                className={clsx('btn btn-sm', highlightCalled ? 'btn-primary' : 'btn-white')}
+              >
+                {helpPending ? <Spinner className="size-4" /> : highlightCalled ? <Eye className="size-4" aria-hidden /> : <EyeOff className="size-4" aria-hidden />}
+                Ayuda: {highlightCalled ? 'ON' : 'OFF'}
+              </button>
+            )}
             {isHost && playing && (
               <>
                 <button
@@ -469,7 +498,9 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
                   <span className="pill bg-grape-soft text-[10px] text-grape-dark">{cardPlayer.nickname}</span>
                 </h2>
                 <p className="mt-1 text-xs font-semibold text-muted">
-                  Marca los números que ya salieron. Toca de nuevo para desmarcar si te equivocas.
+                  {highlightCalled
+                    ? 'Marca los números que ya salieron. Toca de nuevo para desmarcar si te equivocas.'
+                    : 'Escucha el número que cante el anfitrión, búscalo en tu cartón y tócalo para marcarlo. Toca de nuevo para desmarcar.'}
                 </p>
               </div>
               <span className="pill shrink-0 bg-white/5 text-[10px] text-muted">
@@ -499,7 +530,7 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
                     const isFree = index === 12;
                     const marked = marksSet.has(index);
                     const isDrawn = typeof value === 'number' && drawnSet.has(value);
-                    const canMark = playing && isDrawn && !isFree;
+                    const canMark = playing && highlightCalled && isDrawn && !isFree;
                     const isPending = pendingIndex === index;
                     const isShaking = shakeIndex === index;
                     const row = Math.floor(index / 5);
@@ -516,7 +547,9 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
                         aria-label={
                           isFree
                             ? `Centro, casilla libre`
-                            : `Casilla ${letter}${row + 1}: ${value}. ${marked ? 'Marcada' : isDrawn ? 'Disponible para marcar' : 'Sin salir'}`
+                            : highlightCalled
+                              ? `Casilla ${letter}${row + 1}: ${value}. ${marked ? 'Marcada' : isDrawn ? 'Disponible para marcar' : 'Sin salir'}`
+                              : `Casilla ${letter}${row + 1}: ${value}. ${marked ? 'Marcada' : 'Sin marcar'}`
                         }
                         className={clsx(
                           'relative grid aspect-square min-h-[48px] place-items-center rounded-[16px] border-2 font-display text-xl font-bold tabular-nums transition-all duration-150 sm:text-2xl',
@@ -524,9 +557,11 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
                             ? 'border-sun/50 bg-sun-soft text-sun-dark'
                             : marked
                               ? 'border-grape bg-grape text-white shadow-[0_4px_0_0_#4c1d95]'
-                              : isDrawn
-                                ? 'cursor-pointer border-sun/60 bg-[#2b2a21] text-ink hover:-translate-y-0.5 hover:border-sun'
-                                : 'border-white/[0.05] bg-white/[0.035] text-muted/45',
+                              : highlightCalled
+                                ? isDrawn
+                                  ? 'cursor-pointer border-sun/60 bg-[#2b2a21] text-ink hover:-translate-y-0.5 hover:border-sun'
+                                  : 'border-white/[0.05] bg-white/[0.035] text-muted/45'
+                                : 'cursor-pointer border-white/10 bg-white/[0.045] text-ink/90 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.08]',
                           canMark && !marked && 'ring-2 ring-sun/30',
                           isPending && 'opacity-70',
                           isShaking && 'animate-shake border-coral bg-coral-soft text-coral-dark',
@@ -599,7 +634,11 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
                 <h2 id="bingo-board-title" className="font-display text-xl font-bold leading-tight text-ink">
                   Tablero del 1 al 75
                 </h2>
-                <p className="mt-0.5 text-xs font-semibold text-muted">Los números iluminados ya salieron.</p>
+                <p className="mt-0.5 text-xs font-semibold text-muted">
+                  {highlightCalled
+                    ? 'Ayuda activada: los números iluminados ya salieron.'
+                    : 'Ayuda desactivada: sigue el sorteo y busca cada número en tu cartón.'}
+                </p>
               </div>
               <span className="pill bg-white/5 text-[10px] text-muted">{state.drawn.length}/75 cantados</span>
             </div>
@@ -622,14 +661,14 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
                       <span
                         key={number}
                         role="gridcell"
-                        aria-label={`${letter} ${number}${called ? ', cantado' : ', pendiente'}`}
+                        aria-label={highlightCalled ? `${letter} ${number}${called ? ', cantado' : ', pendiente'}` : `${letter} ${number}`}
                         className={clsx(
                           'grid h-7 place-items-center rounded-lg font-display text-xs font-bold tabular-nums transition-colors sm:h-8 sm:text-sm',
-                          isLast
+                          highlightCalled && isLast
                             ? 'animate-pop-in bg-sun text-[#241604] shadow-[0_0_0_2px_rgba(245,158,11,0.35)]'
-                            : called
+                            : highlightCalled && called
                               ? 'bg-grape/75 text-white'
-                              : 'bg-white/[0.035] text-muted/40',
+                              : 'bg-white/[0.035] text-muted/55',
                         )}
                       >
                         {number}
@@ -732,8 +771,10 @@ export function BingoGame({ snapshot, clockOffset, onAction }: GameComponentProp
 
       <p className="mt-4 text-center text-xs font-semibold text-muted">
         {finished || roundFinished ? null : isHost
-          ? 'Tú controlas el bombo: saca números manualmente o activa el sorteo automático. Puedes pausar cuando quieras.'
-          : 'Marca los números de tu cartón cuando salgan. Cuando completes la modalidad, pulsa ¡BINGO!.'}
+          ? 'Tú controlas el bombo: saca números manualmente o activa el sorteo automático. Puedes pausar o activar la ayuda cuando quieras.'
+          : highlightCalled
+            ? 'Marca los números de tu cartón cuando salgan. Cuando completes la modalidad, pulsa ¡BINGO!.'
+            : 'Sigue el sorteo: el tablero no resalta los números cantados. Busca cada número en tu cartón y márcalo.'}
       </p>
     </div>
   );

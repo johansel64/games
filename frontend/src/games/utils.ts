@@ -5,6 +5,8 @@ export interface GameComponentProps {
   clockOffset: number;
   /** Devuelve el snapshot actualizado si la acción se aceptó, o null si falló. */
   onAction: (type: string, payload: Record<string, unknown>) => Promise<Snapshot | null>;
+  /** Solo Bingo: el anfitrión activa o desactiva la ayuda que resalta los números cantados. */
+  onUpdateBingoHelp?: (enabled: boolean) => Promise<boolean>;
 }
 
 const FALLBACK_PLAYER: Player = {

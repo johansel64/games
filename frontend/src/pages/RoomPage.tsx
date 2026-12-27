@@ -274,6 +274,13 @@ function RoomSession({ code }: { code: string }) {
     [code, runMutation],
   );
 
+  const handleUpdateBingoHelp = useCallback(
+    async (enabled: boolean): Promise<boolean> => {
+      return runMutation('bingo-help', () => api.updateSettings(code, { bingo_highlight_called: enabled }));
+    },
+    [code, runMutation],
+  );
+
   const handleLeagueNext = useCallback(async () => {
     await runMutation('league-next', () => api.leagueNext(code));
   }, [code, runMutation]);
@@ -540,6 +547,7 @@ function RoomSession({ code }: { code: string }) {
             onSetTeam={(playerId, team) => void handleSetTeam(playerId, team)}
             onUpdateCategory={(category) => void handleUpdateCategory(category)}
             onUpdateBingoModalities={(modalities) => void handleUpdateBingoModalities(modalities)}
+            onUpdateBingoHelp={(enabled) => void handleUpdateBingoHelp(enabled)}
             onToggleBot={(enabled) => void handleToggleBot(enabled)}
             onSetBotDifficulty={(difficulty) => void handleSetBotDifficulty(difficulty)}
             onChangeGame={() => setChangeGameOpen(true)}
@@ -610,6 +618,7 @@ function RoomSession({ code }: { code: string }) {
                 snapshot={snapshot}
                 clockOffset={clockOffset}
                 onAction={isTournamentSpectator ? async () => null : handleGameAction}
+                onUpdateBingoHelp={handleUpdateBingoHelp}
               />
             </div>
 

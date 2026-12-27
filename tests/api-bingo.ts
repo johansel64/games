@@ -177,6 +177,7 @@ await test('Lobby Bingo: modalidades configurables solo por el anfitrión', asyn
   const { code, host, snapshot } = await createRoom('bingo-familiar', 'BingoHost', 'zorro');
   eq(snapshot.room.game.slug, 'bingo-familiar', 'sala de Bingo creada');
   eq(snapshot.settings.bingo_modalities.join(','), 'linea_horizontal', 'modalidad por defecto');
+  eq(snapshot.settings.bingo_highlight_called, false, 'ayuda de números cantados desactivada por defecto');
   eq(snapshot.mode.type, 'individual', 'modo individual');
   eq(snapshot.mode.supported_modes.join(','), 'individual', 'solo modo individual');
   const guest = await joinRoom(code, 'BingoGuest', 'panda');
@@ -185,6 +186,12 @@ await test('Lobby Bingo: modalidades configurables solo por el anfitrión', asyn
     403,
     'FORBIDDEN',
     'invitado no cambia modalidades',
+  );
+  expectError(
+    await api('POST', `/rooms/${code}/settings`, { token: guest.token, body: { bingo_highlight_called: true } }),
+    403,
+    'FORBIDDEN',
+    'invitado no cambia la ayuda de números cantados',
   );
   expectError(
     await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_modalities: [] } }),
@@ -206,8 +213,27 @@ await test('Lobby Bingo: modalidades configurables solo por el anfitrión', asyn
     'configurar modalidades',
   );
   eq(snap.settings.bingo_modalities.join(','), 'linea_horizontal,esquinas', 'normaliza orden canónico');
+  eq(snap.settings.bingo_highlight_called, false, 'cambiar modalidades no activa la ayuda');
+  expectError(
+    await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: 'si' } }),
+    422,
+    'VALIDATION_ERROR',
+    'valor no booleano para la ayuda',
+  );
+  snap = expectOk(
+    await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: true } }),
+    'activar ayuda en lobby',
+  );
+  eq(snap.settings.bingo_highlight_called, true, 'el anfitrión activa la ayuda');
+  eq(snap.settings.bingo_modalities.join(','), 'linea_horizontal,esquinas', 'activar ayuda conserva modalidades');
   snap = await state(code, guest.token);
+  eq(snap.settings.bingo_highlight_called, true, 'el invitado ve la ayuda activada');
   eq(snap.settings.bingo_modalities.join(','), 'linea_horizontal,esquinas', 'el invitado ve la configuración');
+  snap = expectOk(
+    await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: false } }),
+    'desactivar ayuda en lobby',
+  );
+  eq(snap.settings.bingo_highlight_called, false, 'el anfitrión desactiva la ayuda');
   eq(snap.mode.can_start, true, 'se puede iniciar con 2 jugadores');
   expectError(
     await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { category: 'trabajos' } }),
@@ -236,6 +262,26 @@ await test('Partida Bingo: cartones, marcado, modalidades, ganadores y TV', asyn
   let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar Bingo');
   eq(snap.room.status, 'playing', 'partida iniciada');
   eq(snap.session.state.phase, 'playing', 'fase inicial');
+  eq(snap.settings.bingo_highlight_called, false, 'la ayuda sigue desactivada al iniciar');
+  // El anfitrión puede activar la ayuda durante la partida sin tocar las modalidades.
+  snap = expectOk(
+    await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: true } }),
+    'activar ayuda en partida',
+  );
+  eq(snap.room.status, 'playing', 'la partida continúa tras activar la ayuda');
+  eq(snap.settings.bingo_highlight_called, true, 'ayuda activada durante la partida');
+  eq(snap.session.state.modalities.join(','), 'linea_horizontal,esquinas', 'la sesión conserva sus modalidades');
+  snap = expectOk(
+    await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: false } }),
+    'desactivar ayuda en partida',
+  );
+  eq(snap.settings.bingo_highlight_called, false, 'ayuda desactivada durante la partida');
+  expectError(
+    await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_modalities: ['diagonal'] } }),
+    409,
+    'ACTION_NOT_ALLOWED',
+    'no se cambian modalidades con la partida iniciada',
+  );
   eq(snap.session.state.modalities.join(','), 'linea_horizontal,esquinas', 'modalidades de la sesión');
   eq(snap.session.state.total_rounds, 2, 'dos rondas');
   const hostCard: Array<number | null> = snap.session.state.your_card;

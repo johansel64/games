@@ -169,7 +169,7 @@ export const api = {
 
   updateSettings(
     code: string,
-    payload: { category?: string; bingo_modalities?: string[] },
+    payload: { category?: string; bingo_modalities?: string[]; bingo_highlight_called?: boolean },
   ): Promise<Snapshot> {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/settings`, {
       method: 'POST',
