@@ -43,5 +43,6 @@ final class Constants
     public const LOBBY_TTL_SECONDS = 10800;   // 3 horas
     public const GAME_TTL_SECONDS = 21600;    // 6 horas
     public const CLOSED_TTL_SECONDS = 900;    // 15 minutos (para avisar "sala cerrada")
+    public const CHALLENGE_TTL_SECONDS = 604800; // 7 días para retos instantáneos asíncronos
     public const PRESENCE_ONLINE_SECONDS = 25;
 }

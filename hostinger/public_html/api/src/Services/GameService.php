@@ -13,6 +13,7 @@ use GameHub\Games\GameEngine;
 use GameHub\Games\GameModes;
 use GameHub\Games\GameRegistry;
 use GameHub\Games\MemoryEngine;
+use GameHub\Games\MinesweeperEngine;
 use GameHub\Games\TriviaEngine;
 use GameHub\Games\WhoAmIEngine;
 use GameHub\Support\Constants;
@@ -30,6 +31,20 @@ final class GameService
     public function engine(string $slug): GameEngine
     {
         return $this->registry->forSlug($slug);
+    }
+
+    /**
+     * Los juegos con motor de sala se juegan dentro de una sala; el resto son
+     * experiencias instantáneas que se ejecutan en el navegador.
+     */
+    public function playMode(string $slug): string
+    {
+        return $this->registry->has($slug) ? 'room' : 'instant';
+    }
+
+    public function supportsRooms(string $slug): bool
+    {
+        return $this->playMode($slug) === 'room';
     }
 
     /**
@@ -71,6 +86,12 @@ final class GameService
         if ($engine->slug() === 'bingo-familiar') {
             $settings = $this->decodeJsonArray($room['settings'] ?? null);
             $options['modalities'] = BingoEngine::normalizeModalities($settings['bingo_modalities'] ?? null);
+        }
+        if ($engine->slug() === 'buscaminas') {
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $options['difficulty'] = MinesweeperEngine::normalizeDifficulty(
+                $settings['minesweeper_difficulty'] ?? null
+            );
         }
         if ($engine->slug() === 'trivia-familiar') {
             if ($customQuestionRows === []) {
@@ -186,7 +207,7 @@ final class GameService
              FROM rooms r
              JOIN game_sessions s ON s.room_id = r.id AND s.status = \'active\'
              JOIN games g ON g.id = s.game_id
-             WHERE r.code = ? AND r.status = \'playing\'
+             WHERE r.code = ? AND r.status = \'playing\' AND r.mode <> \'challenge\'
              ORDER BY s.id DESC LIMIT 1'
         );
         $stmt->execute([$code]);
@@ -251,7 +272,7 @@ final class GameService
              FROM rooms r
              JOIN game_sessions s ON s.room_id = r.id AND s.status = \'active\'
              JOIN games g ON g.id = s.game_id
-             WHERE r.code = ? AND r.status = \'playing\'
+             WHERE r.code = ? AND r.status = \'playing\' AND r.mode <> \'challenge\'
              ORDER BY s.id DESC LIMIT 1'
         );
         $stmt->execute([$code]);
@@ -506,7 +527,7 @@ final class GameService
      */
     public function lockRoom(string $code): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE code = ? LIMIT 1 FOR UPDATE');
+        $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE code = ? AND mode <> \'challenge\' LIMIT 1 FOR UPDATE');
         $stmt->execute([$code]);
         $room = $stmt->fetch();
         if (!$room) {

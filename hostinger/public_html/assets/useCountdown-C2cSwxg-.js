@@ -1,0 +1,1 @@
+import{C as e,S as t}from"./index-BTCMOJxL.js";var n=e(t(),1);function r(e,t){let[r,i]=n.useState(()=>Date.now());if(n.useEffect(()=>{if(e==null)return;i(Date.now());let t=window.setInterval(()=>i(Date.now()),200);return()=>window.clearInterval(t)},[e]),e==null)return{remainingMs:0,seconds:0};let a=Math.max(0,e-(r+t));return{remainingMs:a,seconds:Math.ceil(a/1e3)}}export{r as t};

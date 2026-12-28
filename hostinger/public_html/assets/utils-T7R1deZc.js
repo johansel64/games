@@ -1,0 +1,1 @@
+var e={id:0,nickname:`Jugador`,avatar:`zorro`,role:`player`,team:null,is_bot:!1,is_host:!1,is_you:!1,online:!1,joined_at:null};function t(t,n){return function(e,t){if(t!=null)return e.players.find(e=>e.id===t)}(t,n)??{...e,id:n??0}}function n(e,t){if(!e)return 0;let n=e[String(t)];return typeof n==`number`?n:Number(n??0)}function r(e,t){if(e)return e[String(t)]}export{n,r,t};
