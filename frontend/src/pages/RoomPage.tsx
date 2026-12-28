@@ -693,11 +693,13 @@ function RoomSession({ code }: { code: string }) {
         />
       )}
 
-      <QuestionModal
-        open={questionModalOpen}
-        onClose={() => setQuestionModalOpen(false)}
-        onSubmit={handleAddQuestion}
-      />
+      {questionModalOpen && (
+        <QuestionModal
+          open
+          onClose={() => setQuestionModalOpen(false)}
+          onSubmit={handleAddQuestion}
+        />
+      )}
 
       <ChangeGameModal
         open={changeGameOpen}

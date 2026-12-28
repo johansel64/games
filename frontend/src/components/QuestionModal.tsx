@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import clsx from 'clsx';
 import { AlertCircle, Check, Plus, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
@@ -26,14 +26,8 @@ export function QuestionModal({ open, onClose, onSubmit }: QuestionModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setPrompt('');
-    setOptions(['', '', '']);
-    setCorrectIndex(0);
-    setError(null);
-    setSubmitting(false);
-  }, [open]);
+  // El formulario se monta de cero cada vez que se abre (ver RoomPage): así los
+  // campos quedan vacíos sin un useEffect que pueda limpiar lo que el usuario ya escribió.
 
   const close = () => {
     if (!submitting) onClose();

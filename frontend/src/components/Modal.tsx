@@ -34,6 +34,11 @@ export function Modal({ open, onClose, title, subtitle, children, maxWidth = 'ma
     const focusTimer = window.setTimeout(() => {
       const panel = panelRef.current;
       if (!panel) return;
+      // Si la persona ya enfocó un campo del modal (o Playwright/teclado lo hizo),
+      // no le robamos el foco demoradamente: el autofoco solo actúa si el foco
+      // sigue fuera del panel.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== panel && panel.contains(active)) return;
       const preferred = panel.querySelector<HTMLElement>('[data-autofocus]');
       const first = panel.querySelector<HTMLElement>(FOCUSABLE);
       (preferred ?? first ?? panel).focus({ preventScroll: true });

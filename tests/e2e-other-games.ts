@@ -195,7 +195,16 @@ async function closeViaMenu(page: Page): Promise<void> {
   await qDialog.getByLabel('Opción B', { exact: true }).fill('Verde');
   await qDialog.getByLabel('Opción C', { exact: true }).fill('Rojo');
   await qDialog.getByRole('button', { name: 'Agregar pregunta' }).click();
-  await qDialog.waitFor({ state: 'hidden' });
+  try {
+    await qDialog.waitFor({ state: 'hidden', timeout: 15000 });
+  } catch {
+    const alertText = (await qDialog.getByRole('alert').allInnerTexts().catch(() => [])).join(' | ');
+    const dialogText = await qDialog.innerText().catch(() => '');
+    await host.screenshot({ path: `${SHOTS}/trivia-question-failure.png`, fullPage: true }).catch(() => undefined);
+    throw new Error(
+      `El diálogo de pregunta no se cerró. Alerta: ${alertText || 'ninguna'}. Texto: ${dialogText.replace(/\s+/g, ' ').slice(0, 400)}`,
+    );
+  }
   await host.getByText('1 de 10 preguntas').waitFor();
   await host.getByText('¿Cuál es el color del cielo en un día despejado?').waitFor();
   await g1.getByText('¿Cuál es el color del cielo en un día despejado?').waitFor({ timeout: 7000 });
