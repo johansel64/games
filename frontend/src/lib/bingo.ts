@@ -1,9 +1,12 @@
 export type BingoModalityId =
-  | 'linea_horizontal'
-  | 'linea_vertical'
-  | 'diagonal'
+  | 'linea'
+  | 'x'
+  | 'l'
+  | 't'
   | 'esquinas'
   | 'carton_lleno';
+
+const LEGACY_LINE_IDS = ['linea_horizontal', 'linea_vertical', 'diagonal'] as const;
 
 export interface BingoModalityInfo {
   id: BingoModalityId;
@@ -14,28 +17,34 @@ export interface BingoModalityInfo {
 
 export const BINGO_MODALITIES: BingoModalityInfo[] = [
   {
-    id: 'linea_horizontal',
-    label: 'Línea horizontal',
-    short: 'Horizontal',
-    description: 'Completa una fila de 5 casillas.',
+    id: 'linea',
+    label: 'Cualquier línea',
+    short: 'Línea',
+    description: 'Completa una fila, una columna o cualquiera de las dos diagonales.',
   },
   {
-    id: 'linea_vertical',
-    label: 'Línea vertical',
-    short: 'Vertical',
-    description: 'Completa una columna de 5 casillas.',
+    id: 'x',
+    label: 'X',
+    short: 'X',
+    description: 'Completa las dos diagonales: 9 casillas contando el centro libre.',
   },
   {
-    id: 'diagonal',
-    label: 'Línea diagonal',
-    short: 'Diagonal',
-    description: 'Completa una diagonal de 5 casillas.',
+    id: 'l',
+    label: 'L',
+    short: 'L',
+    description: 'Completa dos brazos de 5 casillas que se juntan en una esquina.',
+  },
+  {
+    id: 't',
+    label: 'T',
+    short: 'T',
+    description: 'Completa una línea de 5 y otra perpendicular que nace en su centro.',
   },
   {
     id: 'esquinas',
-    label: 'Cuatro esquinas',
+    label: 'Cuatro esquinas (4)',
     short: 'Esquinas',
-    description: 'Marca las cuatro esquinas del cartón.',
+    description: 'Las cuatro esquinas forman un BINGO propio; no es X ni cartón lleno.',
   },
   {
     id: 'carton_lleno',
@@ -48,7 +57,7 @@ export const BINGO_MODALITIES: BingoModalityInfo[] = [
 export const BINGO_LETTERS = ['B', 'I', 'N', 'G', 'O'] as const;
 export type BingoLetter = (typeof BINGO_LETTERS)[number];
 
-export const DEFAULT_BINGO_MODALITIES: BingoModalityId[] = ['linea_horizontal'];
+export const DEFAULT_BINGO_MODALITIES: BingoModalityId[] = ['linea'];
 
 export function isBingoModality(value: unknown): value is BingoModalityId {
   return typeof value === 'string' && BINGO_MODALITIES.some((item) => item.id === value);
@@ -56,13 +65,18 @@ export function isBingoModality(value: unknown): value is BingoModalityId {
 
 export function normalizeBingoModalities(value: unknown): BingoModalityId[] {
   if (!Array.isArray(value)) return [...DEFAULT_BINGO_MODALITIES];
-  const picked = new Set(value.filter(isBingoModality));
+  const picked = new Set<BingoModalityId>();
+  for (const id of value as unknown[]) {
+    if (isBingoModality(id)) picked.add(id);
+    else if (typeof id === 'string' && LEGACY_LINE_IDS.includes(id as (typeof LEGACY_LINE_IDS)[number])) picked.add('linea');
+  }
   const ordered = BINGO_MODALITIES.map((item) => item.id).filter((id) => picked.has(id));
   return ordered.length > 0 ? ordered : [...DEFAULT_BINGO_MODALITIES];
 }
 
 export function bingoModalityLabel(value: string | null | undefined): string {
-  return BINGO_MODALITIES.find((item) => item.id === value)?.label ?? 'Bingo';
+  const canonical = value && LEGACY_LINE_IDS.includes(value as (typeof LEGACY_LINE_IDS)[number]) ? 'linea' : value;
+  return BINGO_MODALITIES.find((item) => item.id === canonical)?.label ?? 'Bingo';
 }
 
 export function bingoLetterForNumber(number: number): BingoLetter {

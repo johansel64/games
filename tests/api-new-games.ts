@@ -1,5 +1,6 @@
 /**
- * Pruebas de integración de los 4 juegos nuevos: Damas, Adivina quién, Dibuja y adivina y Palabras encadenadas.
+ * Pruebas de integración de juegos nuevos: Damas, Adivina quién, Dibuja y adivina,
+ * Palabras encadenadas, Ajedrez y Buscaminas.
  * Uso: API_URL=http://127.0.0.1:8001/api bun run tests/api-new-games.ts
  */
 import { randomUUID } from 'node:crypto';
@@ -106,7 +107,7 @@ async function act(code: string, token: string, type: string, payload: Record<st
   return expectOk(await action(code, token, type, payload), label);
 }
 
-console.log(`\nGame Hub · Pruebas de los 4 juegos nuevos contra ${API}\n`);
+console.log(`\nGame Hub · Pruebas de juegos nuevos contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
 await test('Damas: tablero inicial, captura obligatoria, captura real y abandono', async () => {
@@ -436,6 +437,131 @@ await test('Palabras encadenadas: turnos, validaciones, cadena, tiempo agotado, 
   eq(snap.results.length, 1, 'resultado del ganador');
   eq(snap.results[0].player_id, host.playerId, 'gana el anfitrión');
   eq(snap.results[0].score, 32, 'puntaje final conservado');
+  await api('POST', `/rooms/${code}/close`, { token: host.token });
+});
+
+// ---------------------------------------------------------------------------
+await test('Ajedrez: partida 1v1, movimientos legales y rival IA', async () => {
+  const { code, actor: host } = await createRoom('ajedrez', 'ChessHost', 'zorro');
+  const guest = await joinRoom(code, 'ChessGuest', 'panda');
+  let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar ajedrez');
+  let st = snap.session.state;
+  eq(st.phase, 'playing', 'fase inicial');
+  eq(st.board.length, 64, 'tablero de 64 casillas');
+  eq(st.turn_player_id, host.playerId, 'las blancas del anfitrión empiezan');
+  eq(st.legal_moves.length, 20, '20 movimientos legales iniciales');
+  expectError(
+    await action(code, guest.token, 'move', { from: 12, to: 28 }),
+    409,
+    'INVALID_MOVE',
+    'no se mueve fuera de turno',
+  );
+  snap = await act(code, host.token, 'move', { from: 52, to: 36 }, 'e2-e4');
+  st = snap.session.state;
+  eq(st.board[36].t, 'P', 'el peón blanco avanza dos casillas');
+  eq(st.turn_player_id, guest.playerId, 'pasa el turno a negras');
+  snap = await act(code, guest.token, 'move', { from: 12, to: 28 }, 'e7-e5');
+  st = snap.session.state;
+  eq(st.board[28].p, guest.playerId, 'el peón negro responde legalmente');
+  eq(st.turn_player_id, host.playerId, 'vuelve el turno a blancas');
+  expectError(
+    await action(code, host.token, 'move', { from: 52, to: 36 }),
+    409,
+    'INVALID_MOVE',
+    'rechaza repetir una jugada desde una casilla vacía',
+  );
+  await api('POST', `/rooms/${code}/close`, { token: host.token });
+
+  const botRoom = await createRoom('ajedrez', 'ChessBotHost', 'zorro');
+  snap = expectOk(
+    await api('POST', `/rooms/${botRoom.code}/bot`, {
+      token: botRoom.actor.token,
+      body: { enabled: true, difficulty: 'easy' },
+    }),
+    'agregar bot de ajedrez',
+  );
+  eq(snap.mode.has_bot, true, 'la sala informa que tiene IA');
+  snap = expectOk(await api('POST', `/rooms/${botRoom.code}/start`, { token: botRoom.actor.token }), 'iniciar ajedrez contra IA');
+  st = snap.session.state;
+  eq(st.player_ids.length, 2, 'el bot ocupa el segundo asiento');
+  snap = await act(botRoom.code, botRoom.actor.token, 'move', { from: 52, to: 36 }, 'primer movimiento contra IA');
+  st = snap.session.state;
+  eq(st.move_count, 2, 'la IA responde automáticamente con una jugada');
+  eq(st.turn_player_id, botRoom.actor.playerId, 'el turno regresa al jugador humano');
+  await api('POST', `/rooms/${botRoom.code}/close`, { token: botRoom.actor.token });
+});
+
+// ---------------------------------------------------------------------------
+await test('Buscaminas: campo compartido, progreso privado y eliminación por mina', async () => {
+  const { code, actor: host } = await createRoom('buscaminas', 'MinesHost', 'zorro');
+  const guest = await joinRoom(code, 'MinesGuest', 'panda');
+  await joinRoom(code, 'MinesThird', 'rana');
+  let snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar buscaminas');
+  let hostState = snap.session.state;
+  eq(hostState.phase, 'playing', 'fase inicial');
+  eq(hostState.board_size, 9, 'tablero de 9×9');
+  eq(hostState.mine_count, 10, 'diez minas');
+  eq(hostState.safe_cells_total, 71, '71 casillas seguras');
+  assert(!('mines' in hostState) && !('mine_indices' in hostState), 'el estado inicial no expone las minas');
+
+  await act(code, host.token, 'flag', { index: 80 }, 'marcar una casilla');
+  hostState = (await state(code, host.token)).session.state;
+  const guestState = (await state(code, guest.token)).session.state;
+  assert(hostState.flags.includes(80), 'la bandera aparece en el tablero propio');
+  eq(guestState.flags.length, 0, 'las banderas no se comparten');
+  eq(guestState.players.find((player: any) => player.player_id === host.playerId).revealed_count, null, 'no se muestra el progreso ajeno');
+  eq(guestState.players.find((player: any) => player.player_id === host.playerId).flag_count, null, 'no se muestra el contador de banderas ajeno');
+  assert(!('mine_indices' in guestState), 'el rival tampoco conoce las minas');
+
+  await act(code, host.token, 'reveal', { index: 0 }, 'revelar una casilla');
+  hostState = (await state(code, host.token)).session.state;
+  const guestAfterReveal = (await state(code, guest.token)).session.state;
+  eq(hostState.phase, 'playing', 'con tres participantes una eliminación no termina la carrera');
+  eq(guestAfterReveal.revealed.length, 0, 'el rival no ve las casillas reveladas por el anfitrión');
+  eq(guestAfterReveal.your_status, 'playing', 'el progreso ajeno no elimina al rival');
+  assert(!('mine_indices' in guestAfterReveal), 'las minas siguen ocultas mientras hay partida');
+  if (hostState.your_status === 'lost') {
+    eq(typeof hostState.hit_mine, 'number', 'se conserva cuál mina eliminó al anfitrión');
+    expectError(
+      await action(code, host.token, 'reveal', { index: 2 }),
+      409,
+      'INVALID_MOVE',
+      'eliminado no puede seguir jugando',
+    );
+    eq(guestAfterReveal.hit_mine, null, 'el rival no ve cuál mina pisó otra persona');
+  } else {
+    assert(hostState.revealed.includes(0), 'el anfitrión ve su casilla segura');
+  }
+  await api('POST', `/rooms/${code}/close`, { token: host.token });
+});
+
+await test('Buscaminas: inicia en solitario y aplica la dificultad elegida', async () => {
+  const { code, actor: host } = await createRoom('buscaminas', 'MinesSolo', 'zorro');
+  expectError(
+    await api('POST', `/rooms/${code}/settings`, {
+      token: host.token,
+      body: { minesweeper_difficulty: 'impossible' },
+    }),
+    422,
+    'VALIDATION_ERROR',
+    'rechaza dificultad desconocida',
+  );
+  let snap = expectOk(
+    await api('POST', `/rooms/${code}/settings`, {
+      token: host.token,
+      body: { minesweeper_difficulty: 'hard' },
+    }),
+    'guardar dificultad difícil',
+  );
+  eq(snap.settings.minesweeper_difficulty, 'hard', 'la sala guarda la dificultad');
+
+  snap = expectOk(await api('POST', `/rooms/${code}/start`, { token: host.token }), 'iniciar buscaminas solo');
+  const gameState = snap.session.state;
+  eq(gameState.player_ids.length, 1, 'se puede iniciar con una sola persona');
+  eq(gameState.difficulty, 'hard', 'la partida conserva la dificultad elegida');
+  eq(gameState.board_width, 30, 'la dificultad difícil usa 30 columnas');
+  eq(gameState.board_height, 16, 'la dificultad difícil usa 16 filas');
+  eq(gameState.mine_count, 99, 'la dificultad difícil coloca 99 minas');
   await api('POST', `/rooms/${code}/close`, { token: host.token });
 });
 

@@ -22,7 +22,7 @@ Resultado de la entrega: **sintaxis PHP correcta, TypeScript sin errores y build
 
 Cubren la API real contra PHP + MySQL, sin mocks:
 
-- Salud y catálogo (14 juegos, todos disponibles, incluido Bingo familiar y las seis categorías nuevas).
+- Salud y catálogo (16 juegos, todos disponibles, incluidos Bingo, Ajedrez y Buscaminas).
 - Validaciones de apodos/avatares/juegos y autenticación de invitados.
 - Creación de sala, preview público, unión, sala llena, apodo duplicado.
 - Permisos del anfitrión (iniciar, expulsar, cerrar, revancha, preguntas).
@@ -34,14 +34,16 @@ Cubren la API real contra PHP + MySQL, sin mocks:
 - Memoria: cartas ocultas (sin iconos ni mazo en el estado público), validaciones de turno, fase `resolve` (1,4 s), ausencia de historial textual `log[]`, emparejamiento completo de las 8 parejas por dos jugadores, resultados y revancha.
 - Abandono en partida de 2: el rival gana por forfeit.
 - Reacciones (emojis, mensajes rápidos, deduplicación por cursor e intervalo mínimo), expulsión, reingreso bloqueado del expulsado, cierre de sala y respuestas `410`.
-- **`tests/api-new-games.ts`** (4 pruebas adicionales):
+- **`tests/api-new-games.ts`** (7 pruebas adicionales):
   - **Damas**: 12 fichas por jugador, 7 movimientos iniciales, captura obligatoria, captura real, turno tras comer y abandono.
   - **Adivina quién**: 24 personajes, secretos ocultos, descartes manuales privados, chat de preguntas libres con respuesta manual Sí/No del rival, 33 ideas de pregunta, pase, fallo que cede el turno, acierto, revelado y revancha.
   - **Dibuja y adivina**: opciones ocultas, palabra oculta y patrón de guiones, validación de trazos, deshacer, intento fallido, acierto 100/50, paso de ronda por tiempo y salida del dibujante.
   - **Palabras encadenadas**: turnos, validaciones (letra, diccionario, repetidas), cadena, tiempo agotado real (25 s), pérdida de vida, puntajes y abandono.
-- **`tests/checkers-engine.php`** (18 comprobaciones unitarias del motor de Damas): captura múltiple, cadena obligatoria con la misma ficha, coronación durante la cadena, captura obligatoria, reina en cuatro diagonales, victoria por bloqueo, tablas a las 80 jugadas sin captura y abandono.
+  - **Ajedrez**: tablero inicial, movimientos 1v1 y respuesta automática de la IA.
+  - **Buscaminas**: carrera con progreso privado, minas ocultas y eliminación; inicio en solitario, dificultad válida y rechazo de dificultad inválida.
+- **`tests/checkers-engine.php`**: captura múltiple, cadena obligatoria con la misma ficha, coronación durante la cadena, captura obligatoria, reina voladora en las cuatro diagonales y aterrizajes de captura alternativos, victoria por bloqueo, tablas a las 80 jugadas sin captura y abandono.
 - **`tests/api-modes.ts`** (12 pruebas adicionales de juegos nuevos y modos):
-  - **Catálogo y permisos de modos**: 14 juegos disponibles, matriz de modos por juego, rechazo de modos no compatibles, ajustes solo en ¿Quién soy?.
+  - **Catálogo y permisos de modos**: 16 juegos disponibles, matriz de modos por juego, rechazo de modos no compatibles, ajustes solo en ¿Quién soy?.
   - **Ahorcado**: palabra oculta, turnos, letras inválidas/repetidas, 6 fallos compartidos, fin y revelado.
   - **Charadas**: opciones privadas del actor, palabra oculta, intento fallido, acierto 100/50, avance de ronda y rendición.
   - **Teléfono descompuesto**: cadena secreta de 5 pasos, validaciones de frase/dibujo, revelado final y reasignación del paso si sale el actor.
@@ -51,7 +53,7 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - **Liga**: validaciones de playlist, avance con `/league/next`, tabla con puntos por posición, overlay intermedio, campeones, nueva liga y rechazo por cantidad de jugadores incompatible.
 - **`tests/new-engines.php`** (100 comprobaciones unitarias): Ahorcado (aciertos, bonus, turnos, abandono), Charadas (privacidad, puntos, tiempo agotado, rendición, salida), Teléfono descompuesto (pasos, validaciones, rellenos por tiempo, salida), ¿Quién soy? (4 categorías con combinaciones de atributos únicas, más de 30 ideas por categoría, chat de preguntas/responder con permisos, descartes privados, bloqueo, puntaje, tiempo), Adivina quién (fases `asking → answering → deciding`, pregunta libre válida, solo el rival responde, pase bloqueado mientras falta respuesta, descartes privados, 33 ideas con `attr/value`, acusación y abandono) y reglas de modos.
 - **`tests/api-bot-game-change.ts`** (8 pruebas adicionales de IA y cambio de juego):
-  - Catálogo con `supports_bot` (9 juegos compatibles) y rechazo de crear sala con IA en juego no compatible.
+  - Catálogo con `supports_bot` (10 juegos compatibles) y rechazo de crear sala con IA en juego no compatible.
   - Crear sala solo con IA en Tres en raya, jugar hasta el final (la IA responde automáticamente), resultados y revancha.
   - Dificultad de la IA: se guarda al crear (`hard`), se actualiza en el lobby (`easy`/`hard`) sin duplicar al bot, permisos del anfitrión, validación de valores inválidos y limpieza al quitar la IA.
   - Adivina quién con IA: chat interactivo; la IA responde la pregunta libre del humano (banco o heurística) y decide en la misma petición; cuando la IA pregunta, la persona responde manualmente y la IA pasa a decidir.
@@ -60,14 +62,15 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - Cambiar de juego con 4 jugadores: respeta mínimos/máximos (Tres en raya rechazado), conserva ids y permite ¿Quién soy?, Memoria y Teléfono descompuesto.
   - Cambiar de juego tras terminar una partida, bloqueo durante partida en curso y limpieza de modo/equipos al cambiar.
 - **`tests/api-bingo.ts`** (6 pruebas de integración de Bingo familiar):
-  - **Catálogo**: 14 juegos, Bingo en “Fiesta y reuniones”, categorías nuevas y 9 juegos con IA.
+  - **Catálogo**: 16 juegos, Bingo en “Fiesta y reuniones”, categorías nuevas y 10 juegos con IA.
   - **Lobby**: modalidades configurables solo por el anfitrión (mínimo una, orden canónico), ayuda `bingo_highlight_called` desactivada por defecto y modificable solo por el anfitrión (también durante la partida, sin cambiar modalidades ni acortar la expiración), rechazo de valores inválidos y de categorías ajenas, vista TV en lobby.
   - **Partida completa**: cartones 5×5 válidos y distintos con centro libre, cartones ajenos nunca expuestos, permisos (invitado no sortea/pausa/avanza), BINGO inválido, marcas inválidas y toggle, sorteo sin repetidos, TV pública sin cartones, ganador de ronda, `next_round` conserva cartón y reinicia números/marcas, última modalidad finaliza con resultados y revancha.
   - **Sorteo automático y pausa**: el polling avanza cada 4 s, la pausa detiene el sorteo y reanudar lo reprograma.
   - **Reiniciar partida**: solo anfitrión, conserva modalidades, regenera cartones y limpia números, marcas, puntajes y pausa; TV refleja el reinicio.
   - **Concurrencia**: 75 sorteos simultáneos sin duplicados y dos BINGO simultáneos con un único ganador y un único resultado ganador.
-- **`tests/bingo-engine.php`** (66 comprobaciones unitarias): cartones únicos por rangos B/I/N/G/O, centro libre, 8 jugadores, privacidad de cartones, marcado solo de números sorteados, sorteo manual/automático sin repetidos, pausa/reanudación, agotamiento del bombo (75), validación de las 5 modalidades, rondas múltiples, historial, empate, `next_round`, salida de jugador y reasignación del anfitrión.
-- **`tests/bot-engines.php`** (62 comprobaciones unitarias de IA): estrategia de los 9 motores compatibles y sus niveles de dificultad rebalanceados (normalización de dificultad y `BotDifficulty::blunderPercent`/`chance`; Tres en raya bloquea, gana, abre por el centro en difícil y elige casilla libre en fácil; Cuatro en línea bloquea/remata y elige columna legal en fácil; Damas prioriza captura en normal/difícil; RPS guarda historial y elige opción válida en difícil; Memoria recuerda cartas vistas, empareja en difícil y voltea carta legal en fácil; Adivina quién completa partidas en normal y difícil, responde preguntas humanas y devuelve acción válida en fácil; Palabras encadenadas valida palabras en normal/difícil/fácil; Ahorcado propone letras no probadas en normal/difícil/fácil; Trivia responde opciones válidas en los tres niveles).
+- **`tests/bingo-engine.php`**: cartones únicos por rangos B/I/N/G/O, centro libre, privacidad, sorteo manual/automático, pausa, agotamiento del bombo, seis patrones (Línea, X, L, T, cuatro esquinas y cartón lleno), independencia de cuatro esquinas respecto de X/cartón lleno, rondas, historial, empate y salidas.
+- **`tests/board-engines.php`**: reglas de Ajedrez (movimientos, captura al paso, enroque, promoción, mate del loco y jugada legal de IA) y Buscaminas (progreso privado, banderas, eliminación, último superviviente, victoria, tres dificultades y derrota en solitario).
+- **`tests/bot-engines.php`**: estrategias de los 10 motores compatibles y sus niveles de dificultad, incluyendo selección legal en Ajedrez.
 
 ### Preparar el entorno de pruebas
 
@@ -147,8 +150,8 @@ Archivos:
 | `tests/e2e-modes.ts` | **Ahorcado por equipos** (modo en lobby, asignación, marcador, teclado, empate y revancha); **Charadas** (elegir, actuar, fallo y acierto); **Teléfono descompuesto** (frase inicial, dibujo real en canvas, interpretación, segundo dibujo, cadena revelada de 5 pasos y barra inline sin overlay); **¿Quién soy?** (categoría Trabajos, chat con pregunta libre y respuesta manual del otro jugador, descarte manual de candidatos, acusación y 100 puntos); **Torneo** con 4 jugadores (llave visible, aviso de espectador, avance automático hasta campeón y “Jugar otro torneo”); **Liga** (playlist editable, fin del juego 1, tabla intermedia, “Siguiente juego: Charadas” y juego 2 activo). |
 | `tests/e2e-interactive.ts` | **Gráficos y jugada en vivo**: las 7 categorías del catálogo usan ilustraciones SVG propias; el lobby y la cabecera de partida muestran arte del juego; **Memoria contra la IA** verifica que la primera carta de la IA se ve boca arriba antes de la segunda, tiene un indicador visual “IA”, usa ilustración propia y no muestra un panel de “Últimas jugadas”. |
 | `tests/e2e-bot-change.ts` | **Jugar solo contra la IA** en Tres en raya desde el modal de creación (checkbox, selección de dificultad “Difícil”, lobby con IA y cambio de dificultad a “Fácil”, partida completa con respuestas automáticas del bot, resultados con insignia “IA · Fácil” y botón “Cambiar de juego”); **cambio de juego desde resultados** a Cuatro en línea conservando la IA; **agregar/quitar IA** en el lobby de Ahorcado con selector de dificultad; **cambio de juego con 4 jugadores** desde Trivia a Memoria, verificando que el modal agrupa compatibles y no disponibles, que los juegos incompatibles quedan deshabilitados y que los 4 jugadores se conservan. |
-| `tests/e2e-delight.ts` | **Catálogo**: filtro “Con IA” (9 juegos) y toggle de vuelta a 14, “Sorpréndeme” abre la creación con juego preseleccionado y comprobación sin scroll horizontal en móvil. **Cómo jugar**: modal con objetivo y controles del juego, cierre con “Entendido”. **Atajos de teclado reales**: tecla 5 en Tres en raya contra la IA (centro), tecla 1 en Piedra, papel o tijera (elige piedra y se revela) y tecla 4 en Cuatro en línea (ficha en columna 4). |
-| `tests/e2e-bingo.ts` | **Rediseño y perfil**: 14 juegos, home sin scroll horizontal en móvil, sección de recientes vacía sin historial, modal de perfil local (apodo + avatar) y juegos recientes reales tras crear la sala. **Bingo**: modalidades en el lobby, ayuda de números cantados desactivada por defecto (interruptor solo para el anfitrión; el invitado lo ve deshabilitado), ingreso móvil por enlace, sorteo manual/automático y pausa sincronizados, comprobación de que sin ayuda ni el tablero ni el cartón revelan los números cantados, activación de la ayuda por el anfitrión durante la partida con sincronización en el móvil, aviso al tocar un número no sorteado, toggle de marcas, BINGO válido, Modo TV en otra pestaña (último número, tablero, jugadores, ganadores y sin cartones), cambio de ronda conservando el cartón, fin de partida con resultados y cierre. |
+| `tests/e2e-delight.ts` | **Catálogo**: filtro “Con IA” (10 juegos) y toggle de vuelta a 16, “Sorpréndeme” abre la creación con juego preseleccionado y comprobación sin scroll horizontal en móvil. **Cómo jugar**: modal con objetivo y controles del juego, cierre con “Entendido”. **Atajos de teclado reales**: tecla 5 en Tres en raya contra la IA (centro), tecla 1 en Piedra, papel o tijera (elige piedra y se revela) y tecla 4 en Cuatro en línea (ficha en columna 4). |
+| `tests/e2e-bingo.ts` | **Rediseño y perfil**: 16 juegos, home sin scroll horizontal en móvil, sección de recientes vacía sin historial, modal de perfil local (apodo + avatar) y juegos recientes reales tras crear la sala. **Bingo**: patrones en el lobby, ayuda de números cantados desactivada por defecto y modificable solo por el anfitrión, juego móvil completo con rondas, Modo TV, resultados y cierre. |
 
 **Resultado de la entrega (etapa 9):** los 10 archivos E2E pasaron en local contra `bun run dev` sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429). Capturas de escritorio y móvil revisadas en `SHOTS_DIR`, incluidas Home con categorías ilustradas, lobby con banner, chat de Adivina quién y ¿Quién soy?, Memoria con “Últimas jugadas” y resultados con tablero final.
 

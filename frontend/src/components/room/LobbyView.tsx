@@ -20,6 +20,7 @@ import {
 import type { BotDifficulty, CustomQuestion, GameModeType, Player, Snapshot } from '../../types';
 import { BOT_DIFFICULTIES, botDifficultyLabel } from '../../lib/bot';
 import type { BingoModalityId } from '../../lib/bingo';
+import type { MinesweeperDifficulty } from '../../lib/minesweeper';
 import { getGameTheme, playersLabel } from '../../lib/games';
 import { useToast } from '../../contexts/ToastContext';
 import { Avatar } from '../Avatar';
@@ -39,6 +40,7 @@ interface LobbyViewProps {
   onUpdateCategory: (category: string) => void;
   onUpdateBingoModalities: (modalities: BingoModalityId[]) => void;
   onUpdateBingoHelp: (enabled: boolean) => void;
+  onUpdateMinesweeperDifficulty: (difficulty: MinesweeperDifficulty) => void;
   onToggleBot: (enabled: boolean) => void;
   onSetBotDifficulty: (difficulty: BotDifficulty) => void;
   onChangeGame: () => void;
@@ -74,12 +76,14 @@ export function LobbyView({
   onUpdateCategory,
   onUpdateBingoModalities,
   onUpdateBingoHelp,
+  onUpdateMinesweeperDifficulty,
   onToggleBot,
   onSetBotDifficulty,
   onChangeGame,
 }: LobbyViewProps) {
   const { toast } = useToast();
   const game = snapshot.room.game;
+  const isMinesweeper = game.slug === 'buscaminas';
   const theme = getGameTheme(game.theme);
   const code = snapshot.room.code;
   const isHost = snapshot.viewer.is_host;
@@ -160,7 +164,9 @@ export function LobbyView({
             <span className={clsx('pill relative', theme.soft, theme.text)}>{game.category}</span>
             <h1 className="relative mt-3 text-[34px] font-bold leading-[1.02] text-ink sm:text-[46px]">{game.name}</h1>
             <p className="relative mt-2.5 max-w-lg text-[15px] font-semibold leading-relaxed text-muted sm:text-base">
-              Sala de espera · Comparte la invitación y empiecen cuando estén todos.
+              {isMinesweeper
+                ? 'Puedes empezar una partida en solitario o invitar a otras personas a competir.'
+                : 'Sala de espera · Comparte la invitación y empiecen cuando estén todos.'}
             </p>
             {isHost && (
               <button type="button" onClick={onChangeGame} disabled={busy} className="btn btn-white btn-sm relative mt-4">
@@ -191,11 +197,12 @@ export function LobbyView({
               Invitación
             </span>
             <h2 id="invite-title" className="mt-3 text-[28px] font-bold leading-tight text-ink sm:text-[32px]">
-              Invita a tu familia
+              {isMinesweeper ? 'Juega solo o invita a tu familia' : 'Invita a tu familia'}
             </h2>
             <p className="mt-2 max-w-md text-[15px] font-semibold leading-relaxed text-ink/65">
-              Comparte el enlace por WhatsApp o dicta este código. Cualquiera puede entrar con un apodo, sin crear
-              cuenta.
+              {isMinesweeper
+                ? 'Puedes iniciar la partida tú solo cuando quieras, o compartir el enlace para competir con otras personas.'
+                : 'Comparte el enlace por WhatsApp o dicta este código. Cualquiera puede entrar con un apodo, sin crear cuenta.'}
             </p>
 
             <div
@@ -433,6 +440,7 @@ export function LobbyView({
         onUpdateCategory={onUpdateCategory}
         onUpdateBingoModalities={onUpdateBingoModalities}
         onUpdateBingoHelp={onUpdateBingoHelp}
+        onUpdateMinesweeperDifficulty={onUpdateMinesweeperDifficulty}
       />
 
       {/* Acción principal */}

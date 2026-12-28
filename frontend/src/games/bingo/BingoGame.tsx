@@ -134,7 +134,7 @@ export function BingoGame({ snapshot, clockOffset, onAction, onUpdateBingoHelp }
   const card = state.your_card ?? [];
   const lastNumber = state.last_number;
   const lastLetter = lastNumber !== null ? bingoLetterForNumber(lastNumber) : null;
-  const currentModality = state.current_modality ?? state.modalities[state.round_index] ?? 'linea_horizontal';
+  const currentModality = state.current_modality ?? state.modalities[state.round_index] ?? 'linea';
   const currentModalityLabel = bingoModalityLabel(currentModality);
   const nextModality = state.modalities[state.round_index + 1] ?? null;
   const highlightCalled = snapshot.settings?.bingo_highlight_called === true;

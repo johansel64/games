@@ -1,12 +1,13 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Home } from 'lucide-react';
-import { HomePage } from './pages/HomePage';
-import { JoinPage } from './pages/JoinPage';
-import { RoomPage } from './pages/RoomPage';
-import { BingoTvPage } from './pages/BingoTvPage';
 import { Logo } from './components/Logo';
 import { SoundToggle } from './components/SoundToggle';
+
+const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({ default: HomePage })));
+const JoinPage = lazy(() => import('./pages/JoinPage').then(({ JoinPage }) => ({ default: JoinPage })));
+const RoomPage = lazy(() => import('./pages/RoomPage').then(({ RoomPage }) => ({ default: RoomPage })));
+const BingoTvPage = lazy(() => import('./pages/BingoTvPage').then(({ BingoTvPage }) => ({ default: BingoTvPage })));
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -21,14 +22,22 @@ export function App() {
   return (
     <>
       <ScrollToTop />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/unirse" element={<JoinPage />} />
-        <Route path="/unirse/:code" element={<JoinPage />} />
-        <Route path="/sala/:code" element={<RoomPage />} />
-        <Route path="/tv/:code" element={<BingoTvPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <Suspense
+        fallback={
+          <main className="flex min-h-[50dvh] items-center justify-center px-4" role="status">
+            <div className="card px-5 py-4 text-sm font-bold text-muted">Cargando página…</div>
+          </main>
+        }
+      >
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/unirse" element={<JoinPage />} />
+          <Route path="/unirse/:code" element={<JoinPage />} />
+          <Route path="/sala/:code" element={<RoomPage />} />
+          <Route path="/tv/:code" element={<BingoTvPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
     </>
   );
 }

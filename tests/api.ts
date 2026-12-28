@@ -121,13 +121,13 @@ async function state(code: string, token: string, after: number | null = null): 
 console.log(`\nGame Hub · Pruebas de API contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
-await test('Salud y catálogo de juegos (14 disponibles, con Bingo familiar y nuevas categorías)', async () => {
+await test('Salud y catálogo de juegos (16 disponibles, con Bingo, Ajedrez y Buscaminas)', async () => {
   const health = expectOk(await api('GET', '/health'), 'health');
   eq(health.status, 'ok', 'health.status');
   eq(health.database, 'ok', 'health.database');
 
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 14, 'cantidad de juegos');
+  eq(games.length, 16, 'cantidad de juegos');
   const available = games.filter((g) => g.status === 'available').map((g) => g.slug);
   eq(
     JSON.stringify(available),
@@ -146,6 +146,8 @@ await test('Salud y catálogo de juegos (14 disponibles, con Bingo familiar y nu
       'telefono-descompuesto',
       'ahorcado',
       'bingo-familiar',
+      'ajedrez',
+      'buscaminas',
     ]),
     'disponibles',
   );
@@ -159,6 +161,8 @@ await test('Salud y catálogo de juegos (14 disponibles, con Bingo familiar y nu
     'damas': 'Estrategia',
     'palabras': 'Palabras',
     'bingo-familiar': 'Fiesta y reuniones',
+    'ajedrez': 'Estrategia',
+    'buscaminas': 'Estrategia',
   };
   for (const [slug, category] of Object.entries(expectedCategories)) {
     eq(games.find((g) => g.slug === slug)?.category, category, `categoría de ${slug}`);

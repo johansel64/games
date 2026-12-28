@@ -155,7 +155,7 @@ export function BingoTvPage() {
   }
 
   const lastLetter = lastNumber !== null ? bingoLetterForNumber(lastNumber) : null;
-  const currentModality = state.current_modality ?? state.modalities[state.round_index] ?? 'linea_horizontal';
+  const currentModality = state.current_modality ?? state.modalities[state.round_index] ?? 'linea';
   const currentModalityLabel = bingoModalityLabel(currentModality);
   const roundWinners = state.round_winners.map((id) => playerById.get(id)).filter((player): player is NonNullable<typeof player> => Boolean(player));
   const paused = state.paused && state.phase === 'playing';

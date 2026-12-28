@@ -1,7 +1,8 @@
 import clsx from 'clsx';
-import { Check, Crown, Eye, EyeOff, ListOrdered, Shuffle, Sparkles, Swords, UserRound, Users } from 'lucide-react';
+import { Bomb, Check, Crown, Eye, EyeOff, ListOrdered, Shuffle, Sparkles, Swords, UserRound, Users } from 'lucide-react';
 import type { GameModeType, Snapshot } from '../../types';
 import { BINGO_MODALITIES, normalizeBingoModalities, type BingoModalityId } from '../../lib/bingo';
+import { MINESWEEPER_DIFFICULTIES, type MinesweeperDifficulty } from '../../lib/minesweeper';
 import { Avatar } from '../Avatar';
 import { Spinner } from '../Spinner';
 
@@ -13,6 +14,7 @@ interface ModePanelProps {
   onUpdateCategory: (category: string) => void;
   onUpdateBingoModalities: (modalities: BingoModalityId[]) => void;
   onUpdateBingoHelp: (enabled: boolean) => void;
+  onUpdateMinesweeperDifficulty: (difficulty: MinesweeperDifficulty) => void;
 }
 
 const MODE_META: Record<GameModeType, { label: string; short: string; description: string; icon: typeof UserRound }> = {
@@ -50,6 +52,7 @@ export function ModePanel({
   onUpdateCategory,
   onUpdateBingoModalities,
   onUpdateBingoHelp,
+  onUpdateMinesweeperDifficulty,
 }: ModePanelProps) {
   const mode = snapshot.mode;
   const game = snapshot.room.game;
@@ -95,6 +98,8 @@ export function ModePanel({
   const selectedCategory = mode.selected_category ?? snapshot.settings?.category ?? 'animales';
   const teamPlayer = (teamId: number) => snapshot.players.filter((player) => player.team === teamId);
   const isBingo = game.slug === 'bingo-familiar';
+  const isMinesweeper = game.slug === 'buscaminas';
+  const minesweeperDifficulty = (snapshot.settings?.minesweeper_difficulty ?? 'easy') as MinesweeperDifficulty;
   const bingoHighlightCalled = snapshot.settings?.bingo_highlight_called === true;
   const bingoModalities = normalizeBingoModalities(snapshot.settings?.bingo_modalities);
   const toggleBingoModality = (id: BingoModalityId) => {
@@ -364,8 +369,8 @@ export function ModePanel({
                 </h2>
                 <p className="mt-1 max-w-xl text-sm font-semibold leading-relaxed text-muted">
                   {isHost
-                    ? 'Elige una o varias modalidades. Se jugará una ronda por cada una, en el orden indicado.'
-                    : 'El anfitrión elige las modalidades. Se jugará una ronda por cada una.'}
+                    ? 'Elige uno o varios patrones. «Línea» incluye cualquier fila, columna o diagonal; se jugará una ronda por patrón.'
+                    : 'El anfitrión elige los patrones. «Línea» cuenta con cualquier orientación y cada patrón ocupa una ronda.'}
                 </p>
               </div>
             </div>
@@ -488,6 +493,67 @@ export function ModePanel({
               Guardando ajustes de Bingo…
             </p>
           )}
+        </section>
+      )}
+
+      {/* Dificultad de Buscaminas */}
+      {isMinesweeper && (
+        <section className="card p-5 sm:p-7" aria-labelledby="minesweeper-difficulty-title">
+          <div className="flex items-start gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mint-soft text-mint-dark">
+              <Bomb className="size-5" aria-hidden />
+            </span>
+            <div>
+              <h2 id="minesweeper-difficulty-title" className="font-display text-xl font-bold leading-tight text-ink sm:text-2xl">
+                Dificultad de Buscaminas
+              </h2>
+              <p className="mt-1 max-w-xl text-sm font-semibold leading-relaxed text-muted">
+                {isHost
+                  ? 'Elige el tamaño del campo antes de empezar. También puedes jugar en solitario.'
+                  : 'El anfitrión elige el tamaño del campo para toda la partida.'}
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+            {MINESWEEPER_DIFFICULTIES.map((difficulty) => {
+              const active = difficulty.id === minesweeperDifficulty;
+              return (
+                <button
+                  key={difficulty.id}
+                  type="button"
+                  disabled={!isHost || busy || active}
+                  onClick={() => onUpdateMinesweeperDifficulty(difficulty.id)}
+                  aria-pressed={active}
+                  className={clsx(
+                    'rounded-[22px] border-2 p-3.5 text-left transition-all',
+                    active
+                      ? 'border-mint/60 bg-mint-soft/55 shadow-sm'
+                      : isHost
+                        ? 'border-ink/[0.06] bg-white hover:-translate-y-0.5 hover:border-mint/50 hover:bg-mint-soft/25 disabled:cursor-default'
+                        : 'border-ink/[0.05] bg-white/55 opacity-65',
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-display text-base font-bold text-ink">{difficulty.label}</span>
+                    <span className="pill bg-white px-2 py-0.5 text-[10px] text-mint-dark">
+                      {difficulty.board}
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-xs font-semibold text-muted">
+                    {difficulty.mines} minas · {difficulty.description}
+                  </span>
+                  {active && (
+                    <span className="mt-2 inline-flex pill bg-white px-2 py-0.5 text-[9px] text-mint-dark">
+                      {actionPending === 'settings' ? <Spinner className="size-3" /> : 'Elegida'}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 rounded-2xl bg-cream/60 px-3.5 py-2.5 text-xs font-bold text-muted">
+            En partidas competitivas, cada persona conserva su propio progreso aunque el campo sea compartido.
+          </p>
         </section>
       )}
 

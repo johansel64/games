@@ -3,7 +3,7 @@
 **Juegos multijugador casuales para compartir en familia.**  
 Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen desde el celular o la computadora. Sin registros, sin pagos y sin rankings complicados.
 
-> Proyecto personal/familiar. Incorpora **Bingo familiar recreativo** (sin apuestas, dinero ni premios) como juego número 14. **Aviso Hostinger:** la política documentada al inicio del proyecto prohíbe el bingo en sus planes incluso sin apuestas; la etapa 8 se publicó en Hostinger a petición expresa del usuario con `bingo-familiar` habilitado. Si se necesita cumplir estrictamente esa política, ejecuta `UPDATE games SET status = 'coming_soon' WHERE slug = 'bingo-familiar';` en producción o despliega Bingo en un VPS/alojamiento autorizado; el resto de la plataforma sigue funcionando. Ver [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
+> Proyecto personal/familiar. Incluye **Bingo familiar recreativo** (sin apuestas, dinero ni premios). **Aviso Hostinger:** la política documentada al inicio del proyecto prohíbe el bingo en sus planes incluso sin apuestas; la etapa 8 se publicó en Hostinger a petición expresa del usuario con `bingo-familiar` habilitado. Si se necesita cumplir estrictamente esa política, ejecuta `UPDATE games SET status = 'coming_soon' WHERE slug = 'bingo-familiar';` en producción o despliega Bingo en un VPS/alojamiento autorizado; el resto de la plataforma sigue funcionando. Ver [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 
 **Sitio publicado:** https://cuddly-ghostwhite-deer-47.hostingersite.com  
 **Repositorio:** https://github.com/johansel64/games (`main` = código fuente, `production` = build desplegado automáticamente en Hostinger).
@@ -14,7 +14,7 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 
 ### Etapa 1 · Base, identidad y salas
 - Página principal responsive con identidad visual propia (Fredoka + Nunito, ilustraciones CSS/SVG, animaciones suaves). En la etapa 8 se rediseñó con tema oscuro moderno (violeta/cian/ámbar).
-- Catálogo conectado a MySQL con filtros por categoría y 14 juegos disponibles.
+- Catálogo conectado a MySQL con filtros por categoría y 16 juegos disponibles.
 - Creación de sala con apodo + avatar (12 avatares), sin cuenta.
 - Ingreso por enlace `/unirse/CODIGO` o escribiendo el código de 6 caracteres.
 - Sala de espera con código, enlace para copiar, botón de WhatsApp, lista de jugadores, presencia en línea, expulsión y cierre.
@@ -26,7 +26,9 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - **Piedra, papel o tijera** · 2 a 6 jugadores. Elecciones ocultas, revelación simultánea, 5 rondas, puntaje por rival vencido y tiempo límite por ronda.
 - **Trivia familiar** · 2 a 8 jugadores. 40 preguntas integradas, 10 por partida, 4 opciones, 15 s por pregunta, revelado de 4 s, puntaje por acierto y **preguntas personalizadas** del anfitrión (hasta 10).
 - **Memoria** · 2 a 4 jugadores. Tablero 4×4, parejas ocultas en el servidor, turnos, resolución de fallos y puntaje por parejas.
-- **Damas** · 2 jugadores. Tablero 8×8, capturas obligatorias, cadenas de captura, coronación de reinas, victoria por bloqueo y tablas tras 80 jugadas sin captura.
+- **Damas** · 2 jugadores. Tablero 8×8, capturas obligatorias, cadenas de captura, coronación de reinas voladoras (se deslizan y capturan a distancia, aterrizando en cualquier casilla vacía posterior), victoria por bloqueo y tablas tras 80 jugadas sin captura.
+- **Ajedrez** · 2 jugadores o contra IA. Reglas completas de movimiento, jaque y mate, enroque, captura al paso, promoción, ahogado, repetición, regla de 50 jugadas y material insuficiente; también admite torneo.
+- **Buscaminas** · 1 a 8 jugadores. Se puede jugar en solitario o competir con progreso privado. Tres dificultades: Fácil (9×9, 10 minas), Normal (16×16, 40) y Difícil (30×16, 99). Gana quien despeje las casillas seguras; en competitivo, pisar una mina elimina.
 - **Adivina quién** · 2 jugadores. 24 personajes y un **chat de preguntas de Sí o No**: cada jugador escribe su pregunta, el rival la responde manualmente, ambos descartan personajes en su tablero y pueden acusar (fallar cede el turno). Incluye 33 ideas de pregunta, secreto revelado al final y modo contra la IA donde ella responde y pregunta.
 - **Dibuja y adivina** · 2 a 8 jugadores. Rondas por turnos con elección de palabra, lienzo vectorial sincronizado por polling (colores, grosores, borrador y deshacer), respuestas escritas, puntaje 100/50 y revelado.
 - **Palabras encadenadas** · 2 a 6 jugadores. Cadena por la última letra, diccionario integrado de 438 palabras, ideas clicables, 3 vidas por jugador, 25 s por turno, puntaje por longitud y eliminación.
@@ -73,33 +75,35 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 | Teléfono descompuesto | ✓ | — | — | — |
 | ¿Quién soy? | ✓ | ✓ | — | ✓ |
 | Bingo familiar | ✓ | — | — | — |
+| Ajedrez | ✓ | — | ✓ | — |
+| Buscaminas | ✓ | — | — | — |
 
 - El lobby solo ofrece los modos compatibles con el juego de la sala. En torneo la sala admite hasta 8 participantes aunque el juego base sea de 2; en liga se valida que todos los juegos de la playlist permitan la cantidad de jugadores activa.
 
 ### Etapa 6 · Jugar solo contra la IA, dificultad y cambio de juego
 - **Jugar solo contra la IA**: al crear una sala se puede marcar “Jugar solo contra la IA” en los juegos compatibles; también se puede agregar o quitar la IA desde el lobby. La sala queda con el anfitrión y un jugador “IA” y se puede empezar sin esperar a nadie. La IA responde automáticamente en su turno (las acciones humanas y el sondeo disparan su jugada).
-- **Niveles de dificultad** (rebalanceados en la etapa 9): **Fácil** es muy relajada y comete errores a menudo; **Normal** es intermedia y a veces se distrae; **Difícil** es exigente pero ya no es invencible (falla ocasionalmente y algunas jugadas son imperfectas). El porcentaje de descuido se centraliza en `BotDifficulty::blunderPercent` (65 % / 42 % / 18 %) y cada motor ajusta además su táctica: Tres en raya, Cuatro en línea, Damas, Memoria, Adivina quién, Palabras, Ahorcado, Piedra, papel o tijera y Trivia. La dificultad se guarda en `rooms.settings.bot_difficulty` y se muestra en el lobby y en los resultados.
+- **Niveles de dificultad** (rebalanceados en la etapa 9): **Fácil** es muy relajada y comete errores a menudo; **Normal** es intermedia y a veces se distrae; **Difícil** es exigente pero ya no es invencible (falla ocasionalmente y algunas jugadas son imperfectas). El porcentaje de descuido se centraliza en `BotDifficulty::blunderPercent` (65 % / 42 % / 18 %) y cada motor ajusta además su táctica: Tres en raya, Cuatro en línea, Damas, Ajedrez, Memoria, Adivina quién, Palabras, Ahorcado, Piedra, papel o tijera y Trivia. La dificultad se guarda en `rooms.settings.bot_difficulty` y se muestra en el lobby y en los resultados.
 - **Turnos encadenados**: si la IA conserva el turno tras una acción, el servidor encadena sus jugadas en la misma petición en Ahorcado y Damas. En Memoria revela una carta por sondeo, con una pausa antes de la siguiente para que se vea el giro en el tablero. En Adivina quién responde la pregunta del humano y devuelve la decisión en la misma petición; cuando la IA pregunta, espera la respuesta manual de la persona.
-- **Juegos con IA**: Tres en raya, Cuatro en línea, Damas, Piedra, papel o tijera, Memoria, Adivina quién, Palabras encadenadas, Ahorcado y Trivia familiar. El resto de juegos (Dibuja y adivina, Charadas, Teléfono descompuesto, ¿Quién soy? y Bingo familiar) no muestran la opción de IA.
+- **Juegos con IA**: Tres en raya, Cuatro en línea, Damas, Ajedrez, Piedra, papel o tijera, Memoria, Adivina quién, Palabras encadenadas, Ahorcado y Trivia familiar. Buscaminas y el resto de los juegos sin rival IA no muestran esa opción.
 - La IA solo está disponible en modo individual; el lobby lo indica y bloquea otros modos mientras esté presente. El anfitrión puede quitarla en cualquier momento desde la sala de espera.
 - **Cambiar de juego sin perder la sala**: desde el lobby, desde el menú de opciones o desde la pantalla de resultados terminada, el anfitrión puede elegir otro juego. Se conservan todos los jugadores activos (y la IA y su dificultad si aplica), pero solo se habilitan los juegos compatibles con la cantidad actual de participantes: por ejemplo, con 4 jugadores se ofrecen Memoria, Trivia, Dibuja y adivina, Piedra, papel o tijera, Palabras, Ahorcado, ¿Quién soy?, Charadas o Teléfono descompuesto, y se bloquean los duelos de 2. El modal muestra primero los juegos compatibles y agrupa los no disponibles con el motivo. Al cambiar se vuelve a la sala de espera con modo individual y equipos limpios.
 
 ### Etapa 7 · Más diseño y jugabilidad
-- **Cómo jugar**: botón “Cómo jugar” en la barra superior de la sala (para todos, también en móvil con icono `?`) que abre un modal con el objetivo, los pasos, los controles, la puntuación y un consejo para cada uno de los 14 juegos.
+- **Cómo jugar**: botón “Cómo jugar” en la barra superior de la sala (para todos, también en móvil con icono `?`) que abre un modal con el objetivo, los pasos, los controles, la puntuación y un consejo para cada juego.
 - **Atajos de teclado con pistas visuales**: Tres en raya (teclas 1–9), Cuatro en línea (1–7 para soltar en cada columna), Piedra, papel o tijera (1–3), Trivia familiar (A–D o 1–4) y Ahorcado (letras del teclado físico, incluida Ñ). Las teclas se muestran como pequeñas teclas visuales en escritorio, con `aria-keyshortcuts`, y se ignoran cuando escribes en un campo o hay un diálogo abierto.
 - **Avisos de turno**: sonido de inicio al comenzar la partida y sonido suave cuando vuelve a tocarte; el título de la pestaña indica “¡Tu turno!”, “En partida”, “Resultados” o “Sala de espera” y se restaura al salir.
 - **Catálogo más útil**: filtro “Con IA” con contador (combinable con las categorías), botón “Sorpréndeme” que elige un juego al azar y abre la creación de sala, y estado vacío con botón para quitar filtros.
 - **Ambiente y jerarquía visual**: fondo suave con los colores del juego activo, cabecera de partida con el icono del juego, y ajustes de jugabilidad como deseleccionar fichas en Damas tocándolas de nuevo o pulsando una casilla vacía, y resaltado del último movimiento en Tres en raya.
 
 ### Etapa 8 · Rediseño oscuro y Bingo familiar
-- **Nueva identidad visual**: fondo `#11131D`, superficies `#1D2232`, violeta principal `#8B5CF6`, cian `#22D3EE` y ámbar `#F59E0B`, con tipografía Fredoka + Nunito, foco visible, `prefers-reduced-motion` y adaptación móvil. Se conservan los nombres de tokens Tailwind para no romper los 14 juegos, pero se redefinieron a la paleta oscura; las portadas ilustradas (`.game-art`) mantienen su paleta clara original.
+- **Nueva identidad visual**: fondo `#11131D`, superficies `#1D2232`, violeta principal `#8B5CF6`, cian `#22D3EE` y ámbar `#F59E0B`, con tipografía Fredoka + Nunito, foco visible, `prefers-reduced-motion` y adaptación móvil. Se conservan los nombres de tokens Tailwind para no romper los juegos, pero se redefinieron a la paleta oscura; las portadas ilustradas (`.game-art`) mantienen su paleta clara original.
 - **Home renovada**: cabecera con navegación, perfil local (apodo + avatar guardados solo en el dispositivo), hero “¿A qué vamos a jugar hoy?”, catálogo con seis categorías (**Familiares**, **Trivia y conocimiento**, **Palabras**, **Estrategia**, **Competitivos**, **Fiesta y reuniones**), filtro “Con IA”, sección **Tus juegos recientes** con datos reales de `localStorage` y actividad solo cuando existe; sin estadísticas ficticias.
 - **Bingo familiar** · 2 a 8 jugadores, modo individual, sin apuestas ni premios:
   - Cartones 5×5 únicos generados y validados en el servidor (B 1-15, I 16-30, N 31-45, G 46-60, O 61-75, centro LIBRE). Cada jugador ve solo su cartón.
   - El anfitrión canta números (1-75 sin repetir) manualmente o con sorteo automático cada 4 s; puede pausar/reanudar y reiniciar la partida con confirmación desde el menú de sala.
   - Cada jugador marca o desmarca solo números ya sorteados; el servidor rechaza marcas inválidas y valida el patrón ganador contra los números cantados, sin confiar en las marcas del cliente.
   - **Ayuda visual opcional** (`rooms.settings.bingo_highlight_called`, desactivada por defecto): el tablero del 1 al 75 no ilumina los números cantados ni el cartón señala cuáles están disponibles, para que cada persona siga el sorteo con atención. Solo el anfitrión puede activarla o desactivarla, en el lobby o durante la partida; al activarla se iluminan los números cantados como ayuda (el Modo TV siempre muestra el tablero completo para compartir).
-  - Modalidades configurables en el lobby (mínimo una): línea horizontal, línea vertical, diagonal, cuatro esquinas y cartón lleno. Se juega una ronda por modalidad en orden canónico, con el mismo cartón; al ganar una ronda intermedia el anfitrión avanza a la siguiente y al final se generan resultados y revancha.
+  - Patrones configurables en el lobby (mínimo uno): **Línea** (cualquier fila, columna o diagonal en una sola ronda), X, L, T, cuatro esquinas (4 casillas) o cartón lleno. Cuatro esquinas es un patrón ganador independiente: no equivale a X ni a cartón lleno. Se juega una ronda por patrón, con el mismo cartón.
   - **Modo TV**: ruta pública `/tv/CODIGO` y endpoint `GET /api/rooms/{code}/tv` con solo datos públicos (último número, historial, tablero 1-75, jugadores y ganadores de ronda, nunca cartones), pensada para abrirse en otra pantalla o pestaña y entrar en pantalla completa.
   - Persistencia sin tablas nuevas: estado de partida en `game_sessions.state` (JSON), jugadas en `game_moves`, resultados en `game_results` y modalidades en `rooms.settings.bingo_modalities`. Solo se añade la fila `bingo-familiar` al catálogo y se actualizan categorías.
   - Validación en servidor: pertenencia a sala, solo el anfitrión sortea/pausa/avanza, números sin duplicados, marcado solo de números sorteados, BINGO comprobado por patrón, ganador único por ronda ante peticiones concurrentes y reasignación de anfitrión si sale durante la partida.
@@ -110,6 +114,11 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - **Memoria en vivo**: la IA voltea una carta por sondeo, con una pausa breve antes de la segunda; se ve en el tablero cómo va buscando la pareja. Las cartas ahora tienen ilustraciones vectoriales propias de los ocho animales y una marca “IA” sobre las que está volteando. Sin panel de “Últimas jugadas” ni historial que quite espacio.
 - **Resultados con contexto visual**: el panel de resultados incluye un resumen de la jugada final para Tres en raya, Cuatro en línea, Damas, Memoria, Adivina quién y Palabras encadenadas (tablero final, línea ganadora resaltada, parejas descubiertas, personajes o cadena), sin tener que cerrar los resultados.
 - **Gráficos dentro de los juegos**: portadas SVG propias y más visibles en la cabecera de cada partida, símbolos X/O ilustrados con volumen, piezas pulidas de Piedra-papel-tijera y personajes dibujados para Memoria; Damas, Cuatro en línea, Bingo, Ahorcado, Trivia, dibujo y juegos de personajes mantienen tableros e ilustraciones propias. Todo el arte es local (sin hotlinks ni dependencias externas).
+
+### Etapa 10 · Ajedrez, Buscaminas y Bingo por patrones
+- **Ajedrez**: juego 1v1 completo contra otra persona o la IA (tres niveles), con promoción seleccionable, enroque, captura al paso, jaque mate y tablas.
+- **Buscaminas**: juego individual o competitivo, campo de dificultad configurable y casillas reveladas/banderas privadas para cada jugador; minas ocultas hasta terminar la partida.
+- **Bingo**: una modalidad «Línea» incluye todas las orientaciones; se agregan X, L y T, y cuatro esquinas gana por sí solo con cuatro casillas.
 
 ---
 
@@ -140,7 +149,7 @@ game-hub/
 │   ├── src/
 │   │   ├── pages/            HomePage, JoinPage, RoomPage
 │   │   ├── components/       UI, sala, resultados, reacciones, modales, GameHelpModal, Kbd
-│   │   ├── games/            14 módulos de juego (incluye bingo/) + componentes de sala por equipos/torneo/liga
+│   │   ├── games/            16 módulos de juego (incluye bingo/) + componentes de sala por equipos/torneo/liga
 │   │   ├── hooks/            useRoomState (polling), useCountdown, useGameKeys
 │   │   ├── contexts/         SoundContext, ToastContext
 │   │   ├── lib/              api, avatares, temas, sonido, perfiles, recientes, bingo, dificultad de IA, gameHelp
@@ -151,12 +160,12 @@ game-hub/
 │   ├── src/
 │   │   ├── Controllers/      Catálogo y salas
 │   │   ├── Services/         GuestService, RoomService, GameService (modos, IA y avance automático)
-│   │   ├── Games/            14 motores (incluye BingoEngine) + GameEngine, AbstractGame, GameModes, BotDifficulty y registro
+│   │   ├── Games/            16 motores (incluye BingoEngine) + GameEngine, AbstractGame, GameModes, BotDifficulty y registro
 │   │   ├── Http/             Request, Router, Response
 │   │   └── Support/          Validator, RateLimiter, Constants, Dates
 │   ├── config/               config.example.php (local: config.local.php, ignorado)
-│   ├── database/schema.sql   Esquema + catálogo de 14 juegos
-│   ├── database/migrations/  Migraciones para bases existentes (modos y Bingo/categorías)
+│   ├── database/schema.sql   Esquema + catálogo de 16 juegos
+│   ├── database/migrations/  Migraciones para bases existentes (modos, Bingo/categorías y juegos de tablero)
 │   └── bin/setup-database.php
 ├── hostinger/
 │   ├── README.md             Instrucciones de la carpeta de despliegue
@@ -198,9 +207,9 @@ game-hub/
    ```bash
    php backend/bin/setup-database.php
    ```
-   El script crea la base si no existe e importa `backend/database/schema.sql` (14 juegos disponibles).  
+   El script crea la base si no existe e importa `backend/database/schema.sql` (16 juegos disponibles).
    Alternativa: crea la base desde tu gestor MySQL e importa `backend/database/schema.sql` (por ejemplo con phpMyAdmin).
-   Si actualizas una base existente de una versión anterior, aplica `backend/database/migrations/20261224_modes.sql` (columnas de modos) y `backend/database/migrations/20261227_bingo_categorias.sql` (fila de Bingo familiar y nuevas categorías del catálogo). No hacen falta tablas nuevas para Bingo.
+   Si actualizas una base existente de una versión anterior, aplica las migraciones necesarias en orden: `20261224_modes.sql`, `20261227_bingo_categorias.sql`, `20261228_ajedrez_buscaminas.sql` y `20261229_buscaminas_solo_dificultad.sql`. Los estados de Ajedrez, Buscaminas y Bingo se guardan en `game_sessions.state`; no se añaden tablas.
 
 4. Arranca API y frontend juntos:
    ```bash

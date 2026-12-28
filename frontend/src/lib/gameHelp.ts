@@ -34,12 +34,38 @@ export const GAME_HELP: Record<string, GameHelp> = {
     steps: [
       'Las fichas avanzan en diagonal hacia delante, una casilla por turno.',
       'Si puedes capturar, estás obligado a comer; si puedes seguir comiendo con la misma ficha, continúas.',
-      'Al llegar a la última fila, la ficha se corona y se mueve como reina en las cuatro diagonales.',
+      'Al llegar a la última fila, se corona: la reina se desliza por cualquier cantidad de casillas en diagonal y captura a distancia.',
       'Si pasan 80 jugadas sin capturas, la partida es tablas.',
     ],
     controls: 'Toca una ficha resaltada y luego una casilla de destino. Toca otra vez la ficha para deseleccionarla.',
     points: 'Victoria: 1 punto. Tablas: 0 puntos.',
     tip: 'Las capturas son obligatorias: a veces conviene no dejar una ficha expuesta.',
+  },
+  ajedrez: {
+    objective: 'Da jaque mate al rey rival o consigue tablas según las reglas del ajedrez.',
+    steps: [
+      'Las blancas empiezan. Toca una pieza y después una casilla resaltada para moverla.',
+      'Cada pieza tiene su movimiento: peones avanzan, caballos saltan, y alfiles, torres y reina se deslizan.',
+      'No puedes dejar a tu rey en jaque. Enroque y captura al paso están disponibles cuando cumplen sus reglas.',
+      'Al llegar al extremo opuesto con un peón, elige reina, torre, alfil o caballo.',
+    ],
+    controls: 'Toca una pieza propia y su destino resaltado. En la promoción, elige la pieza que quieras.',
+    points: 'Jaque mate: 1 punto. Ahogado, repetición, regla de 50 jugadas o material insuficiente: tablas.',
+    tip: 'Desarrolla tus piezas y mantén protegido a tu rey; puedes jugar contra otra persona o contra la IA.',
+  },
+  buscaminas: {
+    objective: 'Despeja todas las casillas seguras sin pisar una mina, en solitario o antes que tus rivales.',
+    steps: [
+      'Elige una dificultad: Fácil (9×9, 10 minas), Normal (16×16, 40 minas) o Difícil (30×16, 99 minas).',
+      'Puedes iniciar la partida tú solo o invitar a otras personas para competir en el mismo campo.',
+      'En modo competitivo, cada persona tiene sus propias casillas reveladas y banderas.',
+      'Revela una casilla para ver cuántas minas hay en sus ocho vecinas; las zonas vacías se abren en grupo.',
+      'Marca con bandera las casillas que sospechas que esconden minas; tienes una bandera por mina.',
+      'Despeja todas las casillas seguras para ganar. En una carrera, pisar una mina te elimina; en solitario termina la partida.',
+    ],
+    controls: 'Toca una casilla para revelarla. Activa «Poner bandera» o usa clic derecho para marcar/desmarcar una casilla oculta.',
+    points: 'Despejar el campo: 1 punto. Si pierdes en solitario, el resultado es derrota.',
+    tip: 'Una bandera no demuestra que haya una mina: usa los números de las casillas ya reveladas.',
   },
   'piedra-papel-tijera': {
     objective: 'Suma más puntos que nadie durante 5 rondas.',
@@ -147,15 +173,15 @@ export const GAME_HELP: Record<string, GameHelp> = {
     tip: 'Describe lo esencial de la frase o del dibujo sin complicarte.',
   },
   'bingo-familiar': {
-    objective: 'Completa la modalidad de la ronda en tu cartón y canta ¡BINGO! antes que nadie.',
+    objective: 'Completa el patrón de la ronda en tu cartón y canta ¡BINGO! antes que nadie.',
     steps: [
       'El anfitrión canta números del 1 al 75 (uno a uno o con sorteo automático) y puede pausar la partida.',
       'Cada jugador tiene su propio cartón 5×5 con la casilla central LIBRE. Escucha el número cantado, búscalo en tu cartón y márcalo.',
-      'Cuando completes la modalidad de la ronda (línea, diagonal, esquinas o cartón lleno), pulsa ¡BINGO! para que el servidor lo valide.',
+      'Cuando completes la línea, X, L, T, cuatro esquinas o cartón lleno elegido para la ronda, pulsa ¡BINGO! para que el servidor lo valide.',
       'El anfitrión puede pasar a la siguiente modalidad o finalizar. Gana quien más rondas consiga.',
     ],
     controls: 'Toca los números de tu cartón para marcarlos. El anfitrión usa «Sacar siguiente número», el sorteo automático y la pausa. El botón «Ayuda» (solo anfitrión) resalta opcionalmente los números cantados en el tablero y el cartón; por defecto está desactivada. «Modo TV» abre la pantalla grande.',
-    points: 'Cada ronda ganada suma 1 punto. Se juega una ronda por cada modalidad seleccionada, en orden.',
+    points: 'Cada ronda ganada suma 1 punto. Cuatro esquinas cuenta como patrón independiente; no equivale a X ni a cartón lleno.',
     tip: 'Presta atención al último número cantado y búscalo en tu cartón. La ayuda visual está desactivada por defecto para mantener el reto; es un juego recreativo, sin apuestas ni premios.',
   },
   'quien-soy': {

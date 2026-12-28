@@ -8,6 +8,7 @@ import { getGameTheme } from '../lib/games';
 import { GameArt } from '../components/GameArt';
 import { botDifficultyLabel } from '../lib/bot';
 import type { BingoModalityId } from '../lib/bingo';
+import type { MinesweeperDifficulty } from '../lib/minesweeper';
 import { useRoomState } from '../hooks/useRoomState';
 import { useToast } from '../contexts/ToastContext';
 import { useSound } from '../contexts/SoundContext';
@@ -282,6 +283,13 @@ function RoomSession({ code }: { code: string }) {
     [code, runMutation],
   );
 
+  const handleUpdateMinesweeperDifficulty = useCallback(
+    async (difficulty: MinesweeperDifficulty) => {
+      await runMutation('settings', () => api.updateSettings(code, { minesweeper_difficulty: difficulty }));
+    },
+    [code, runMutation],
+  );
+
   const handleLeagueNext = useCallback(async () => {
     await runMutation('league-next', () => api.leagueNext(code));
   }, [code, runMutation]);
@@ -548,6 +556,7 @@ function RoomSession({ code }: { code: string }) {
             onUpdateCategory={(category) => void handleUpdateCategory(category)}
             onUpdateBingoModalities={(modalities) => void handleUpdateBingoModalities(modalities)}
             onUpdateBingoHelp={(enabled) => void handleUpdateBingoHelp(enabled)}
+            onUpdateMinesweeperDifficulty={(difficulty) => void handleUpdateMinesweeperDifficulty(difficulty)}
             onToggleBot={(enabled) => void handleToggleBot(enabled)}
             onSetBotDifficulty={(difficulty) => void handleSetBotDifficulty(difficulty)}
             onChangeGame={() => setChangeGameOpen(true)}

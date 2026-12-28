@@ -49,14 +49,14 @@ check(!BingoEngine::isValidModalitiesList([]), 'lista vacía inválida');
 check(!BingoEngine::isValidModalitiesList(['inventada']), 'modalidad inexistente inválida');
 check(
     BingoEngine::normalizeModalities(['carton_lleno', 'diagonal', 'carton_lleno'])
-        === ['diagonal', 'carton_lleno'],
-    'normaliza modalidades sin duplicados y en orden canónico'
+        === ['linea', 'carton_lleno'],
+    'normaliza modalidades antiguas a cualquier línea, sin duplicados y en orden canónico'
 );
-check(BingoEngine::normalizeModalities(null) === ['linea_horizontal'], 'modalidad por defecto: línea horizontal');
-check(count(BingoEngine::availableModalities()) === 5, 'catálogo de 5 modalidades');
+check(BingoEngine::normalizeModalities(null) === ['linea'], 'modalidad por defecto: cualquier línea');
+check(count(BingoEngine::availableModalities()) === 6, 'catálogo de 6 patrones');
 
 // Cartones
-$state = $engine->initState([11, 22], ['modalities' => ['linea_horizontal'], 'host_player_id' => 11], 1000);
+$state = $engine->initState([11, 22], ['modalities' => ['linea'], 'host_player_id' => 11], 1000);
 check($state['phase'] === 'playing' && $state['host_player_id'] === 11, 'estado inicial correcto con anfitrión');
 check(count($state['cards']) === 2 && count($state['cards'][11]) === 25, 'reparte un cartón de 25 casillas por jugador');
 check($state['cards'][11][12] === null && $state['cards'][22][12] === null, 'la casilla central es LIBRE');
@@ -165,11 +165,12 @@ expectApiError(
     'no se puede sortear más de 75 números'
 );
 
-// Validación de BINGO por modalidad
+// Validación de BINGO por patrón.
 $patternCases = [
-    'linea_horizontal' => [0, 1, 2, 3, 4],
-    'linea_vertical' => [0, 5, 10, 15, 20],
-    'diagonal' => [0, 6, 12, 18, 24],
+    'linea' => [0, 1, 2, 3, 4],
+    'x' => [0, 4, 6, 8, 12, 16, 18, 20, 24],
+    'l' => [0, 5, 10, 15, 20, 21, 22, 23, 24],
+    't' => [0, 1, 2, 3, 4, 7, 12, 17, 22],
     'esquinas' => [0, 4, 20, 24],
     'carton_lleno' => range(0, 24),
 ];
@@ -188,7 +189,38 @@ foreach ($patternCases as $modality => $indices) {
     check(($won['scores'][1] ?? 0) === 1 && count($won['rounds_history']) === 1, "registra puntaje e historial en {$modality}");
 }
 
-$failState = $engine->initState([1, 2], ['modalities' => ['linea_horizontal', 'diagonal'], 'host_player_id' => 1], 1000);
+$verticalLine = $engine->initState([1, 2], ['modalities' => ['linea'], 'host_player_id' => 1], 1000);
+$verticalCard = $verticalLine['cards'][1];
+$verticalNumbers = array_values(array_filter([$verticalCard[0], $verticalCard[5], $verticalCard[10], $verticalCard[15], $verticalCard[20]]));
+$verticalLine['drawn'] = $verticalNumbers;
+$verticalWin = $engine->handleAction($verticalLine, 1, ['type' => 'bingo'], 2000);
+check($verticalWin['phase'] === 'finished', 'cualquier línea también acepta una columna vertical');
+
+$diagonalLine = $engine->initState([1, 2], ['modalities' => ['linea'], 'host_player_id' => 1], 1000);
+$diagonalCard = $diagonalLine['cards'][1];
+$diagonalNumbers = array_values(array_filter([$diagonalCard[0], $diagonalCard[6], $diagonalCard[12], $diagonalCard[18], $diagonalCard[24]]));
+$diagonalLine['drawn'] = $diagonalNumbers;
+$diagonalWin = $engine->handleAction($diagonalLine, 1, ['type' => 'bingo'], 2000);
+check($diagonalWin['phase'] === 'finished', 'cualquier línea también acepta una diagonal');
+
+$fourCornersOnly = $engine->initState([1, 2], ['modalities' => ['x'], 'host_player_id' => 1], 1000);
+$fourCornersCard = $fourCornersOnly['cards'][1];
+$fourCornersOnly['drawn'] = array_values(array_filter([
+    $fourCornersCard[0], $fourCornersCard[4], $fourCornersCard[20], $fourCornersCard[24],
+]));
+expectApiError(
+    fn () => $engine->handleAction($fourCornersOnly, 1, ['type' => 'bingo'], 2000),
+    'INVALID_BINGO',
+    'cuatro esquinas por sí solas no completan una X',
+);
+$fourCornersOnly['modalities'] = ['carton_lleno'];
+expectApiError(
+    fn () => $engine->handleAction($fourCornersOnly, 1, ['type' => 'bingo'], 2000),
+    'INVALID_BINGO',
+    'cuatro esquinas por sí solas no completan el cartón lleno',
+);
+
+$failState = $engine->initState([1, 2], ['modalities' => ['linea', 'esquinas'], 'host_player_id' => 1], 1000);
 expectApiError(
     fn () => $engine->handleAction($failState, 1, ['type' => 'bingo'], 1000),
     'INVALID_BINGO',
@@ -209,7 +241,7 @@ expectApiError(
     'un invitado no inicia la siguiente ronda'
 );
 $card2Line = $roundDone['cards'][2];
-$lineTwo = array_values(array_filter([$card2Line[0], $card2Line[6], $card2Line[12], $card2Line[18], $card2Line[24]]));
+$lineTwo = array_values(array_filter([$card2Line[0], $card2Line[4], $card2Line[20], $card2Line[24]]));
 $roundTwo = $engine->handleAction($roundDone, 1, ['type' => 'next_round'], 2000);
 check($roundTwo['phase'] === 'playing' && $roundTwo['round_index'] === 1 && $roundTwo['drawn'] === [], 'next_round reinicia números y avanza modalidad');
 check($roundTwo['cards'] === $roundDone['cards'], 'los cartones se mantienen durante toda la partida');
@@ -224,7 +256,7 @@ check($results[0]['outcome'] === 'draw', 'empate cuando ambos tienen un bingo');
 // Sanitize y salida de jugador
 $view = $engine->sanitizeState($wonTwo, 2);
 check($view['your_card'] === $wonTwo['cards'][2] && !isset($view['cards']), 'sanitize sigue ocultando cartones ajenos al finalizar');
-$stateLeave = $engine->initState([1, 2, 3], ['modalities' => ['linea_horizontal'], 'host_player_id' => 1], 1000);
+$stateLeave = $engine->initState([1, 2, 3], ['modalities' => ['linea'], 'host_player_id' => 1], 1000);
 $left = $engine->onPlayerLeave($stateLeave, 2, 1000);
 check(count($left['player_ids']) === 2 && !isset($left['cards'][2]), 'al salir un jugador se elimina su cartón');
 $leftTwo = $engine->onPlayerLeave($left, 3, 1000);

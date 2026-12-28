@@ -141,6 +141,7 @@ await test('Catálogo: marca los juegos compatibles con la IA', async () => {
       'damas',
       'palabras',
       'ahorcado',
+      'ajedrez',
     ]),
     'juegos con supports_bot',
   );

@@ -1,7 +1,9 @@
 import {
   Brain,
+  Bomb,
   CircleDot,
   Columns3,
+  Crown,
   Drama,
   Gamepad2,
   Grid3x3,
@@ -104,6 +106,8 @@ const GAME_ICONS: Record<string, LucideIcon> = {
   pencil: Pencil,
   search: Search,
   'circle-dot': CircleDot,
+  crown: Crown,
+  bomb: Bomb,
   'spell-check': SpellCheck,
   'user-round': UserRound,
   drama: Drama,

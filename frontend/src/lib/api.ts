@@ -7,6 +7,7 @@ import type {
   RoomPreview,
   Snapshot,
 } from '../types';
+import type { MinesweeperDifficulty } from './minesweeper';
 
 const TOKEN_KEY = 'gamehub.guest_token';
 
@@ -169,7 +170,12 @@ export const api = {
 
   updateSettings(
     code: string,
-    payload: { category?: string; bingo_modalities?: string[]; bingo_highlight_called?: boolean },
+    payload: {
+      category?: string;
+      bingo_modalities?: string[];
+      bingo_highlight_called?: boolean;
+      minesweeper_difficulty?: MinesweeperDifficulty;
+    },
   ): Promise<Snapshot> {
     return request<Snapshot>(`/rooms/${encodeURIComponent(code)}/settings`, {
       method: 'POST',

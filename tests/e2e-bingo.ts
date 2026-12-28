@@ -202,7 +202,7 @@ try {
   const host = hostSession.page;
   await host.goto(BASE, { waitUntil: 'networkidle' });
   await host.getByRole('button', { name: 'Jugar Bingo familiar' }).waitFor();
-  check((await host.getByRole('button', { name: /^Jugar / }).count()) === 14, 'el catálogo debe mostrar 14 juegos');
+  check((await host.getByRole('button', { name: /^Jugar / }).count()) === 16, 'el catálogo debe mostrar 16 juegos');
   await host.screenshot({ path: `${SHOTS}/bingo-home-desktop.png` });
   check((await host.locator('#recientes').innerText()).includes('Todavía no tienes juegos recientes'), 'sin historial no se inventan recientes');
 
@@ -235,13 +235,13 @@ try {
   const hostToken = await tokenOf(host);
   await host.getByRole('heading', { name: 'Jugadores en la sala' }).waitFor();
   await host.getByRole('heading', { name: 'Modalidades de Bingo' }).waitFor();
-  check((await host.getByRole('button', { name: /^Línea horizontal/ }).getAttribute('aria-pressed')) === 'true', 'Línea horizontal activa por defecto');
-  check(await host.getByRole('button', { name: /^Línea horizontal/ }).isDisabled(), 'la última modalidad activa no se puede quitar');
+  check((await host.getByRole('button', { name: /^Cualquier línea/ }).getAttribute('aria-pressed')) === 'true', 'la línea única está activa por defecto');
+  check(await host.getByRole('button', { name: /^Cualquier línea/ }).isDisabled(), 'la última modalidad activa no se puede quitar');
   const hostHelpSwitch = host.getByRole('switch', { name: /Resaltar números cantados/ });
   check((await hostHelpSwitch.getAttribute('aria-checked')) === 'false', 'la ayuda de números cantados viene desactivada por defecto');
   check(!(await hostHelpSwitch.isDisabled()), 'el anfitrión puede activar la ayuda en el lobby');
-  await host.getByRole('button', { name: /^Línea diagonal/ }).click();
-  await host.getByRole('button', { name: /^Línea diagonal/ }).and(host.locator('[aria-pressed="true"]')).waitFor();
+  await host.getByRole('button', { name: /^Cuatro esquinas/ }).click();
+  await host.getByRole('button', { name: /^Cuatro esquinas/ }).and(host.locator('[aria-pressed="true"]')).waitFor();
   await host.getByText(/2 rondas/i).first().waitFor();
   const settingsSnap = await waitForState(
     code,
@@ -249,7 +249,7 @@ try {
     (snap) => snap.settings?.bingo_modalities?.length === 2,
     'modalidades guardadas',
   );
-  check(settingsSnap.settings.bingo_modalities.join(',') === 'linea_horizontal,diagonal', 'orden canónico de modalidades');
+  check(settingsSnap.settings.bingo_modalities.join(',') === 'linea,esquinas', 'orden canónico de modalidades');
   await host.screenshot({ path: `${SHOTS}/bingo-lobby-host.png`, fullPage: true });
 
   console.log('\n== Ingreso móvil con enlace ==');
@@ -412,26 +412,26 @@ try {
   check(roundDone.session.state.round_winners.join(',') === String(guestId), 'Luis gana la ronda 1');
   check(roundDone.session.state.scores[String(guestId)] === 1, 'Luis suma un bingo');
   await host.getByRole('heading', { name: '¡Ronda completada!' }).waitFor({ timeout: 9000 });
-  await host.getByRole('button', { name: /Siguiente ronda: Línea diagonal/ }).waitFor();
+  await host.getByRole('button', { name: /Siguiente ronda: Cuatro esquinas/ }).waitFor();
   await guest.getByRole('heading', { name: '¡Ronda completada!' }).waitFor({ timeout: 9000 });
   await host.waitForTimeout(450);
   await host.screenshot({ path: `${SHOTS}/bingo-host-round-done.png`, fullPage: true });
   await guest.screenshot({ path: `${SHOTS}/bingo-guest-round-done-mobile.png`, fullPage: true });
   await tv.waitForFunction(() => document.body.innerText.includes('¡BINGO de Luis!'), null, { timeout: 9000 });
 
-  console.log('\n== Ronda 2: diagonal y fin de partida ==');
-  await host.getByRole('button', { name: /Siguiente ronda: Línea diagonal/ }).click();
+  console.log('\n== Ronda 2: cuatro esquinas y fin de partida ==');
+  await host.getByRole('button', { name: /Siguiente ronda: Cuatro esquinas/ }).click();
   await host.getByText('Ronda 2 de 2').waitFor({ timeout: 9000 });
   await guest.getByText('Ronda 2 de 2').waitFor({ timeout: 9000 });
   const guestSnap2 = await waitForState(code, guestToken, (s) => s.session.state.round_index === 1, 'ronda 2');
   check(guestSnap2.session.state.drawn.length === 0, 'números reiniciados en la ronda 2');
   check(JSON.stringify(guestSnap2.session.state.your_card) === JSON.stringify(card), 'el cartón se conserva entre rondas');
-  const diagonalIndices = [0, 6, 12, 18, 24];
-  const diagonalNumbers = diagonalIndices
+  const cornerIndices = [0, 4, 20, 24];
+  const cornerNumbers = cornerIndices
     .map((i) => card[i])
     .filter((v): v is number => typeof v === 'number');
-  await drawUntil(code, hostToken, guestToken, diagonalNumbers, 'diagonal');
-  await markIndices(guest, card, diagonalIndices);
+  await drawUntil(code, hostToken, guestToken, cornerNumbers, 'cuatro esquinas');
+  await markIndices(guest, card, cornerIndices);
   await guest.getByRole('button', { name: '¡BINGO!' }).click();
   const finished = await waitForState(code, guestToken, (s) => s.session.state.phase === 'finished', 'partida terminada');
   check(finished.session.state.rounds_history.length === 2, 'historial de 2 rondas');

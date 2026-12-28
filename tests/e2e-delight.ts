@@ -101,14 +101,14 @@ try {
     const host = (await newPage('home-delight')).page;
     await host.goto(BASE, { waitUntil: 'networkidle' });
     await host.getByRole('button', { name: 'Jugar Tres en raya' }).waitFor();
-    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 14, 'el catálogo debe mostrar 14 juegos');
+    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 16, 'el catálogo debe mostrar 16 juegos');
     await host.getByRole('button', { name: /^Con IA/ }).click();
-    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 9, 'el filtro Con IA debe mostrar 9 juegos');
+    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 10, 'el filtro Con IA debe mostrar 10 juegos');
     check((await host.getByRole('button', { name: 'Jugar Charadas' }).count()) === 0, 'Charadas no debe aparecer en Con IA');
     check((await host.getByRole('button', { name: 'Jugar Bingo familiar' }).count()) === 0, 'Bingo no debe aparecer en Con IA');
     await host.screenshot({ path: `${SHOTS}/delight-home-ia-filter.png` });
     await host.getByRole('button', { name: /^Con IA/ }).click();
-    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 14, 'quitar el filtro devuelve los 14 juegos');
+    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 16, 'quitar el filtro devuelve los 16 juegos');
     await host.getByRole('button', { name: 'Sorpréndeme' }).click();
     const dialog = host.getByRole('dialog');
     await dialog.getByRole('heading', { name: 'Prepara tu sala' }).waitFor({ timeout: 6000 });
@@ -120,7 +120,7 @@ try {
     await mobile.goto(BASE, { waitUntil: 'networkidle' });
     await mobile.getByRole('button', { name: 'Jugar Tres en raya' }).waitFor();
     await mobile.getByRole('button', { name: /^Con IA/ }).click();
-    check((await mobile.getByRole('button', { name: /^Jugar / }).count()) === 9, 'filtro Con IA en móvil');
+    check((await mobile.getByRole('button', { name: /^Jugar / }).count()) === 10, 'filtro Con IA en móvil');
     const overflow = await mobile.evaluate(() => document.body.scrollWidth > window.innerWidth);
     check(!overflow, 'el catálogo móvil con filtro Con IA no debe tener scroll horizontal');
     await mobile.screenshot({ path: `${SHOTS}/delight-home-ia-filter-mobile.png` });

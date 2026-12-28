@@ -155,7 +155,7 @@ console.log(`\nGame Hub · Pruebas de Bingo familiar contra ${API}\n`);
 // ---------------------------------------------------------------------------
 await test('Catálogo: Bingo disponible y nuevas categorías', async () => {
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 14, '14 juegos en el catálogo');
+  eq(games.length, 16, '16 juegos en el catálogo');
   eq(games.every((g) => g.status === 'available'), true, 'todos disponibles');
   const bingo = games.find((g) => g.slug === 'bingo-familiar');
   assert(bingo, 'Bingo familiar existe en el catálogo');
@@ -169,14 +169,14 @@ await test('Catálogo: Bingo disponible y nuevas categorías', async () => {
     assert(cats.has(expected), `categoría ${expected} presente`);
   }
   const ia = games.filter((g) => g.supports_bot === true);
-  eq(ia.length, 9, '9 juegos con IA siguen disponibles');
+  eq(ia.length, 10, '10 juegos con IA siguen disponibles');
 });
 
 // ---------------------------------------------------------------------------
 await test('Lobby Bingo: modalidades configurables solo por el anfitrión', async () => {
   const { code, host, snapshot } = await createRoom('bingo-familiar', 'BingoHost', 'zorro');
   eq(snapshot.room.game.slug, 'bingo-familiar', 'sala de Bingo creada');
-  eq(snapshot.settings.bingo_modalities.join(','), 'linea_horizontal', 'modalidad por defecto');
+  eq(snapshot.settings.bingo_modalities.join(','), 'linea', 'modalidad por defecto');
   eq(snapshot.settings.bingo_highlight_called, false, 'ayuda de números cantados desactivada por defecto');
   eq(snapshot.mode.type, 'individual', 'modo individual');
   eq(snapshot.mode.supported_modes.join(','), 'individual', 'solo modo individual');
@@ -212,7 +212,7 @@ await test('Lobby Bingo: modalidades configurables solo por el anfitrión', asyn
     }),
     'configurar modalidades',
   );
-  eq(snap.settings.bingo_modalities.join(','), 'linea_horizontal,esquinas', 'normaliza orden canónico');
+  eq(snap.settings.bingo_modalities.join(','), 'linea,esquinas', 'normaliza orden canónico');
   eq(snap.settings.bingo_highlight_called, false, 'cambiar modalidades no activa la ayuda');
   expectError(
     await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: 'si' } }),
@@ -225,10 +225,10 @@ await test('Lobby Bingo: modalidades configurables solo por el anfitrión', asyn
     'activar ayuda en lobby',
   );
   eq(snap.settings.bingo_highlight_called, true, 'el anfitrión activa la ayuda');
-  eq(snap.settings.bingo_modalities.join(','), 'linea_horizontal,esquinas', 'activar ayuda conserva modalidades');
+  eq(snap.settings.bingo_modalities.join(','), 'linea,esquinas', 'activar ayuda conserva modalidades');
   snap = await state(code, guest.token);
   eq(snap.settings.bingo_highlight_called, true, 'el invitado ve la ayuda activada');
-  eq(snap.settings.bingo_modalities.join(','), 'linea_horizontal,esquinas', 'el invitado ve la configuración');
+  eq(snap.settings.bingo_modalities.join(','), 'linea,esquinas', 'el invitado ve la configuración');
   snap = expectOk(
     await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: false } }),
     'desactivar ayuda en lobby',
@@ -255,7 +255,7 @@ await test('Partida Bingo: cartones, marcado, modalidades, ganadores y TV', asyn
   expectOk(
     await api('POST', `/rooms/${code}/settings`, {
       token: host.token,
-      body: { bingo_modalities: ['linea_horizontal', 'esquinas'] },
+      body: { bingo_modalities: ['linea', 'esquinas'] },
     }),
     'modalidades',
   );
@@ -270,7 +270,7 @@ await test('Partida Bingo: cartones, marcado, modalidades, ganadores y TV', asyn
   );
   eq(snap.room.status, 'playing', 'la partida continúa tras activar la ayuda');
   eq(snap.settings.bingo_highlight_called, true, 'ayuda activada durante la partida');
-  eq(snap.session.state.modalities.join(','), 'linea_horizontal,esquinas', 'la sesión conserva sus modalidades');
+  eq(snap.session.state.modalities.join(','), 'linea,esquinas', 'la sesión conserva sus modalidades');
   snap = expectOk(
     await api('POST', `/rooms/${code}/settings`, { token: host.token, body: { bingo_highlight_called: false } }),
     'desactivar ayuda en partida',
@@ -282,7 +282,7 @@ await test('Partida Bingo: cartones, marcado, modalidades, ganadores y TV', asyn
     'ACTION_NOT_ALLOWED',
     'no se cambian modalidades con la partida iniciada',
   );
-  eq(snap.session.state.modalities.join(','), 'linea_horizontal,esquinas', 'modalidades de la sesión');
+  eq(snap.session.state.modalities.join(','), 'linea,esquinas', 'modalidades de la sesión');
   eq(snap.session.state.total_rounds, 2, 'dos rondas');
   const hostCard: Array<number | null> = snap.session.state.your_card;
   assert(Array.isArray(hostCard) && hostCard.length === 25, 'cartón del anfitrión');
@@ -394,7 +394,7 @@ await test('Partida Bingo: cartones, marcado, modalidades, ganadores y TV', asyn
   const replay = expectOk(await api('POST', `/rooms/${code}/rematch`, { token: host.token }), 'revancha Bingo');
   eq(replay.room.status, 'playing', 'revancha iniciada');
   assert(replay.session.state.drawn.length === 0, 'revancha parte de cero');
-  eq(replay.session.state.modalities.join(','), 'linea_horizontal,esquinas', 'revancha conserva modalidades');
+  eq(replay.session.state.modalities.join(','), 'linea,esquinas', 'revancha conserva modalidades');
   await api('POST', `/rooms/${code}/close`, { token: host.token });
   assert(hostId > 0, 'anfitrión válido');
 });
@@ -441,7 +441,7 @@ await test('Reiniciar partida: solo anfitrión, conserva modalidades y reinicia 
   expectOk(
     await api('POST', `/rooms/${code}/settings`, {
       token: host.token,
-      body: { bingo_modalities: ['esquinas', 'linea_horizontal'] },
+      body: { bingo_modalities: ['esquinas', 'linea'] },
     }),
     'modalidades antes de reiniciar',
   );
@@ -459,7 +459,7 @@ await test('Reiniciar partida: solo anfitrión, conserva modalidades y reinicia 
   eq(restarted.session.state.paused, false, 'sin pausa');
   eq(restarted.session.state.auto_draw, false, 'sin sorteo automático');
   eq(restarted.session.state.scores[String(host.id)], 0, 'puntajes en cero');
-  eq(restarted.session.state.modalities.join(','), 'linea_horizontal,esquinas', 'conserva modalidades configuradas');
+  eq(restarted.session.state.modalities.join(','), 'linea,esquinas', 'conserva modalidades configuradas');
   assert(Array.isArray(restarted.session.state.your_card), 'nuevo cartón repartido');
   assert(JSON.stringify(restarted.session.state.your_card) !== JSON.stringify(firstCard), 'el cartón se regenera');
   const tv = expectOk(await api('GET', `/rooms/${code}/tv`), 'tv tras reiniciar');

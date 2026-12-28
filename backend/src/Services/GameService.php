@@ -13,6 +13,7 @@ use GameHub\Games\GameEngine;
 use GameHub\Games\GameModes;
 use GameHub\Games\GameRegistry;
 use GameHub\Games\MemoryEngine;
+use GameHub\Games\MinesweeperEngine;
 use GameHub\Games\TriviaEngine;
 use GameHub\Games\WhoAmIEngine;
 use GameHub\Support\Constants;
@@ -71,6 +72,12 @@ final class GameService
         if ($engine->slug() === 'bingo-familiar') {
             $settings = $this->decodeJsonArray($room['settings'] ?? null);
             $options['modalities'] = BingoEngine::normalizeModalities($settings['bingo_modalities'] ?? null);
+        }
+        if ($engine->slug() === 'buscaminas') {
+            $settings = $this->decodeJsonArray($room['settings'] ?? null);
+            $options['difficulty'] = MinesweeperEngine::normalizeDifficulty(
+                $settings['minesweeper_difficulty'] ?? null
+            );
         }
         if ($engine->slug() === 'trivia-familiar') {
             if ($customQuestionRows === []) {

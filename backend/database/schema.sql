@@ -186,7 +186,9 @@ INSERT INTO games (slug, name, description, category, min_players, max_players, 
   ('charadas', 'Charadas', 'Actúa sin hablar y adivina las palabras antes de que acabe el tiempo.', 'Fiesta y reuniones', 2, 8, 'available', 'drama', 'sun', 11),
   ('telefono-descompuesto', 'Teléfono descompuesto', 'Una frase se vuelve dibujo y el dibujo otra frase. ¿Qué sale al final?', 'Fiesta y reuniones', 3, 8, 'available', 'phone', 'rose', 12),
   ('ahorcado', 'Ahorcado', 'Descubre la palabra letra por letra antes de quedarte sin intentos.', 'Palabras', 2, 6, 'available', 'puzzle', 'sky', 13),
-  ('bingo-familiar', 'Bingo familiar', 'Canta números, marca tu cartón y grita ¡BINGO! en familia.', 'Fiesta y reuniones', 2, 8, 'available', 'ticket', 'grape', 14)
+  ('bingo-familiar', 'Bingo familiar', 'Canta números, marca tu cartón y grita ¡BINGO! en familia.', 'Fiesta y reuniones', 2, 8, 'available', 'ticket', 'grape', 14),
+  ('ajedrez', 'Ajedrez', 'Jaque, estrategia y mate: el duelo clásico con reglas completas.', 'Estrategia', 2, 2, 'available', 'crown', 'sun', 15),
+  ('buscaminas', 'Buscaminas', 'Juega en solitario o compite limpiando el campo. Elige entre tres dificultades.', 'Estrategia', 1, 8, 'available', 'bomb', 'mint', 16)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),
   description = VALUES(description),

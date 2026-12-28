@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Circle, Sparkles, Search, X } from 'lucide-react';
+import { Bomb, Circle, Crown, Sparkles, Search, X } from 'lucide-react';
 import { getGameTheme } from '../lib/games';
 
 interface GameArtProps {
@@ -53,6 +53,8 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
         {slug === 'dibuja-y-adivina' && <DrawArt />}
         {slug === 'adivina-quien' && <GuessWhoArt />}
         {slug === 'damas' && <CheckersArt />}
+        {slug === 'ajedrez' && <ChessArt />}
+        {slug === 'buscaminas' && <MinesweeperArt />}
         {slug === 'palabras' && <WordsArt />}
         {slug === 'quien-soy' && <WhoAmIArt />}
         {slug === 'charadas' && <CharadasArt />}
@@ -62,7 +64,7 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
         {![
           'tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar',
           'dibuja-y-adivina', 'adivina-quien', 'damas', 'palabras',
-          'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado', 'bingo-familiar',
+          'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado', 'bingo-familiar', 'ajedrez', 'buscaminas',
         ].includes(slug) && (
           <Sparkles className="size-16 text-white" />
         )}
@@ -275,6 +277,59 @@ function CheckersArt() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function ChessArt() {
+  return (
+    <div className="relative">
+      <div className="rotate-[-5deg] rounded-[22px] border-4 border-[#76513A] bg-[#C49A6C] p-1.5 shadow-[0_18px_26px_-14px_rgba(43,36,64,0.5)] ring-4 ring-white/55">
+        <div className="grid grid-cols-4 overflow-hidden rounded-[12px]">
+          {['♜', '', '♝', '', '', '♟', '', '♟', '♙', '', '♙', '', '', '♘', '', '♔'].map((piece, index) => (
+            <span
+              key={index}
+              className={clsx(
+                'grid size-10 place-items-center text-[27px] leading-none sm:size-11',
+                (Math.floor(index / 4) + (index % 4)) % 2 === 0 ? 'bg-[#F1D9B5]' : 'bg-[#8D6049]',
+                index === 15 ? 'text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.55)]' : 'text-[#20232C]',
+              )}
+            >
+              {piece}
+            </span>
+          ))}
+        </div>
+      </div>
+      <span className="absolute -right-7 -top-5 grid size-12 rotate-12 place-items-center rounded-2xl bg-sun text-ink shadow-lg">
+        <Crown className="size-7" aria-hidden />
+      </span>
+    </div>
+  );
+}
+
+function MinesweeperArt() {
+  return (
+    <div className="relative">
+      <div className="rotate-[4deg] rounded-[22px] border-4 border-[#353D54] bg-[#222A3D] p-2 shadow-[0_18px_26px_-14px_rgba(43,36,64,0.55)] ring-4 ring-white/45">
+        <div className="grid grid-cols-4 gap-1">
+          {['1', '2', '', '1', '1', '', '2', '💣', '', '1', '💣', '1', '1', '', '1', ''].map((cell, index) => (
+            <span
+              key={index}
+              className={clsx(
+                'grid size-8 place-items-center rounded-md text-xs font-black shadow-sm sm:size-9',
+                cell === '' ? 'bg-[#CBD5E1]/90' : 'bg-gradient-to-br from-[#515D78] to-[#374159] text-white',
+                cell === '1' && 'text-sky',
+                cell === '2' && 'text-mint',
+              )}
+            >
+              {cell || (index === 5 ? <Bomb className="size-4 text-coral" /> : '')}
+            </span>
+          ))}
+        </div>
+      </div>
+      <span className="absolute -bottom-5 -left-6 grid size-11 -rotate-12 place-items-center rounded-2xl bg-sun text-ink shadow-lg">
+        <Bomb className="size-6" aria-hidden />
+      </span>
     </div>
   );
 }
