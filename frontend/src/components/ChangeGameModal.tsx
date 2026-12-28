@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, Check, RefreshCw, Users } from 'lucide-react';
 import type { Game, Snapshot } from '../types';
 import { api, ApiError } from '../lib/api';
 import { getGameIcon, getGameTheme, isAvailable, playersLabel } from '../lib/games';
+import { isRoomGame } from '../lib/gameModules';
 import { Modal } from './Modal';
 import { Spinner } from './Spinner';
 
@@ -73,7 +74,7 @@ export function ChangeGameModal({ open, snapshot, pending, onClose, onSelect }: 
     if (ok) onClose();
   };
 
-  const evaluated = games.map((game) => ({ game, ...eligibility(game) }));
+  const evaluated = games.filter(isRoomGame).map((game) => ({ game, ...eligibility(game) }));
   const compatible = evaluated.filter((item) => item.ok);
   const unavailable = evaluated.filter((item) => !item.ok);
   const playersWord = activeCount === 1 ? 'jugador' : 'jugadores';

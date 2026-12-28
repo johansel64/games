@@ -127,7 +127,13 @@ async function drawBatches(code: string, host: Actor, count: number, batchSize =
   while (remaining > 0) {
     const size = Math.min(batchSize, remaining);
     const results = await Promise.all(Array.from({ length: size }, () => act(code, host, 'draw')));
-    for (const result of results) expectOk(result, 'sorteo simultáneo');
+    for (const result of results) {
+      // Al completar el bombo en mitad de un lote, las peticiones sobrantes
+      // reciben ALL_NUMBERS_DRAWN; el test de concurrencia valida aparte que
+      // los 75 números estén presentes y sin duplicados.
+      if (result.status === 409 && result.error?.code === 'ALL_NUMBERS_DRAWN') continue;
+      expectOk(result, 'sorteo simultáneo');
+    }
     remaining -= size;
   }
 }
@@ -155,7 +161,7 @@ console.log(`\nGame Hub · Pruebas de Bingo familiar contra ${API}\n`);
 // ---------------------------------------------------------------------------
 await test('Catálogo: Bingo disponible y nuevas categorías', async () => {
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 16, '16 juegos en el catálogo');
+  eq(games.length, 22, '22 juegos en el catálogo');
   eq(games.every((g) => g.status === 'available'), true, 'todos disponibles');
   const bingo = games.find((g) => g.slug === 'bingo-familiar');
   assert(bingo, 'Bingo familiar existe en el catálogo');
@@ -165,7 +171,7 @@ await test('Catálogo: Bingo disponible y nuevas categorías', async () => {
   eq(bingo.max_players, 8, 'máximo de jugadores');
   eq(bingo.supports_bot, false, 'sin IA');
   const cats = new Set(games.map((g) => g.category));
-  for (const expected of ['Familiares', 'Trivia y conocimiento', 'Palabras', 'Estrategia', 'Competitivos', 'Fiesta y reuniones']) {
+  for (const expected of ['Familiares', 'Arcade', 'Mundo 3D', 'Trivia y conocimiento', 'Palabras', 'Estrategia', 'Competitivos', 'Fiesta y reuniones']) {
     assert(cats.has(expected), `categoría ${expected} presente`);
   }
   const ia = games.filter((g) => g.supports_bot === true);

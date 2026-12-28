@@ -14,6 +14,8 @@ export type AvatarKey =
 
 export type GameStatus = 'available' | 'coming_soon';
 
+export type GamePlayMode = 'room' | 'instant';
+
 export interface Game {
   id: number;
   slug: string;
@@ -27,6 +29,7 @@ export interface Game {
   theme: string;
   sort_order: number;
   supports_bot?: boolean;
+  play_mode: GamePlayMode;
 }
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
@@ -248,4 +251,50 @@ export interface RoomEntryResponse {
 export interface ReactionResponse {
   reaction: Reaction;
   last_reaction_id: number;
+}
+
+export interface ChallengeParticipant {
+  nickname: string;
+  avatar: string;
+  is_host: boolean;
+  is_you: boolean;
+  score: number | null;
+  details: Record<string, string | number | boolean> | null;
+  position: number | null;
+  submitted_at: string | null;
+}
+
+export interface ChallengeViewer {
+  player_id: number;
+  nickname: string;
+  avatar: string;
+  is_host: boolean;
+  has_result: boolean;
+}
+
+export interface ChallengeSnapshot {
+  server_time: number;
+  challenge: {
+    code: string;
+    status: 'open' | 'closed';
+    created_at: string | null;
+    expires_at: string | null;
+    max_players: number;
+    players_count: number;
+    game: Game;
+    host: { nickname: string; avatar: string } | null;
+  };
+  participants: ChallengeParticipant[];
+  viewer: ChallengeViewer | null;
+}
+
+export interface ChallengeEntryResponse {
+  code: string;
+  token: string | null;
+  snapshot: ChallengeSnapshot;
+}
+
+export interface ChallengeScoreResponse {
+  improved: boolean;
+  snapshot: ChallengeSnapshot;
 }

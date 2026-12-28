@@ -34,6 +34,20 @@ final class GameService
     }
 
     /**
+     * Los juegos con motor de sala se juegan dentro de una sala; el resto son
+     * experiencias instantáneas que se ejecutan en el navegador.
+     */
+    public function playMode(string $slug): string
+    {
+        return $this->registry->has($slug) ? 'room' : 'instant';
+    }
+
+    public function supportsRooms(string $slug): bool
+    {
+        return $this->playMode($slug) === 'room';
+    }
+
+    /**
      * Crea una sesión de juego nueva. Debe llamarse dentro de una transacción
      * que ya tenga bloqueada la fila de la sala.
      *
@@ -193,7 +207,7 @@ final class GameService
              FROM rooms r
              JOIN game_sessions s ON s.room_id = r.id AND s.status = \'active\'
              JOIN games g ON g.id = s.game_id
-             WHERE r.code = ? AND r.status = \'playing\'
+             WHERE r.code = ? AND r.status = \'playing\' AND r.mode <> \'challenge\'
              ORDER BY s.id DESC LIMIT 1'
         );
         $stmt->execute([$code]);
@@ -258,7 +272,7 @@ final class GameService
              FROM rooms r
              JOIN game_sessions s ON s.room_id = r.id AND s.status = \'active\'
              JOIN games g ON g.id = s.game_id
-             WHERE r.code = ? AND r.status = \'playing\'
+             WHERE r.code = ? AND r.status = \'playing\' AND r.mode <> \'challenge\'
              ORDER BY s.id DESC LIMIT 1'
         );
         $stmt->execute([$code]);
@@ -513,7 +527,7 @@ final class GameService
      */
     public function lockRoom(string $code): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE code = ? LIMIT 1 FOR UPDATE');
+        $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE code = ? AND mode <> \'challenge\' LIMIT 1 FOR UPDATE');
         $stmt->execute([$code]);
         $room = $stmt->fetch();
         if (!$room) {

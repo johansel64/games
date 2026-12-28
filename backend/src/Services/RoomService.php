@@ -60,6 +60,9 @@ final class RoomService
         if ($game['status'] !== 'available') {
             throw new ApiException(422, 'GAME_UNAVAILABLE', 'Ese juego estará disponible muy pronto.');
         }
+        if (!$this->games->supportsRooms((string) $game['slug'])) {
+            throw new ApiException(422, 'GAME_NOT_ROOM', 'Este juego se juega al instante y no necesita una sala.');
+        }
         $wantBot = ($body['bot'] ?? false) === true;
         if (array_key_exists('bot_difficulty', $body) && $body['bot_difficulty'] !== null && !BotDifficulty::isValid($body['bot_difficulty'])) {
             throw new ApiException(422, 'VALIDATION_ERROR', 'Elige una dificultad válida para la IA.', ['field' => 'bot_difficulty']);
@@ -156,7 +159,7 @@ final class RoomService
                     g.status AS g_status, g.icon AS g_icon, g.theme AS g_theme, g.sort_order AS g_sort_order
              FROM rooms r
              JOIN games g ON g.id = r.game_id
-             WHERE r.code = ? LIMIT 1'
+             WHERE r.code = ? AND r.mode <> \'challenge\' LIMIT 1'
         );
         $stmt->execute([$code]);
         $row = $stmt->fetch();
@@ -233,7 +236,7 @@ final class RoomService
                     (SELECT COUNT(*) FROM room_players rp WHERE rp.room_id = r.id AND rp.status = \'active\') AS active_count
              FROM rooms r
              JOIN games g ON g.id = r.game_id
-             WHERE r.code = ? LIMIT 1'
+             WHERE r.code = ? AND r.mode <> \'challenge\' LIMIT 1'
         );
         $stmt->execute([$code]);
         $row = $stmt->fetch();
@@ -407,7 +410,7 @@ final class RoomService
                     g.status AS g_status, g.icon AS g_icon, g.theme AS g_theme, g.sort_order AS g_sort_order
              FROM rooms r
              JOIN games g ON g.id = r.game_id
-             WHERE r.code = ? LIMIT 1'
+             WHERE r.code = ? AND r.mode <> \'challenge\' LIMIT 1'
         );
         $stmt->execute([$code]);
         $row = $stmt->fetch();
@@ -1289,6 +1292,9 @@ final class RoomService
         if ($newGame['status'] !== 'available') {
             throw new ApiException(422, 'GAME_UNAVAILABLE', 'Ese juego estará disponible muy pronto.');
         }
+        if (!$this->games->supportsRooms((string) $newGame['slug'])) {
+            throw new ApiException(422, 'GAME_NOT_ROOM', 'Los juegos instantáneos no se pueden usar dentro de una sala.');
+        }
 
         Database::transaction($this->pdo, function () use ($code, $guestId, $newGame): void {
             $room = $this->games->lockRoom($code);
@@ -1595,7 +1601,7 @@ final class RoomService
             throw new ApiException(422, 'VALIDATION_ERROR', 'Tipo de reacción inválido.');
         }
 
-        $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE code = ? LIMIT 1');
+        $stmt = $this->pdo->prepare('SELECT * FROM rooms WHERE code = ? AND mode <> \'challenge\' LIMIT 1');
         $stmt->execute([$code]);
         $room = $stmt->fetch();
         if (!$room) {
@@ -2377,6 +2383,7 @@ final class RoomService
             'theme' => (string) $row['theme'],
             'sort_order' => (int) $row['sort_order'],
             'supports_bot' => GameModes::supportsBot((string) $row['slug']),
+            'play_mode' => $this->games->playMode((string) $row['slug']),
         ];
     }
 
@@ -2399,6 +2406,7 @@ final class RoomService
             'theme' => (string) $row['g_theme'],
             'sort_order' => (int) $row['g_sort_order'],
             'supports_bot' => GameModes::supportsBot((string) $row['g_slug']),
+            'play_mode' => $this->games->playMode((string) $row['g_slug']),
         ];
     }
 }

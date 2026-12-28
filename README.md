@@ -8,13 +8,15 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 **Sitio publicado:** https://cuddly-ghostwhite-deer-47.hostingersite.com  
 **Repositorio:** https://github.com/johansel64/games (`main` = código fuente, `production` = build desplegado automáticamente en Hostinger).
 
+**Nota de las etapas 11 a 18:** la plataforma modular, el catálogo con Carrera Nube, Circuito Neón 3D, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D y Saltarín Estelar, los controles táctiles profesionales, la pantalla completa, los **retos familiares instantáneos** y la calidad continua (auditoría de bundle, E2E de orientación/dispositivos y CI E2E) están implementados y verificados en local, pero **todavía no se han desplegado a producción**. Las migraciones pendientes son `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql`. Los retos instantáneos no añaden migraciones ni tablas: reutilizan `rooms`, `room_players`, `game_sessions` y `game_results`.
+
 ---
 
 ## ¿Qué incluye?
 
 ### Etapa 1 · Base, identidad y salas
 - Página principal responsive con identidad visual propia (Fredoka + Nunito, ilustraciones CSS/SVG, animaciones suaves). En la etapa 8 se rediseñó con tema oscuro moderno (violeta/cian/ámbar).
-- Catálogo conectado a MySQL con filtros por categoría y 16 juegos disponibles.
+- Catálogo conectado a MySQL con buscador, filtros por categoría, secciones de populares/recomendados y 22 juegos disponibles.
 - Creación de sala con apodo + avatar (12 avatares), sin cuenta.
 - Ingreso por enlace `/unirse/CODIGO` o escribiendo el código de 6 caracteres.
 - Sala de espera con código, enlace para copiar, botón de WhatsApp, lista de jugadores, presencia en línea, expulsión y cierre.
@@ -29,6 +31,13 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - **Damas** · 2 jugadores. Tablero 8×8, capturas obligatorias, cadenas de captura, coronación de reinas voladoras (se deslizan y capturan a distancia, aterrizando en cualquier casilla vacía posterior), victoria por bloqueo y tablas tras 80 jugadas sin captura.
 - **Ajedrez** · 2 jugadores o contra IA. Reglas completas de movimiento, jaque y mate, enroque, captura al paso, promoción, ahogado, repetición, regla de 50 jugadas y material insuficiente; también admite torneo.
 - **Buscaminas** · 1 a 8 jugadores. Se puede jugar en solitario o competir con progreso privado. Tres dificultades: Fácil (9×9, 10 minas), Normal (16×16, 40) y Difícil (30×16, 99). Gana quien despeje las casillas seguras; en competitivo, pisar una mina elimina.
+- **Carrera Nube** · 1 jugador, juego instantáneo con **Phaser 4.3**. Corre por una pista de nubes, salta y hace doble salto, planea para caer despacio, esquiva cristales y recoge estrellas. Tiene controles táctiles y de teclado, pausa, reinicio y mejores marcas guardadas solo en el dispositivo.
+- **Circuito Neón 3D** · 1 jugador, juego instantáneo con **Three.js + Rapier**. Pilota una esfera de luz por una autopista synthwave de tres carriles, cambia de carril, salta muros bajos, esquiva muros altos y recoge orbes de energía. Usa física Rapier para colisiones y sensores, con controles táctiles/teclado, pausa, reinicio y marcas locales.
+- **Veintiuno Familiar** · 1 jugador, juego de cartas instantáneo recreativo (sin apuestas). Empiezas con 100 fichas y apuesta fija de 10; pides carta o te plantas contra la banca (se planta en 17), con blackjack, empates, marcador local y sesión libre hasta pulsar «Cobrar y terminar».
+- **Memoria Galáctica** · 1 jugador, juego instantáneo de memoria con **Phaser 4.3**. Encuentra las 8 parejas espaciales de un tablero 4×4 antes de que termine el tiempo (60 s); cada pareja suma 100 puntos, cada fallo resta 20 y el tiempo restante añade bonus. Texturas procedurales propias, pausa, reinicio, pantalla completa y marcas locales.
+- **Diana Cósmica 3D** · 1 jugador, juego instantáneo 3D con **Three.js + Rapier**. Apunta con el ratón, el dedo o las flechas y lanza esferas de luz contra dianas flotantes durante 45 segundos; cada diana suma 100 puntos y los aciertos seguidos añaden bonus de racha (hasta +100). Usa física Rapier para proyectiles y colisiones, arte procedural, pausa, reinicio, pantalla completa y marcas locales.
+- **Saltarín Estelar** · 1 jugador, juego instantáneo de plataformas 2D con **Phaser 4.3**. Sube por plataformas flotantes durante 60 segundos, recoge estrellas y alcanza la mayor altura posible; incluye tiempo de coyote, buffer de salto, salto variable (mantener para subir más), plataformas atravesables desde abajo, cámara vertical, controles táctiles/teclado, pausa, reinicio, pantalla completa y marcas locales.
+- **Retos familiares instantáneos** · Crea un reto desde cualquier juego instantáneo y comparte el enlace `/reto/CODIGO` o el código. Hasta 8 participantes se unen con apodo y avatar desde sus dispositivos, juegan cuando quieran y envían su mejor marca; la clasificación se actualiza por polling (2,6 s) y el anfitrión puede cerrar el reto. Los retos duran 7 días y reutilizan `rooms`, `room_players`, `game_sessions` y `game_results` sin tablas nuevas ni WebSockets.
 - **Adivina quién** · 2 jugadores. 24 personajes y un **chat de preguntas de Sí o No**: cada jugador escribe su pregunta, el rival la responde manualmente, ambos descartan personajes en su tablero y pueden acusar (fallar cede el turno). Incluye 33 ideas de pregunta, secreto revelado al final y modo contra la IA donde ella responde y pregunta.
 - **Dibuja y adivina** · 2 a 8 jugadores. Rondas por turnos con elección de palabra, lienzo vectorial sincronizado por polling (colores, grosores, borrador y deshacer), respuestas escritas, puntaje 100/50 y revelado.
 - **Palabras encadenadas** · 2 a 6 jugadores. Cadena por la última letra, diccionario integrado de 438 palabras, ideas clicables, 3 vidas por jugador, 25 s por turno, puntaje por longitud y eliminación.
@@ -120,6 +129,56 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 - **Buscaminas**: juego individual o competitivo, campo de dificultad configurable y casillas reveladas/banderas privadas para cada jugador; minas ocultas hasta terminar la partida.
 - **Bingo**: una modalidad «Línea» incluye todas las orientaciones; se agregan X, L y T, y cuatro esquinas gana por sí solo con cuatro casillas.
 
+### Etapa 11 · Plataforma modular, catálogo profesional y Carrera Nube
+- **Catálogo ampliado**: buscador sin distinción de acentos, categorías **Arcade** y **Mundo 3D**, filas de **Populares** y **Recomendados** (selección editorial o basada en los juegos recientes del dispositivo, sin métricas ficticias), y tarjetas con indicadores de motor, controles táctiles/teclado, modalidad y disponibilidad de IA.
+- **Dos modalidades de juego**: los 16 juegos de sala conservan su motor PHP autoritativo; los juegos instantáneos se ejecutan en el navegador sin crear sala. El catálogo expone `play_mode` (`room`/`instant`) derivado de `GameRegistry`, y la API rechaza salas para juegos instantáneos con `GAME_NOT_ROOM`.
+- **Carrera Nube**: primer juego **Phaser 4.3** con arte y texturas procedurales propias, salto doble, planeo, obstáculos, estrellas, velocidad progresiva, pausa, reinicio, controles táctiles/teclado y tabla local de hasta 8 marcas con perfil de jugador. Su chunk se descarga solo al abrirlo.
+- **Preparación 2D/3D**: contrato común `InstantGameProps`, registro de módulos con carga diferida y guía para añadir juegos con Phaser 4 o Three.js + Rapier. Ver [docs/EVOLUCION-PLATAFORMA.md](docs/EVOLUCION-PLATAFORMA.md) y [docs/AGREGAR-JUEGOS.md](docs/AGREGAR-JUEGOS.md).
+
+### Etapa 12 · Circuito Neón 3D con Three.js y Rapier
+- **Primer juego 3D**: autopista synthwave procedural con tres carriles, edificios wireframe, sol/anel de neón, estrellas, textura de pista animada y jugador con núcleo emisivo, anillos, estela y luz.
+- **Física Rapier**: esfera dinámica con bloqueo de rotación y CCD sobre un suelo fijo; muros bajos/altos como cuerpos cinemáticos y orbes como sensores. Los eventos de colisión de Rapier detectan choques y recogidas sin depender de la lógica visual.
+- **Jugabilidad**: movimiento entre carriles con A/D, ←/→ o botones táctiles; salto con Espacio, ↑ o botón; muros bajos se saltan, los altos se esquivan; orbes +50 puntos; velocidad creciente; pausa, reinicio, resultados y récord local.
+- **Carga y fallback**: Three.js + Rapier se cargan en un chunk diferido solo al abrir `/jugar/circuito-neon`; si WebGL falla se muestra un aviso claro sin romper el resto. `prefers-reduced-motion` desactiva la sacudida de cámara.
+
+### Etapa 13 · Controles profesionales, pantalla completa y Veintiuno Familiar
+- **Controles táctiles superpuestos**: pads circulares grandes sobre el canvas (Izq./Der./Saltar en Circuito Neón; Planear/Saltar en Carrera Nube), con vidrio translúcido, estados pulsados, captura de puntero para multitáctil, vibración corta opcional y `touch-action: none`. Los botones siguen disponibles con teclado y lectores de pantalla.
+- **Pantalla completa**: botón en la barra del juego que usa la Fullscreen API nativa sobre el escenario (oculta título, paneles y cabecera) con fallback CSS `fixed inset-0` para iOS/Safari; `Esc` sale en el fallback o deja que el navegador cierre la nativa. El canvas se redimensiona automáticamente y respeta `env(safe-area-inset-bottom/top)`.
+- **Veintiuno Familiar**: juego de cartas instantáneo implementado en React/CSS (naipes 52 con 4 palos, 4 barajas, valores suaves de as, blackjack 30, victoria 20, derrota −10, empate 0). Baraja y banca se resuelven en el cliente, con resultados, tabla local y diseño de mesa; sin apuestas reales.
+
+### Etapa 14 · Memoria Galáctica (Phaser 4)
+- **Nuevo juego instantáneo 2D**: tablero 4×4 con 8 parejas de símbolos espaciales, 60 segundos, HUD de parejas/tiempo, barra de tiempo, pausa, reinicio, pantalla completa y resultado con bonus por tiempo restante.
+- **Puntuación**: 100 puntos por pareja, −20 por fallo y 10 puntos por segundo restante al completar el tablero; si se agota el tiempo se guarda la puntuación obtenida y se muestra el resultado.
+- **Arte procedural**: fondo estrellado, cartas, ocho iconos espaciales y partículas de acierto se generan con Phaser Graphics; sin imágenes ni audios externos.
+- **Integración**: comparte el chunk diferido de Phaser 4 con Carrera Nube, se carga solo al abrir `/jugar/memoria-galactica`, ocupa la categoría **Familiares**, guarda hasta 8 marcas locales y añade la migración `20270102_memoria_galactica.sql` (solo fila de catálogo, sin tablas nuevas).
+
+### Etapa 15 · Diana Cósmica 3D (Three.js + Rapier)
+- **Segundo juego 3D**: galería espacial de 45 segundos con cuatro dianas flotantes que se mueven por el escenario; el jugador apunta y lanza esferas de luz para derribarlas.
+- **Física real**: cada esfera es un cuerpo dinámico con CCD y gravedad cero que colisiona (eventos de Rapier) contra dianas cinemáticas sensor; al impactar se destruye la diana y se genera una explosión de fragmentos.
+- **Controles**: ratón/puntero (mover para apuntar, clic para lanzar), táctil (deslizar para apuntar y botón circular **Lanzar**), teclado (flechas/WASD para afinar y Espacio para lanzar) y botón de pantalla completa.
+- **Puntuación**: 100 puntos por diana y bonus creciente de racha (+20 por acierto consecutivo, hasta +100); un fallo reinicia la racha. El resultado muestra dianas, precisión y mejor racha, con hasta 8 marcas locales.
+- **Integración**: categoría **Mundo 3D** (junto a Circuito Neón 3D), icono `target`, portada propia, chunk diferido de Three.js + Rapier compartido con Circuito Neón y migración `20270103_diana_cosmica.sql` (solo fila de catálogo, sin tablas nuevas).
+- **Ajuste móvil**: `InstantGamePage` usa `overflow-x-clip` para que los blobs decorativos no generen scroll horizontal en móvil (390 px exactos verificados con `documentElement.scrollWidth`).
+
+### Etapa 16 · Saltarín Estelar (plataformas 2D con Phaser 4)
+- **Plataformas 2D**: torre procedural de plataformas flotantes y estrellas; 60 segundos para subir lo más alto posible.
+- **Salto preciso**: gravedad Arcade, tiempo de coyote (0,1 s), buffer de salto (0,13 s), salto variable según se mantenga pulsado, squash & stretch, partículas y cámara vertical suave con parallax de estrellas.
+- **Puntuación**: 3 puntos por metro de altura máxima y 100 por estrella; el resultado muestra altura y estrellas, con hasta 8 marcas locales.
+- **Controles**: A/D o ←/→ para moverse, Espacio/↑/W o botón **Saltar** para saltar; pads circulares táctiles con captura de puntero, vibración corta y adaptación a pantalla completa.
+- **Integración**: categoría **Arcade** (2 juegos), icono `star`, portada propia, chunk de Phaser compartido con Carrera Nube y Memoria Galáctica, y migración `20270104_saltarin_estelar.sql` (solo fila de catálogo, sin tablas nuevas).
+
+### Etapa 17 · Retos familiares instantáneos (etapa 6 del plan)
+- **Backend sin tablas nuevas**: `ChallengeService` y `ChallengeController` añaden `POST /challenges`, `GET /challenges/{code}`, `POST /challenges/{code}/join`, `POST /challenges/{code}/scores` y `POST /challenges/{code}/close`. Cada reto es una fila de `rooms` con `mode = 'challenge'`, una sesión compartida en `game_sessions` y la mejor marca de cada participante en `game_results` (upsert por jugador, posiciones con empates compartidos).
+- **Aislamiento y seguridad**: los endpoints normales de `/rooms` ignoran las salas `challenge`; se validan juego instantáneo, apodo/avatar, pertenencia, marcador entero (0–10.000.000), detalles escalares saneados, máximo 8 participantes, cierre solo por el anfitrión y expiración a 7 días. Tras cerrar, la clasificación final queda visible 15 minutos.
+- **Frontend**: botón **Crear reto familiar** en cada juego instantáneo; página `/reto/:code` con invitación, compartir por WhatsApp/copiar enlace/código, unión con apodo/avatar, clasificación en vivo por polling (2,6 s), cierre del anfitrión y estados de reto cerrado/inexistente. Los enlaces `/jugar/:slug?reto=CODIGO` envían la marca automáticamente al terminar y muestran el estado en el diálogo de resultado.
+- **Comportamiento**: la marca local del dispositivo se sigue guardando; el reto guarda solo la mejor marca de cada participante (no hay historial de intentos ni apuestas). Los juegos instantáneos existentes participan sin cambios en su lógica.
+
+### Etapa 18 · Calidad continua (etapa 7 del plan)
+- **Auditoría de bundle**: `scripts/audit-bundle.ts` (integrado en `bun run check` y disponible como `bun run audit:bundle`) comprueba los tamaños de los assets iniciales con presupuestos de rendimiento (JS inicial ≤ 110 KB gzip, CSS ≤ 70 KB gzip, total inicial ≤ 180 KB gzip), verifica que `index.html` no precargue Phaser/Three+Rapier y comprueba que los chunks de motores existan y no superen 6 MB.
+- **E2E de calidad** (`tests/e2e-quality.ts`): rendimiento percibido de la portada (FCP/load), ausencia de motores pesados en la portada, objetivos táctiles de al menos 44×44 px, pantalla completa con cambio real de orientación vertical → horizontal, tableta 768×1024, móvil pequeño 320×568 y `prefers-reduced-motion`.
+- **CI E2E**: `.github/workflows/ci.yml` añade el job `e2e` con MySQL 8.4, PHP 8.4, API y Vite, Chrome del sistema y la suite Playwright completa (`bun run test:e2e`, 18 archivos) tras `calidad`.
+- **Suite completa**: se ejecutó localmente toda la suite E2E (18 archivos) y se corrigieron selectores ambiguos (`Jugar Memoria` vs `Memoria Galáctica`) usando `exact: true` en los auxiliares de creación de sala.
+
 ---
 
 ## Tecnologías y versiones comprobadas (diciembre 2026)
@@ -128,6 +187,8 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 |---|---|---|
 | Frontend | React + TypeScript + Vite | React 19.3.1 · TypeScript 7.1.2 · Vite 8.4.5 |
 | Estilos | Tailwind CSS 4 + @tailwindcss/vite | 4.3.5 |
+| Motor 2D | Phaser (carga diferida por juego) | 4.3.0 |
+| Motor 3D | Three.js + Rapier (`@dimforge/rapier3d-compat`, carga diferida) | 0.188.0 · 0.21.0 |
 | Routing / iconos | React Router · Lucide React | 7.18.8 · 1.96.0 |
 | Fuentes | Fredoka Variable · Nunito Variable (self-hosted) | 5.3.1 |
 | Backend | PHP 8.x (probado en 8.4.29; código compatible con 8.1+) | API REST, PDO, sin Composer |
@@ -147,25 +208,25 @@ Antes de instalar se consultaron las versiones publicadas y la compatibilidad de
 game-hub/
 ├── frontend/                 React + TypeScript + Vite + Tailwind
 │   ├── src/
-│   │   ├── pages/            HomePage, JoinPage, RoomPage
-│   │   ├── components/       UI, sala, resultados, reacciones, modales, GameHelpModal, Kbd
-│   │   ├── games/            16 módulos de juego (incluye bingo/) + componentes de sala por equipos/torneo/liga
+│   │   ├── pages/            HomePage, JoinPage, RoomPage, InstantGamePage, ChallengePage, BingoTvPage
+│   │   ├── components/       UI, sala, resultados, reacciones, modales, catálogo (HomeShowcase), GameHelpModal, Kbd
+│   │   ├── games/            16 módulos de sala + arcade/carrera-nube, arcade/memoria-galactica y arcade/saltarin-estelar (Phaser 4) + three/circuito-neon y three/diana-cosmica (Three.js + Rapier) + cards/veintiuno (React)
 │   │   ├── hooks/            useRoomState (polling), useCountdown, useGameKeys
 │   │   ├── contexts/         SoundContext, ToastContext
-│   │   ├── lib/              api, avatares, temas, sonido, perfiles, recientes, bingo, dificultad de IA, gameHelp
+│   │   ├── lib/              api, avatares, temas, sonido, perfiles, recientes, bingo, gameModules, instantScores, gameHelp
 │   │   └── types.ts
 │   └── public/
 ├── backend/                  API REST en PHP 8 sin dependencias externas
 │   ├── public/               index.php (front controller) y router.php (solo dev)
 │   ├── src/
-│   │   ├── Controllers/      Catálogo y salas
-│   │   ├── Services/         GuestService, RoomService, GameService (modos, IA y avance automático)
+│   │   ├── Controllers/      Catálogo, salas y retos
+│   │   ├── Services/         GuestService, RoomService, GameService (modos, IA y avance automático), ChallengeService
 │   │   ├── Games/            16 motores (incluye BingoEngine) + GameEngine, AbstractGame, GameModes, BotDifficulty y registro
 │   │   ├── Http/             Request, Router, Response
 │   │   └── Support/          Validator, RateLimiter, Constants, Dates
 │   ├── config/               config.example.php (local: config.local.php, ignorado)
-│   ├── database/schema.sql   Esquema + catálogo de 16 juegos
-│   ├── database/migrations/  Migraciones para bases existentes (modos, Bingo/categorías y juegos de tablero)
+│   ├── database/schema.sql   Esquema + catálogo de 22 juegos
+│   ├── database/migrations/  Migraciones para bases existentes (modos, Bingo/categorías, tableros, Carrera Nube, Circuito Neón, Veintiuno, Memoria Galáctica, Diana Cósmica y Saltarín Estelar)
 │   └── bin/setup-database.php
 ├── hostinger/
 │   ├── README.md             Instrucciones de la carpeta de despliegue
@@ -173,7 +234,7 @@ game-hub/
 ├── scripts/                  dev.ts, build.ts, check.ts, build-deploy.ts, publish.ts
 ├── tests/                    API, unitarias PHP y E2E Playwright
 ├── docs/                     Arquitectura, API, despliegue, pruebas
-├── .github/workflows/ci.yml  CI: lint PHP, TypeScript, build y pruebas de API
+├── .github/workflows/ci.yml  CI: lint PHP, TypeScript, build, API y E2E Playwright
 ├── deploy/                   Respaldo manual y ZIP (generado, ignorado por Git)
 ├── package.json              Workspaces y scripts raíz
 └── README.md
@@ -207,9 +268,9 @@ game-hub/
    ```bash
    php backend/bin/setup-database.php
    ```
-   El script crea la base si no existe e importa `backend/database/schema.sql` (16 juegos disponibles).
+   El script crea la base si no existe e importa `backend/database/schema.sql` (22 juegos disponibles).
    Alternativa: crea la base desde tu gestor MySQL e importa `backend/database/schema.sql` (por ejemplo con phpMyAdmin).
-   Si actualizas una base existente de una versión anterior, aplica las migraciones necesarias en orden: `20261224_modes.sql`, `20261227_bingo_categorias.sql`, `20261228_ajedrez_buscaminas.sql` y `20261229_buscaminas_solo_dificultad.sql`. Los estados de Ajedrez, Buscaminas y Bingo se guardan en `game_sessions.state`; no se añaden tablas.
+   Si actualizas una base existente de una versión anterior, aplica las migraciones necesarias en orden: `20261224_modes.sql`, `20261227_bingo_categorias.sql`, `20261228_ajedrez_buscaminas.sql`, `20261229_buscaminas_solo_dificultad.sql`, `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql`. Los estados de Ajedrez, Buscaminas, Bingo y los juegos instantáneos no añaden tablas; los juegos instantáneos solo agregan su fila al catálogo.
 
 4. Arranca API y frontend juntos:
    ```bash
@@ -235,7 +296,8 @@ game-hub/
 |---|---|
 | `bun run dev` | Levanta PHP (`127.0.0.1:8000`) y Vite (`127.0.0.1:5173`) |
 | `bun run build` | TypeScript + build de producción del frontend en `frontend/dist` |
-| `bun run check` | Lint de sintaxis PHP + TypeScript + build de producción |
+| `bun run check` | Lint de sintaxis PHP + TypeScript + build de producción + auditoría de bundle |
+| `bun run audit:bundle` | Revisa tamaños iniciales, motores diferidos y presupuestos del build |
 | `bun run build:deploy` | Regenera `hostinger/public_html` (versionado) y el ZIP de respaldo en `deploy/` |
 | `bun run deploy:git` | Publica el build actual en la rama `production`; Hostinger lo despliega automáticamente |
 | `bun run test:api` | Pruebas de integración de la API (requiere servidor de pruebas) |
@@ -280,6 +342,9 @@ Guía detallada, verificación y solución de problemas: [docs/DESPLIEGUE-HOSTIN
 ## Documentación
 
 - [Arquitectura y decisiones técnicas](docs/ARQUITECTURA.md)
+- [Evolución de plataforma: diagnóstico y plan](docs/EVOLUCION-PLATAFORMA.md)
+- [Cómo agregar juegos 2D/3D](docs/AGREGAR-JUEGOS.md)
+- [Créditos y licencias de recursos](docs/CREDITOS-RECURSOS.md)
 - [Referencia de la API REST](docs/API.md)
 - [Despliegue en Hostinger Unlimited](docs/DESPLIEGUE-HOSTINGER.md)
 - [Pruebas y verificación](docs/PRUEBAS.md)

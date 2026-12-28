@@ -1,6 +1,9 @@
 import type {
   BingoTvSnapshot,
   BotDifficulty,
+  ChallengeEntryResponse,
+  ChallengeScoreResponse,
+  ChallengeSnapshot,
   Game,
   ReactionResponse,
   RoomEntryResponse,
@@ -246,6 +249,42 @@ export const api = {
       method: 'POST',
       body: payload,
     });
+  },
+
+  getChallenge(code: string): Promise<ChallengeSnapshot> {
+    return request<ChallengeSnapshot>(`/challenges/${encodeURIComponent(code)}`);
+  },
+
+  async createChallenge(payload: { game_slug: string; nickname: string; avatar: string }): Promise<ChallengeEntryResponse> {
+    const data = await request<ChallengeEntryResponse>('/challenges', { method: 'POST', body: payload });
+    saveReturnedToken(data);
+    return data;
+  },
+
+  async joinChallenge(
+    code: string,
+    payload: { nickname: string; avatar: string },
+  ): Promise<ChallengeEntryResponse> {
+    const data = await request<ChallengeEntryResponse>(`/challenges/${encodeURIComponent(code)}/join`, {
+      method: 'POST',
+      body: payload,
+    });
+    saveReturnedToken(data);
+    return data;
+  },
+
+  submitChallengeScore(
+    code: string,
+    payload: { score: number; details?: Record<string, string | number | boolean> },
+  ): Promise<ChallengeScoreResponse> {
+    return request<ChallengeScoreResponse>(`/challenges/${encodeURIComponent(code)}/scores`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  closeChallenge(code: string): Promise<{ closed: boolean }> {
+    return request<{ closed: boolean }>(`/challenges/${encodeURIComponent(code)}/close`, { method: 'POST' });
   },
 };
 

@@ -1,7 +1,8 @@
 import clsx from 'clsx';
-import { ArrowRight, Clock, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, Clock, Keyboard, Smartphone, Sparkles, Users } from 'lucide-react';
 import type { Game } from '../types';
 import { getGameIcon, getGameTheme, playersLabel } from '../lib/games';
+import { engineLabel, getGameModule, isInstantGame } from '../lib/gameModules';
 import { GameArt } from './GameArt';
 
 interface GameCardProps {
@@ -12,7 +13,9 @@ interface GameCardProps {
 export function GameCard({ game, onPlay }: GameCardProps) {
   const theme = getGameTheme(game.theme);
   const Icon = getGameIcon(game.icon);
+  const meta = getGameModule(game);
   const dimmed = game.status !== 'available';
+  const instant = isInstantGame(game);
 
   return (
     <article
@@ -21,6 +24,7 @@ export function GameCard({ game, onPlay }: GameCardProps) {
         !dimmed && 'hover:-translate-y-1.5 hover:border-grape/40 hover:shadow-[0_28px_60px_-26px_rgba(0,0,0,0.9)]',
         dimmed && 'opacity-90',
       )}
+      data-game-slug={game.slug}
     >
       <div className="relative h-44 overflow-hidden sm:h-48">
         <GameArt slug={game.slug} theme={game.theme} />
@@ -33,12 +37,12 @@ export function GameCard({ game, onPlay }: GameCardProps) {
             <Clock className="size-3.5" aria-hidden />
             Próximamente
           </span>
-        ) : game.supports_bot ? (
-          <span className="pill absolute right-4 top-4 border border-sky/25 bg-[#0d1120]/85 text-[10px] text-sky shadow-sm backdrop-blur-sm">
-            <Sparkles className="size-3.5" aria-hidden />
-            Con IA
+        ) : (
+          <span className="pill absolute right-4 top-4 border border-white/15 bg-[#0d1120]/85 text-[10px] text-sky shadow-sm backdrop-blur-sm">
+            {instant ? <Sparkles className="size-3.5" aria-hidden /> : <Users className="size-3" aria-hidden />}
+            {engineLabel(meta)}
           </span>
-        ) : null}
+        )}
       </div>
 
       <div className="flex flex-1 flex-col p-5 sm:p-6">
@@ -48,11 +52,32 @@ export function GameCard({ game, onPlay }: GameCardProps) {
             {playersLabel(game.min_players, game.max_players)}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 text-sky">
-            {game.supports_bot ? 'Individual + IA' : 'Multijugador'}
+            {game.supports_bot ? 'Individual + IA' : instant ? 'Solo · sin sala' : 'Multijugador'}
           </span>
+          {game.supports_bot && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-soft px-2.5 py-1 text-[10px] text-sky-dark">
+              <Sparkles className="size-3" aria-hidden />
+              Con IA
+            </span>
+          )}
         </div>
         <h3 className="text-[26px] font-bold leading-[1.08] text-ink">{game.name}</h3>
         <p className="mt-2.5 flex-1 text-[15px] font-semibold leading-relaxed text-muted">{game.description}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-extrabold uppercase tracking-wide text-muted/80">
+          {meta.controls.includes('touch') && (
+            <span className="inline-flex items-center gap-1">
+              <Smartphone className="size-3.5" aria-hidden />
+              Táctil
+            </span>
+          )}
+          {meta.controls.includes('keyboard') && (
+            <span className="inline-flex items-center gap-1">
+              <Keyboard className="size-3.5" aria-hidden />
+              Teclado
+            </span>
+          )}
+          {instant && <span className="text-sky-dark">Sin sala · juego instantáneo</span>}
+        </div>
 
         {dimmed ? (
           <div className="mt-5 flex h-11 items-center justify-center gap-2 rounded-full border-2 border-dashed border-white/10 px-4 text-sm font-extrabold text-muted">

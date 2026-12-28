@@ -4,7 +4,7 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 
 - Formato: JSON UTF-8.
 - Autenticación de invitados: header `X-Guest-Token: <token de 64 hex>`.
-- El token se obtiene en `POST /api/rooms` o `POST /api/rooms/{code}/join` (campo `token` de la respuesta; puede ser `null` si ya existía una identidad válida en el navegador).
+- El token se obtiene en `POST /api/rooms`, `POST /api/rooms/{code}/join`, `POST /api/challenges` o `POST /api/challenges/{code}/join` (campo `token` de la respuesta; puede ser `null` si ya existía una identidad válida en el navegador).
 - Todas las respuestas usan el sobre:
   ```json
   { "ok": true, "data": { } }
@@ -22,6 +22,11 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 |---|---|---|---|
 | GET | `/health` | No | Estado del servicio y la base de datos |
 | GET | `/games` | No | Catálogo de juegos |
+| POST | `/challenges` | Opcional | Crea un reto asíncrono para un juego instantáneo y devuelve token si el invitado es nuevo |
+| GET | `/challenges/{code}` | Opcional | Snapshot público del reto; con token incluye `viewer` si participa |
+| POST | `/challenges/{code}/join` | Opcional | Une (o reconecta) a un invitado al reto |
+| POST | `/challenges/{code}/scores` | Sí | Envía la marca de un participante (guarda la mejor) |
+| POST | `/challenges/{code}/close` | Sí (anfitrión) | Cierra el reto y conserva la clasificación final 15 minutos |
 | POST | `/rooms` | Opcional | Crea una sala y devuelve token si el invitado es nuevo |
 | GET | `/rooms/{code}/preview` | No | Información pública de una sala para la pantalla de invitación |
 | GET | `/rooms/{code}/tv` | No | Vista pública para el Modo TV de Bingo (números, tablero, jugadores y ganadores; nunca cartones) |
@@ -53,13 +58,13 @@ Base local: `http://127.0.0.1:8000/api` · En producción: `https://TU-DOMINIO/a
 ```
 
 ### GET `/games`
-`data.games[]`: `id`, `slug`, `name`, `description`, `category`, `min_players`, `max_players`, `status` (`available` | `coming_soon`), `icon`, `theme`, `sort_order`, `supports_bot`.
+`data.games[]`: `id`, `slug`, `name`, `description`, `category`, `min_players`, `max_players`, `status` (`available` | `coming_soon`), `icon`, `theme`, `sort_order`, `supports_bot`, `play_mode` (`room` | `instant`). `room` significa que el juego tiene motor PHP y se crea una sala; `instant` significa que se ejecuta en el navegador desde `/jugar/{slug}` y no admite sala.
 
-Juegos con IA (`supports_bot: true`): `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `adivina-quien`, `damas`, `ajedrez`, `palabras`, `ahorcado`. Sin IA: `dibuja-y-adivina`, `quien-soy`, `charadas`, `telefono-descompuesto`, `bingo-familiar`, `buscaminas`.
+Juegos con IA (`supports_bot: true`): `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `adivina-quien`, `damas`, `ajedrez`, `palabras`, `ahorcado`. Sin IA (`supports_bot: false`): `dibuja-y-adivina`, `quien-soy`, `charadas`, `telefono-descompuesto`, `bingo-familiar`, `buscaminas` y todos los juegos instantáneos.
 
-Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`, `quien-soy`, `charadas`, `telefono-descompuesto`, `ahorcado`, `bingo-familiar`, `ajedrez`, `buscaminas`. **En esta versión del código son 16**; una base existente debe aplicar en orden `20261228_ajedrez_buscaminas.sql` y `20261229_buscaminas_solo_dificultad.sql`. **Ajedrez** es 1v1 con reglas completas y modo contra IA. **Buscaminas** admite 1–8 personas: se puede jugar en solitario o competir en un campo compartido con progreso privado por jugador. Fácil es 9×9/10 minas, Normal 16×16/40 y Difícil 30×16/99. **Bingo familiar** es recreativo (sin apuestas ni premios), de 2 a 8 jugadores, modo individual y sin IA. En una instalación Hostinger donde la política vigente prohíba Bingo, la fila puede quedar en `coming_soon` desde la base de datos sin cambiar código.
+Juegos disponibles: `tres-en-raya`, `cuatro-en-linea`, `memoria`, `piedra-papel-tijera`, `trivia-familiar`, `dibuja-y-adivina`, `adivina-quien`, `damas`, `palabras`, `quien-soy`, `charadas`, `telefono-descompuesto`, `ahorcado`, `bingo-familiar`, `ajedrez`, `buscaminas`, `carrera-nube`, `circuito-neon`, `veintiuno-familiar`, `memoria-galactica`, `diana-cosmica`, `saltarin-estelar`. **En esta versión del código son 22** (16 de sala + 6 instantáneos); una base existente debe aplicar en orden `20261228_ajedrez_buscaminas.sql`, `20261229_buscaminas_solo_dificultad.sql`, `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql`. **Ajedrez** es 1v1 con reglas completas y modo contra IA. **Buscaminas** admite 1–8 personas: se puede jugar en solitario o competir en un campo compartido con progreso privado por jugador. Fácil es 9×9/10 minas, Normal 16×16/40 y Difícil 30×16/99. **Carrera Nube** es un arcade 2D instantáneo para un jugador (`play_mode: instant`, `supports_bot: false`): Phaser 4 se carga bajo demanda en `/jugar/carrera-nube`; sus marcas se guardan solo en el navegador. **Circuito Neón 3D** es un arcade 3D instantáneo (`play_mode: instant`, `supports_bot: false`) con Three.js + Rapier en `/jugar/circuito-neon`. **Veintiuno Familiar** es un juego de cartas instantáneo (`play_mode: instant`, `supports_bot: false`) en React, recreativo y sin apuestas reales, en `/jugar/veintiuno-familiar`. **Memoria Galáctica** es un juego instantáneo de memoria 2D (`play_mode: instant`, `supports_bot: false`) con Phaser 4 en `/jugar/memoria-galactica`: 8 parejas en 60 segundos, sin sala ni envío de puntuaciones al servidor. **Diana Cósmica 3D** es un juego instantáneo 3D de puntería (`play_mode: instant`, `supports_bot: false`) con Three.js + Rapier en `/jugar/diana-cosmica`: 45 segundos, dianas flotantes y esferas de luz con física de proyectiles; marcas solo locales. **Saltarín Estelar** es un juego instantáneo de plataformas 2D (`play_mode: instant`, `supports_bot: false`) con Phaser 4 en `/jugar/saltarin-estelar`: 60 segundos para subir por plataformas flotantes y recoger estrellas; marcas solo locales. **Bingo familiar** es recreativo (sin apuestas ni premios), de 2 a 8 jugadores, modo individual y sin IA. En una instalación Hostinger donde la política vigente prohíba Bingo, la fila puede quedar en `coming_soon` desde la base de datos sin cambiar código.
 
-Categorías del catálogo: **Competitivos** (Tres en raya, Cuatro en línea), **Familiares** (Memoria, Piedra, papel o tijera), **Trivia y conocimiento** (Trivia familiar), **Estrategia** (Adivina quién, Damas, Ajedrez, Buscaminas), **Palabras** (Palabras encadenadas, Ahorcado) y **Fiesta y reuniones** (Dibuja y adivina, ¿Quién soy?, Charadas, Teléfono descompuesto, Bingo familiar).
+Categorías del catálogo: **Competitivos** (Tres en raya, Cuatro en línea), **Familiares** (Memoria, Piedra, papel o tijera, Veintiuno Familiar, Memoria Galáctica), **Arcade** (Carrera Nube, Saltarín Estelar), **Mundo 3D** (Circuito Neón 3D, Diana Cósmica 3D), **Trivia y conocimiento** (Trivia familiar), **Estrategia** (Adivina quién, Damas, Ajedrez, Buscaminas), **Palabras** (Palabras encadenadas, Ahorcado) y **Fiesta y reuniones** (Dibuja y adivina, ¿Quién soy?, Charadas, Teléfono descompuesto, Bingo familiar).
 
 ### POST `/rooms`
 Crea una sala con el anfitrión como primer jugador.
@@ -277,6 +282,7 @@ Notas de estado para los juegos nuevos:
 - **Damas**: `sanitizeState` incluye `legal_moves` (`from`, `to`, `captured`, `promotes`, `capture`). Las reinas recorren diagonales abiertas y pueden capturar una pieza a distancia, aterrizando en cualquier casilla vacía posterior. El estado incluye `forced_piece_index` cuando hay una cadena de capturas pendiente y `last_move`.
 - **Ajedrez**: `sanitizeState` incluye `legal_moves`, `in_check`, derechos de enroque, objetivo al paso, reloj de 50 jugadas y última jugada. El motor valida jaque, mate, ahogado, enroque, captura al paso, promoción, repetición y material insuficiente.
 - **Buscaminas**: 1–8 jugadores, incluyendo partidas de una sola persona. La dificultad se guarda en `rooms.settings.minesweeper_difficulty` (`easy|normal|hard`; por defecto `easy`) y determina tablero/minas: 9×9/10, 16×16/40 o 30×16/99. En competitivo, cada jugador solo recibe sus propias casillas reveladas, banderas, pistas numéricas y contadores de progreso; las posiciones de las minas se ocultan hasta que termina la partida. En solitario, despejar gana y pisar una mina termina con derrota, no empate.
+- **Juegos instantáneos (Carrera Nube, Circuito Neón 3D, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D y Saltarín Estelar)**: `play_mode: instant`; no tienen motor en `GameRegistry`. `POST /rooms` y `POST /rooms/{code}/game` los rechazan con `422 GAME_NOT_ROOM`. Se juegan en la ruta React `/jugar/{slug}` sin autenticación de sala; la API solo aporta la fila del catálogo. La pausa, el resultado y las mejores marcas (máximo 8 por juego) viven en `localStorage` del dispositivo, asociados al perfil local; cuando la partida se abre desde un reto (`/jugar/{slug}?reto=CODIGO`), la mejor marca se envía también al reto mediante `POST /challenges/{code}/scores`. Carrera Nube, Memoria Galáctica y Saltarín Estelar usan Phaser 4 (comparten su chunk diferido); Circuito Neón 3D y Diana Cósmica 3D usan Three.js 0.188 y Rapier 0.21 (`@dimforge/rapier3d-compat`) en un chunk compartido; Veintiuno Familiar es React/CSS sin motor externo. La pantalla completa usa la Fullscreen API sobre el escenario con fallback CSS para iOS/Safari.
 - **Memoria**: el estado público contiene `cards[]`, `flipped`, `phase`, `turn_player_id`, `scores` y `last_match`, pero no incluye un historial textual redundante. Para que la IA se vea jugar, `GameService` persiste una sola carta por petición y `MemoryEngine` retrasa su siguiente volteo 900 ms; el sondeo siguiente muestra la carta boca arriba o resuelve la pareja. El cliente resalta las cartas volteadas por IA en el tablero.
 - **Adivina quién**: el estado saneado incluye `characters` (24), `questions` (33 ideas), `pending_question` (`id`, `asker_id`, `text`, `asked_at`), `answerer_player_id`, `your_secret_id`, `eliminated` (solo los descartes manuales del espectador), `history` (preguntas respondidas, acusaciones y pases) y `phase` (`asking`, `answering`, `deciding`, `finished`). Las preguntas libres las responde el rival humano; la IA responde si juega sola. `opponent_secret_id` solo aparece al terminar.
 - **Resultados en el cliente**: para Tres en raya, Cuatro en línea, Damas, Memoria, Adivina quién y Palabras encadenadas, el panel de resultados incluye un resumen visual de la jugada final (tablero, línea ganadora, parejas descubiertas, personajes o cadena) usando el estado final ya disponible en el snapshot.
@@ -285,26 +291,40 @@ Notas de estado para los juegos nuevos:
 
 Respuesta (`data`): snapshot actualizado. La acción puede finalizar la partida; en ese caso `room.status = "finished"`, `session.status = "finished"` y `results` viene poblado.
 
+### Retos asíncronos (`/challenges`)
+
+Los retos permiten competir por la mejor marca en cualquiera de los 6 juegos instantáneos sin sala en tiempo real ni WebSockets. Reutilizan `rooms` (`mode = 'challenge'`), `room_players`, `game_sessions` (una sesión compartida) y `game_results` (una fila por participante, mejor marca); no crean tablas nuevas.
+
+- `POST /challenges` body `{ "game_slug": "saltarin-estelar", "nickname": "Mamá", "avatar": "zorro" }`. Solo acepta juegos disponibles con `play_mode: instant`; un juego de sala responde `422 GAME_NOT_INSTANT`. Devuelve `{ code, token, snapshot }`. Límite: 30/hora por IP (bucket `create_challenge`, usa `rate_limits.create_room_per_hour`).
+- `POST /challenges/{code}/join` body `{ "nickname": "...", "avatar": "..." }`. Máximo 8 participantes activos; apodo único en el reto; reconectar con el mismo token actualiza apodo/avatar sin duplicar. Límite: misma ventana que unirse a sala (bucket `join_challenge`).
+- `GET /challenges/{code}` devuelve `server_time`, `challenge` (`code`, `status: open|closed`, `created_at`, `expires_at`, `max_players: 8`, `players_count`, `game`, `host`), `participants[]` (`nickname`, `avatar`, `is_host`, `is_you`, `score`, `details`, `position`, `submitted_at`) y `viewer` (`player_id`, `nickname`, `avatar`, `is_host`, `has_result`) o `null`. Los participantes con marca se ordenan por `score` descendente; los empates comparten posición; los que aún no han jugado van al final con `score: null` y `position: null`.
+- `POST /challenges/{code}/scores` requiere `X-Guest-Token` de un participante activo y body `{ "score": 123, "details": { "Altura": "31 m", "Estrellas": 3 } }`. `score` es entero entre 0 y 10.000.000; `details` admite hasta 6 claves escalares (texto máx. 60, claves máx. 24) y el resto se descarta. Si la marca es mayor que la anterior del mismo participante se reemplaza; si es menor o igual no cambia (`improved: false`). Devuelve `{ improved, snapshot }`.
+- `POST /challenges/{code}/close` (solo anfitrión) marca el reto como `closed`, finaliza la sesión y conserva la clasificación visible 15 minutos; después expira. Tras cerrar, unirse o enviar marcas responde `410 CHALLENGE_CLOSED`. Un reto abierto expira a los 7 días desde su última actividad.
+- Errores propios: `404 CHALLENGE_NOT_FOUND`, `410 CHALLENGE_CLOSED`, `403 NOT_IN_CHALLENGE`, `403 FORBIDDEN` (cierre por quien no es anfitrión), `409 CHALLENGE_FULL`, `409 NICKNAME_TAKEN`, `422 GAME_NOT_INSTANT`.
+- Las rutas normales de `/rooms` no exponen ni modifican retos (`r.mode <> 'challenge'`) y `POST /rooms` sigue rechazando juegos instantáneos con `422 GAME_NOT_ROOM`.
+- El cliente React usa `/reto/{code}` y envía la marca automáticamente al terminar un juego abierto con `?reto=CODIGO`; las marcas locales del dispositivo se conservan aparte. Las marcas provienen del cliente y no tienen verificación anti-trampas: el reto es recreativo y familiar.
+
 ### Códigos de error frecuentes
 
 | HTTP | Código | Cuándo |
 |---|---|---|
 | 400 | `INVALID_JSON` | Cuerpo mal formado |
 | 401 | `GUEST_REQUIRED` | Falta token o no existe |
-| 403 | `FORBIDDEN` | Acción exclusiva del anfitrión |
+| 403 | `FORBIDDEN` | Acción exclusiva del anfitrión (sala o cierre de reto) |
 | 403 | `NOT_IN_ROOM` | El invitado no pertenece o salió de la sala |
+| 403 | `NOT_IN_CHALLENGE` | El invitado no participa en el reto |
 | 403 | `KICKED` | El invitado fue expulsado |
-| 404 | `ROOM_NOT_FOUND`, `PLAYER_NOT_FOUND`, `QUESTION_NOT_FOUND`, `NOT_FOUND` | Recurso inexistente |
+| 404 | `ROOM_NOT_FOUND`, `CHALLENGE_NOT_FOUND`, `PLAYER_NOT_FOUND`, `QUESTION_NOT_FOUND`, `NOT_FOUND` | Recurso inexistente |
 | 405 | `METHOD_NOT_ALLOWED` | Ruta existe con otro método |
-| 409 | `INVALID_MOVE`, `INVALID_BINGO`, `GAME_PAUSED`, `ALL_NUMBERS_DRAWN`, `NO_ACTIVE_GAME`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`, `ACTION_NOT_ALLOWED`, `INVALID_MODE_CONFIG`, `ROOM_FULL`, `ROOM_IN_PROGRESS`, `NICKNAME_TAKEN`, `QUESTION_LIMIT` | Conflictos de estado/reglas (incluye Bingo: BINGO incompleto, partida en pausa o bombo agotado) |
-| 410 | `ROOM_CLOSED` | Sala cerrada o expirada |
+| 409 | `INVALID_MOVE`, `INVALID_BINGO`, `GAME_PAUSED`, `ALL_NUMBERS_DRAWN`, `NO_ACTIVE_GAME`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`, `ACTION_NOT_ALLOWED`, `INVALID_MODE_CONFIG`, `ROOM_FULL`, `ROOM_IN_PROGRESS`, `CHALLENGE_FULL`, `NICKNAME_TAKEN`, `QUESTION_LIMIT` | Conflictos de estado/reglas (incluye Bingo: BINGO incompleto, partida en pausa o bombo agotado; reto lleno o apodo repetido) |
+| 410 | `ROOM_CLOSED`, `CHALLENGE_CLOSED` | Sala o reto cerrado o expirado |
 | 413 | `PAYLOAD_TOO_LARGE` | Cuerpo > 64 KB |
-| 422 | `VALIDATION_ERROR`, `UNKNOWN_ACTION`, `GAME_UNAVAILABLE`, `GAME_NOT_FOUND`, `MODE_NOT_SUPPORTED`, `BOT_NOT_SUPPORTED` | Datos inválidos (incluida dificultad de IA no válida), modo no compatible, juego sin IA o juego no disponible |
+| 422 | `VALIDATION_ERROR`, `UNKNOWN_ACTION`, `GAME_UNAVAILABLE`, `GAME_NOT_FOUND`, `GAME_NOT_ROOM`, `GAME_NOT_INSTANT`, `MODE_NOT_SUPPORTED`, `BOT_NOT_SUPPORTED` | Datos inválidos (incluida dificultad de IA no válida), modo no compatible, juego sin IA, juego no disponible, juego instantáneo que no admite sala o juego de sala que no crea reto |
 | 429 | `RATE_LIMITED`, `SLOW_DOWN` | Demasiadas peticiones |
 | 500 | `SERVER_ERROR` | Error interno (se registra en el log; mensaje genérico en producción) |
 
 ### Límites de frecuencia
-- Crear sala: 30/hora por IP (hash de IP + secreto). Configurable en `rate_limits.create_room_per_hour`.
-- Unirse: 120 cada 10 minutos por IP. Configurable en `rate_limits.join_per_10_minutes`.
+- Crear sala o reto: 30/hora por IP (hash de IP + secreto). Configurable en `rate_limits.create_room_per_hour`.
+- Unirse a sala o reto: 120 cada 10 minutos por IP. Configurable en `rate_limits.join_per_10_minutes`.
 - Reacciones: 700 ms entre envíos por jugador.
 - Tamaño máximo de cuerpo: 64 KB.

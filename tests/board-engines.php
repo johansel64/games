@@ -102,11 +102,12 @@ check($mate['phase'] === 'finished' && $mate['winner_player_id'] === 2 && $mate[
 check($chess->results($mate)[1]['outcome'] === 'win', 'el resultado asigna la victoria al ganador del mate');
 
 $botState = $chess->initState([1, 2], [], 1000);
+$botState = chessMove($chess, $botState, 1, 52, 36); // e2-e4: ahora le toca a las negras (IA)
 $botAction = $chess->botAction($botState, 2, 1000, 'hard');
 check(
     is_array($botAction) && isset($botAction['from'], $botAction['to'])
         && count(array_filter(
-            $chess->sanitizeState($botState, 1)['legal_moves'],
+            $chess->sanitizeState($botState, 2)['legal_moves'],
             static fn (array $move): bool => $move['from'] === $botAction['from'] && $move['to'] === $botAction['to'],
         )) > 0,
     'la IA difícil elige una jugada legal',

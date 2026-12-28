@@ -38,7 +38,7 @@ async function newPage(label: string, mobile = false): Promise<{ ctx: BrowserCon
 
 async function createViaUi(page: Page, gameName: string, nickname: string, avatar: string): Promise<string> {
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: `Jugar ${gameName}` }).click();
+  await page.getByRole('button', { name: `Jugar ${gameName}`, exact: true }).click();
   await page.getByRole('dialog').waitFor();
   await page.getByLabel('Tu apodo').fill(nickname);
   await page.getByRole('radio', { name: avatar }).click();

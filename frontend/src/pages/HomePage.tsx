@@ -9,7 +9,9 @@ import { HomeHeader } from '../components/home/HomeHeader';
 import { Hero } from '../components/home/Hero';
 import { HowItWorks } from '../components/home/HowItWorks';
 import { HomeCatalog } from '../components/home/HomeCatalog';
+import { HomeShowcase } from '../components/home/HomeShowcase';
 import { HomeRecent } from '../components/home/HomeRecent';
+import { isInstantGame } from '../lib/gameModules';
 import { CtaBand, HomeFooter } from '../components/home/HomeFooter';
 import { CreateRoomModal } from '../components/CreateRoomModal';
 import { ProfileModal } from '../components/ProfileModal';
@@ -76,6 +78,19 @@ export function HomePage() {
     navigate('/unirse');
   }, [navigate, play]);
 
+  const handlePlay = useCallback(
+    (game: Game) => {
+      if (isInstantGame(game)) {
+        play('click');
+        setRecentSlugs(pushRecentGame(game.slug));
+        navigate(`/jugar/${game.slug}`);
+        return;
+      }
+      openCreate(game);
+    },
+    [navigate, openCreate, play],
+  );
+
   return (
     <div className="flex min-h-dvh flex-col">
       <HomeHeader
@@ -88,14 +103,15 @@ export function HomePage() {
       />
       <main className="flex-1">
         <Hero onCreate={() => openCreate(null)} onJoin={openJoin} />
+        <HomeShowcase games={games} recentSlugs={recentSlugs} onPlay={handlePlay} />
         <HomeCatalog
           games={games}
           loading={loading}
           error={error}
           onRetry={() => setReloadKey((key) => key + 1)}
-          onPlay={(game) => openCreate(game)}
+          onPlay={handlePlay}
         />
-        <HomeRecent games={recentGames} onPlay={(game) => openCreate(game)} />
+        <HomeRecent games={recentGames} onPlay={handlePlay} />
         <HowItWorks />
         <CtaBand onCreate={() => openCreate(null)} />
       </main>
@@ -116,7 +132,7 @@ export function HomePage() {
         onSaved={(next) => {
           setProfile(next);
         }}
-        onPlayGame={(game) => openCreate(game)}
+        onPlayGame={handlePlay}
       />
     </div>
   );

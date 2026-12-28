@@ -11,6 +11,7 @@ bun run check
 Hace:
 - `php -l` sobre todos los archivos PHP de `backend/` (incluye `config.test.php` si existe).
 - `tsc -b` (TypeScript estricto) y `vite build` del frontend.
+- Auditoría de bundle (`bun run audit:bundle`): presupuestos de tamaño inicial, aislamiento de motores diferidos y listado de chunks más pesados.
 
 Resultado de la entrega: **sintaxis PHP correcta, TypeScript sin errores y build de producción generado** (`frontend/dist`).
 
@@ -22,7 +23,7 @@ Resultado de la entrega: **sintaxis PHP correcta, TypeScript sin errores y build
 
 Cubren la API real contra PHP + MySQL, sin mocks:
 
-- Salud y catálogo (16 juegos, todos disponibles, incluidos Bingo, Ajedrez y Buscaminas).
+- Salud y catálogo (22 juegos, todos disponibles, incluidos Bingo, Ajedrez, Buscaminas, Carrera Nube, Circuito Neón 3D, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D y Saltarín Estelar; `play_mode` room/instant).
 - Validaciones de apodos/avatares/juegos y autenticación de invitados.
 - Creación de sala, preview público, unión, sala llena, apodo duplicado.
 - Permisos del anfitrión (iniciar, expulsar, cerrar, revancha, preguntas).
@@ -43,7 +44,7 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - **Buscaminas**: carrera con progreso privado, minas ocultas y eliminación; inicio en solitario, dificultad válida y rechazo de dificultad inválida.
 - **`tests/checkers-engine.php`**: captura múltiple, cadena obligatoria con la misma ficha, coronación durante la cadena, captura obligatoria, reina voladora en las cuatro diagonales y aterrizajes de captura alternativos, victoria por bloqueo, tablas a las 80 jugadas sin captura y abandono.
 - **`tests/api-modes.ts`** (12 pruebas adicionales de juegos nuevos y modos):
-  - **Catálogo y permisos de modos**: 16 juegos disponibles, matriz de modos por juego, rechazo de modos no compatibles, ajustes solo en ¿Quién soy?.
+  - **Catálogo y permisos de modos**: 22 juegos disponibles, matriz de modos por juego, rechazo de modos no compatibles, rechazo de cambiar una sala a un juego instantáneo 2D/3D/cartas/memoria/puntería/plataformas (`GAME_NOT_ROOM`) y ajustes solo en ¿Quién soy?.
   - **Ahorcado**: palabra oculta, turnos, letras inválidas/repetidas, 6 fallos compartidos, fin y revelado.
   - **Charadas**: opciones privadas del actor, palabra oculta, intento fallido, acierto 100/50, avance de ronda y rendición.
   - **Teléfono descompuesto**: cadena secreta de 5 pasos, validaciones de frase/dibujo, revelado final y reasignación del paso si sale el actor.
@@ -62,12 +63,18 @@ Cubren la API real contra PHP + MySQL, sin mocks:
   - Cambiar de juego con 4 jugadores: respeta mínimos/máximos (Tres en raya rechazado), conserva ids y permite ¿Quién soy?, Memoria y Teléfono descompuesto.
   - Cambiar de juego tras terminar una partida, bloqueo durante partida en curso y limpieza de modo/equipos al cambiar.
 - **`tests/api-bingo.ts`** (6 pruebas de integración de Bingo familiar):
-  - **Catálogo**: 16 juegos, Bingo en “Fiesta y reuniones”, categorías nuevas y 10 juegos con IA.
+  - **Catálogo**: 22 juegos, Bingo en “Fiesta y reuniones”, categorías nuevas (incluidas Arcade y Mundo 3D) y 10 juegos con IA.
   - **Lobby**: modalidades configurables solo por el anfitrión (mínimo una, orden canónico), ayuda `bingo_highlight_called` desactivada por defecto y modificable solo por el anfitrión (también durante la partida, sin cambiar modalidades ni acortar la expiración), rechazo de valores inválidos y de categorías ajenas, vista TV en lobby.
   - **Partida completa**: cartones 5×5 válidos y distintos con centro libre, cartones ajenos nunca expuestos, permisos (invitado no sortea/pausa/avanza), BINGO inválido, marcas inválidas y toggle, sorteo sin repetidos, TV pública sin cartones, ganador de ronda, `next_round` conserva cartón y reinicia números/marcas, última modalidad finaliza con resultados y revancha.
   - **Sorteo automático y pausa**: el polling avanza cada 4 s, la pausa detiene el sorteo y reanudar lo reprograma.
   - **Reiniciar partida**: solo anfitrión, conserva modalidades, regenera cartones y limpia números, marcas, puntajes y pausa; TV refleja el reinicio.
   - **Concurrencia**: 75 sorteos simultáneos sin duplicados y dos BINGO simultáneos con un único ganador y un único resultado ganador.
+- **`tests/api-challenges.ts`** (5 pruebas de retos asíncronos para juegos instantáneos):
+  - **Creación y aislamiento**: validaciones de apodo/avatar/juego, rechazo de juegos de sala (`GAME_NOT_INSTANT`), creación de reto sobre juego instantáneo con snapshot inicial, `viewer`, `participants` y estado `open`; el reto no se expone como sala normal y `POST /rooms` sigue rechazando instantáneos.
+  - **Unión y reconexión**: unión con token nuevo, viewer e `is_you`, reconexión con mismo token sin duplicar, actualización de apodo/avatar, apodo duplicado (`NICKNAME_TAKEN`), validaciones y reto inexistente.
+  - **Marcas y clasificación**: envío sin token, externo rechazado, score inválido, primera marca, detalles escalares saneados (filtra objetos), mejora de marca, intento peor conserva la mejor, empate en posición 1, líder por score y snapshot público.
+  - **Cierre**: solo el anfitrión cierra, externos/invitadas rechazados, clasificación final visible en estado `closed`, bloqueo de nuevas uniones y marcas con `CHALLENGE_CLOSED`, cierre idempotente.
+  - **Límite**: 8 participantes activos y rechazo `CHALLENGE_FULL` del noveno.
 - **`tests/bingo-engine.php`**: cartones únicos por rangos B/I/N/G/O, centro libre, privacidad, sorteo manual/automático, pausa, agotamiento del bombo, seis patrones (Línea, X, L, T, cuatro esquinas y cartón lleno), independencia de cuatro esquinas respecto de X/cartón lleno, rondas, historial, empate y salidas.
 - **`tests/board-engines.php`**: reglas de Ajedrez (movimientos, captura al paso, enroque, promoción, mate del loco y jugada legal de IA) y Buscaminas (progreso privado, banderas, eliminación, último superviviente, victoria, tres dificultades y derrota en solitario).
 - **`tests/bot-engines.php`**: estrategias de los 10 motores compatibles y sus niveles de dificultad, incluyendo selección legal en Ajedrez.
@@ -148,10 +155,18 @@ Archivos:
 | `tests/e2e-new-games.ts` | **Damas** (captura real entre dos dispositivos, captura obligatoria y abandono); **Adivina quién** (chat de preguntas Sí/No con respuesta manual del rival, ideas sugeridas, descartes manuales privados, acusación fallida, pase de turno y acusación correcta); **Dibuja y adivina** (elegir palabra, dibujar un trazo real en el canvas con ratón, color y grosor, deshacer, intento fallido y acierto del invitado, revelado y paso de ronda); **Palabras encadenadas** (palabra inválida, cadena agua → avión → sugerencia, puntajes y cambio de turno). |
 | `tests/e2e-social.ts` | Salida voluntaria de un invitado, expulsión con confirmación y pantalla "Te quedaste fuera de la sala", cierre desde menú, recarga en partida con reconexión, y rechazo de un invitado nuevo cuando la partida ya comenzó (con alerta visible). |
 | `tests/e2e-modes.ts` | **Ahorcado por equipos** (modo en lobby, asignación, marcador, teclado, empate y revancha); **Charadas** (elegir, actuar, fallo y acierto); **Teléfono descompuesto** (frase inicial, dibujo real en canvas, interpretación, segundo dibujo, cadena revelada de 5 pasos y barra inline sin overlay); **¿Quién soy?** (categoría Trabajos, chat con pregunta libre y respuesta manual del otro jugador, descarte manual de candidatos, acusación y 100 puntos); **Torneo** con 4 jugadores (llave visible, aviso de espectador, avance automático hasta campeón y “Jugar otro torneo”); **Liga** (playlist editable, fin del juego 1, tabla intermedia, “Siguiente juego: Charadas” y juego 2 activo). |
-| `tests/e2e-interactive.ts` | **Gráficos y jugada en vivo**: las 7 categorías del catálogo usan ilustraciones SVG propias; el lobby y la cabecera de partida muestran arte del juego; **Memoria contra la IA** verifica que la primera carta de la IA se ve boca arriba antes de la segunda, tiene un indicador visual “IA”, usa ilustración propia y no muestra un panel de “Últimas jugadas”. |
+| `tests/e2e-interactive.ts` | **Gráficos y jugada en vivo**: las 9 categorías del catálogo (Todos + 8) usan ilustraciones SVG propias; el lobby y la cabecera de partida muestran arte del juego; **Memoria contra la IA** verifica que la primera carta de la IA se ve boca arriba antes de la segunda, tiene un indicador visual “IA”, usa ilustración propia y no muestra un panel de “Últimas jugadas”. |
 | `tests/e2e-bot-change.ts` | **Jugar solo contra la IA** en Tres en raya desde el modal de creación (checkbox, selección de dificultad “Difícil”, lobby con IA y cambio de dificultad a “Fácil”, partida completa con respuestas automáticas del bot, resultados con insignia “IA · Fácil” y botón “Cambiar de juego”); **cambio de juego desde resultados** a Cuatro en línea conservando la IA; **agregar/quitar IA** en el lobby de Ahorcado con selector de dificultad; **cambio de juego con 4 jugadores** desde Trivia a Memoria, verificando que el modal agrupa compatibles y no disponibles, que los juegos incompatibles quedan deshabilitados y que los 4 jugadores se conservan. |
 | `tests/e2e-delight.ts` | **Catálogo**: filtro “Con IA” (10 juegos) y toggle de vuelta a 16, “Sorpréndeme” abre la creación con juego preseleccionado y comprobación sin scroll horizontal en móvil. **Cómo jugar**: modal con objetivo y controles del juego, cierre con “Entendido”. **Atajos de teclado reales**: tecla 5 en Tres en raya contra la IA (centro), tecla 1 en Piedra, papel o tijera (elige piedra y se revela) y tecla 4 en Cuatro en línea (ficha en columna 4). |
-| `tests/e2e-bingo.ts` | **Rediseño y perfil**: 16 juegos, home sin scroll horizontal en móvil, sección de recientes vacía sin historial, modal de perfil local (apodo + avatar) y juegos recientes reales tras crear la sala. **Bingo**: patrones en el lobby, ayuda de números cantados desactivada por defecto y modificable solo por el anfitrión, juego móvil completo con rondas, Modo TV, resultados y cierre. |
+| `tests/e2e-bingo.ts` | **Rediseño y perfil**: catálogo actualizado a 22 juegos, home sin scroll horizontal en móvil, sección de recientes vacía sin historial, modal de perfil local (apodo + avatar) y juegos recientes reales tras crear la sala. **Bingo**: patrones en el lobby, ayuda de números cantados desactivada por defecto y modificable solo por el anfitrión, juego móvil completo con rondas, Modo TV, resultados y cierre. |
+| `tests/e2e-arcade.ts` | **Carrera Nube**: buscador, categoría Arcade (2 juegos), carga diferida del chunk de Phaser, canvas único, controles táctiles/teclado, pausa, reinicio, resultado, marca local y móvil sin overflow. |
+| `tests/e2e-neon.ts` | **Circuito Neón 3D**: buscador, categoría Mundo 3D (2 juegos), Three.js + Rapier en chunk diferido, canvas WebGL único, movimiento/salto, colisiones y orbes, pausa, reinicio, resultado, marca local, pantalla completa y móvil sin overflow. |
+| `tests/e2e-cards.ts` | **Veintiuno Familiar**: buscador, mano contra la banca, cobro de sesión, marca local, pantalla completa y móvil sin overflow. |
+| `tests/e2e-memory.ts` | **Memoria Galáctica**: catálogo de 22 juegos, búsqueda «galáctica», categoría Familiares (4), chunk de Phaser diferido fuera de la portada, canvas único, volteo de cartas, pausa (temporizador detenido), reinicio, pantalla completa, resultado por tiempo agotado con reloj acelerado, marca local y móvil táctil sin overflow. |
+| `tests/e2e-diana.ts` | **Diana Cósmica 3D**: catálogo de 22 juegos, búsqueda «diana», categoría Mundo 3D (2 juegos), chunk de Three.js + Rapier diferido fuera de la portada y cargado al abrir la ruta, canvas WebGL único, clic y Espacio disparan, pausa (temporizador detenido), reinicio, pantalla completa, resultado por tiempo agotado con reloj acelerado, marca local y móvil táctil con botón Lanzar sin overflow. |
+| `tests/e2e-platform.ts` | **Saltarín Estelar**: catálogo de 22 juegos, búsqueda «saltarín», categoría Arcade (2 juegos), chunk de Phaser diferido fuera de la portada, canvas único, salto mantenido hasta la primera plataforma con estrella, altura/puntuación, pausa (temporizador detenido), reinicio, pantalla completa, resultado por tiempo agotado con reloj acelerado, marca local y móvil táctil con botón Saltar sin overflow. |
+| `tests/e2e-challenges.ts` | **Retos asíncronos**: creación desde la ficha de Veintiuno Familiar, enlace/código y WhatsApp, unión desde móvil con apodo/avatar, juego y envío de marca, polling del anfitrión, marca del anfitrión, clasificación con posiciones, cierre por el anfitrión, vista final para visitante tardío y código inexistente sin errores de consola ni overflow móvil. |
+| `tests/e2e-quality.ts` | **Calidad continua**: FCP/load de la portada, motores pesados fuera de la portada, botones táctiles ≥44×44 px, pantalla completa con cambio de orientación 390×844 → 844×390, tableta 768×1024, móvil pequeño 320×568 y `prefers-reduced-motion`, sin errores de consola. |
 
 **Resultado de la entrega (etapa 9):** los 10 archivos E2E pasaron en local contra `bun run dev` sin errores de página ni de consola (se ignoran únicamente los mensajes de red esperados de respuestas 403/410/429). Capturas de escritorio y móvil revisadas en `SHOTS_DIR`, incluidas Home con categorías ilustradas, lobby con banner, chat de Adivina quién y ¿Quién soy?, Memoria con “Últimas jugadas” y resultados con tablero final.
 
@@ -169,7 +184,9 @@ hostinger-sim/
 
 Se sirvió con PHP en el puerto 8002 y se ejecutaron los 4 archivos E2E con `APP_URL=http://127.0.0.1:8002`: **todos pasaron**. También se verificó `/api/health`, la carga de una ruta SPA directa (`/sala/CODIGO`) y la descarga del bundle JS.
 
-GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR: `bun install --frozen-lockfile`, `bun run check` y `bun run test:api` (41 pruebas de API + 246 comprobaciones unitarias PHP) contra un servicio MySQL 8.4.
+GitHub Actions (`.github/workflows/ci.yml`) reproduce las comprobaciones principales en cada push/PR con dos jobs:
+- `calidad`: `bun install --frozen-lockfile`, `bun run check` (PHP, TypeScript, build y auditoría de bundle) y `bun run test:api` (49 pruebas de API + 289 comprobaciones unitarias PHP) contra MySQL 8.4.
+- `e2e`: MySQL 8.4 + PHP 8.4 + API local + Vite dev + Chrome del sistema; ejecuta la suite Playwright completa (`bun run test:e2e`, 18 archivos) y guarda capturas como artefacto si falla.
 
 > La prueba con `router-sim.php` reproduce el comportamiento de `.htaccess`; no sustituye una verificación final en el hosting real una vez publicado el dominio.
 
@@ -249,6 +266,9 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | `tests/e2e-delight.ts` (filtro Con IA, Sorpréndeme, modal Cómo jugar y atajos de teclado en 3 juegos) | Aprobado |
 | `tests/e2e-bingo.ts` (perfil local, recientes, Bingo completo, TV) | Aprobado en escritorio + móvil |
 | `tests/e2e-interactive.ts` (categorías ilustradas, arte del lobby, Memoria contra IA con registro visible) | Aprobado |
+| `tests/e2e-arcade.ts` (buscador, categoría Arcade, Carrera Nube en escritorio y móvil) | Aprobado en local |
+| `tests/e2e-neon.ts` (buscador, categoría Mundo 3D, Circuito Neón 3D con Three.js + Rapier en escritorio y móvil) | Aprobado en local |
+| `tests/e2e-cards.ts` (buscador, Veintiuno Familiar, mano/cobro, marca local, pantalla completa y móvil) | Aprobado en local |
 | Revisión visual de capturas escritorio/móvil etapa 9 | Revisada y ajustada (Home con tiles ilustrados en 7 columnas, banner del lobby, chat de Adivina quién y ¿Quién soy? en escritorio y móvil, panel “Últimas jugadas” de Memoria, tablero final en resultados y portadas nuevas de `GameArt`) |
 | Publicación en Hostinger real de la etapa 7 (subdominio gratuito, HTTPS, MySQL, rama `production`, auto-deploy) | **Aprobado históricamente** — https://cuddly-ghostwhite-deer-47.hostingersite.com (build de `2db707b`, commit `37fdeb7`) |
 | API + E2E contra el sitio real de Hostinger de la etapa 7 (13 juegos, sin Bingo) | **Aprobado históricamente** (35/35 API, 163/163 unitarias PHP y 8/8 suites E2E) |
@@ -257,3 +277,117 @@ Comprobaciones ejecutadas directamente contra el sitio publicado:
 | Publicación de la etapa 9 (chat interactivo, IA más asequible, Memoria y resultados) en Hostinger | **Publicada** el 2026-12-27 (fuente `0f1ec50` → build `c3ad21e` en `production`, deploy completado). Sin migración SQL ni tablas nuevas |
 | Verificación en vivo etapa 9 | `/api/health` `ok`; `/api/games` con 14 juegos y `bingo-familiar: available`; `/` sirve `index-ClfGDX-t.js` y `index-DMWzZkd1.css`; `tests/e2e-interactive.ts`, `tests/e2e-new-games.ts`, `tests/e2e-modes.ts`, `tests/e2e-home-join.ts`, `tests/e2e-tictactoe.ts` y `tests/e2e-other-games.ts` aprobados contra la URL pública (Home ilustrada, Memoria contra IA con “Últimas jugadas”, Adivina quién y ¿Quién soy? con chat manual, tableros finales de Tres en raya/Cuatro en línea/Memoria). Datos de prueba limpiados (`rooms`, `guest_players` y `rate_limits` en 0) |
 | Revisión posterior a etapa 9, publicada el 2026-12-27 | `bun run check` y `bun run test:api` aprobados; producción verificada antes y después del auto-deploy Git con HTTP 200 para la página/bundles y `/api/health` (`status: ok`, `database: ok`). Fuente en `redesign-ui-bingo` (`8f85f34`), build Git en `production` (`4ac826b`). La suite E2E completa no quedó verificada en esta revisión: el servidor de desarrollo alcanzó su límite de creación de salas (429) y la corrida aislada terminó en un timeout de sincronización de Adivina quién |
+
+## 6. Verificación local de la etapa 11 (2026-12-30)
+
+Cambios verificados en el árbol local, **sin desplegar a producción**:
+
+| Comprobación | Resultado |
+|---|---|
+| Lint de sintaxis PHP (`backend/src`, `backend/public`, `backend/bin`, 43 archivos) | Aprobado con PHP 8.4.29 portátil |
+| Pruebas unitarias PHP | **289/289**: 20 Damas + 34 tablero (Ajedrez/Buscaminas) + 100 motores nuevos + 63 IA + 72 Bingo |
+| Pruebas de API con `gamehub_test` e importación de `schema.sql` (22 juegos) | **49/49**: 11 base + 7 juegos nuevos + 12 modos + 8 IA/cambio + 6 Bingo + 5 retos |
+| `tests/e2e-arcade.ts` contra Vite + API local | Aprobado: buscador, Arcade, Carrera Nube, pausa, reinicio, récord local, táctil y sin overflow |
+| `tests/e2e-home-join.ts` contra Vite + API local | Aprobado (22 juegos en catálogo; modal de creación sin juegos instantáneos) |
+| `tests/e2e-delight.ts` contra Vite + API local | Aprobado (filtro Con IA, Sorpréndeme, ayuda y atajos) |
+| Build del frontend | Aprobado: chunk inicial 274,89 KB (~88 KB gzip); `CarreraNube` 1,56 MB (~418 KB gzip) cargado solo en `/jugar/carrera-nube`; sin advertencia de Vite tras ampliar el límite únicamente para el chunk diferido del motor |
+| Consola del navegador / canvas duplicado | Sin errores de JavaScript y un único canvas por partida (StrictMode incluido) |
+
+Correcciones de pruebas previas detectadas al ejecutar las suites: la prueba de damas esperaba una casilla que no está en diagonal y no ordenaba los destinos; la prueba unitaria de IA de Ajedrez consultaba al bot negro en turno blanco; la lista esperada de juegos con IA omitía Ajedrez; y el helper de Bingo trataba como fallo el `409 ALL_NUMBERS_DRAWN` cuando un lote concurrente completa el bombo. Ninguno de esos ajustes cambia reglas de juego.
+
+## 7. Verificación local de la etapa 12 (Circuito Neón 3D)
+
+| Comprobación | Resultado |
+|---|---|
+| Dependencias | `three@0.188.0`, `@types/three@0.188.0`, `@dimforge/rapier3d-compat@0.21.0` en el frontend (carga diferida) |
+| Lint PHP / TypeScript / build | Aprobado con PHP 8.4.29 y Vite; sin advertencia de tamaño tras aislar los motores en chunks diferidos |
+| Chunks del build | Inicial 274,93 KB (~88 KB gzip); `CarreraNube` 1,56 MB (~418 KB gzip); `CircuitoNeon` 4,91 MB (~1,81 MB gzip), ambos bajo demanda |
+| Pruebas unitarias PHP | **289/289** (sin cambios en motores de sala) |
+| Pruebas de API con `gamehub_test` | **49/49** con catálogo de 22 juegos y rechazo `GAME_NOT_ROOM` para los juegos instantáneos |
+| `tests/e2e-neon.ts` | Aprobado: catálogo/buscador Mundo 3D, chunk diferido, un único canvas WebGL, Rapier/choques, pausa, reinicio, resultado, marca local, táctil móvil y sin overflow |
+| `tests/e2e-arcade.ts` | Aprobado con catálogo de 22 juegos |
+| `tests/e2e-home-join.ts`, `tests/e2e-delight.ts` | Aprobados con los recuentos actualizados y el filtro Con IA (10 juegos) |
+| Prueba manual de salto/orbes | El salto supera el muro bajo; el movimiento lateral recoge 2 orbes y suma 100 puntos extra en Rapier |
+| Consola del navegador | Sin errores de JavaScript; un solo canvas tras StrictMode y tras reiniciar |
+
+El chunk de Three.js + Rapier es el principal coste de esta etapa (~1,8 MB gzip solo al abrir el juego 3D). Queda aislado del inicio y se documenta como candidato a optimización futura (WASM externo o compresión adicional).
+
+## 8. Verificación local de la etapa 13 (controles, pantalla completa y cartas)
+
+| Comprobación | Resultado |
+|---|---|
+| Controles superpuestos | Botones circulares grandes con captura de puntero, estados visuales, vibración opcional y `touch-action: none` en Carrera Nube y Circuito Neón 3D |
+| Pantalla completa | Botón `Pantalla completa` / `Salir de pantalla completa`; en `e2e-neon.ts` y `e2e-cards.ts` la sección del juego ocupa todo el viewport y el canvas/controles se adaptan; fallback CSS si el navegador rechaza la API nativa |
+| Veintiuno Familiar | 22 juegos en catálogo; búsqueda, mano contra banca, cobro, récord local, pantalla completa, táctil y sin overflow en móvil |
+| `bun run check` | PHP 47 archivos, TypeScript y build correctos; sin advertencia de chunks (Phaser compartido y Three+Rapier aislados; Veintiuno, Memoria Galáctica, Diana Cósmica 3D y Saltarín Estelar en chunks pequeños) |
+| `bun run test:api` con `gamehub_test` | **49/49** con catálogo de 22 juegos y rechazo `GAME_NOT_ROOM` para los seis juegos instantáneos |
+| Pruebas unitarias PHP | **289/289** |
+| E2E | `e2e-cards.ts`, `e2e-neon.ts`, `e2e-arcade.ts`, `e2e-home-join.ts`, `e2e-delight.ts` y `e2e-memory.ts` aprobados sin errores de consola |
+
+## 9. Verificación local de la etapa 14 (Memoria Galáctica)
+
+| Comprobación | Resultado |
+|---|---|
+| Catálogo | 22 juegos disponibles (16 de sala + 6 instantáneos); Familiares con 4 juegos; `memoria-galactica` con `play_mode: instant` y `supports_bot: false` |
+| Juego | Phaser 4.3 en chunk compartido; tablero 4×4 con 8 parejas, 60 s, ocho iconos espaciales procedurales, partículas, pausa, reinicio, pantalla completa y marcas locales (máximo 8) |
+| Migración `20270102_memoria_galactica.sql` | Aplicada sobre la base de pruebas con 19 juegos (sube a 20 y conserva «Memoria Galáctica» con acentos); después se recreó `gamehub_test` desde `schema.sql` con 22 juegos |
+| `bun run check` | PHP 47 archivos, TypeScript y build correctos; sin advertencia de chunks: inicial 275,04 KB (~88,25 KB gzip), Phaser compartido 1.548,26 KB (~412,65 KB gzip), `CarreraNube` 15,96 KB, `MemoriaGalactica` 10,58 KB y Three.js + Rapier compartido 4.890,94 KB (~1.806,59 KB gzip) |
+| `bun run test:api` con `gamehub_test` | **49/49** con catálogo de 22 juegos, rechazo `GAME_NOT_ROOM` para los seis juegos instantáneos y **289/289** pruebas unitarias PHP |
+| `tests/e2e-memory.ts` | Aprobado: catálogo de 22, buscador «galáctica», categoría Familiares (4), chunk diferido fuera de la portada, canvas único, volteo de cartas, pausa con temporizador detenido, reinicio, pantalla completa, resultado por tiempo agotado con reloj acelerado, marca local y móvil táctil sin overflow |
+| E2E relacionados con el catálogo | `e2e-home-join.ts`, `e2e-delight.ts`, `e2e-interactive.ts` (9 categorías ilustradas: Todos + 8), `e2e-arcade.ts`, `e2e-neon.ts`, `e2e-cards.ts`, `e2e-memory.ts`, `e2e-diana.ts`, `e2e-platform.ts` y `e2e-bingo.ts` aprobados con 22 juegos y sin errores de consola |
+| Consola del navegador | Sin errores de JavaScript en escritorio, resultado con reloj acelerado y móvil |
+
+## 10. Verificación local de la etapa 15 (Diana Cósmica 3D)
+
+| Comprobación | Resultado |
+|---|---|
+| Catálogo | 22 juegos disponibles (16 de sala + 6 instantáneos); Mundo 3D con 2 juegos (Circuito Neón 3D y Diana Cósmica 3D); `diana-cosmica` con `play_mode: instant` y `supports_bot: false` |
+| Juego | Three.js + Rapier en chunk compartido; 45 s, 4 dianas flotantes, proyectiles dinámicos con CCD y gravedad cero, dianas cinemáticas sensor, impacto con fragmentos, 100 por diana + racha (+20 hasta +100), pausa, reinicio, pantalla completa y marcas locales (máximo 8) |
+| Controles | Ratón: mover para apuntar y clic para lanzar; táctil: deslizar para apuntar y botón Lanzar; teclado: flechas/WASD y Espacio; botón Lanzar con vibración opcional |
+| Migración `20270103_diana_cosmica.sql` | Aplicada sobre la base de pruebas con 20 juegos (sube a 21 y conserva «Diana Cósmica 3D» con acentos y categoría Mundo 3D); después se recreó `gamehub_test` desde `schema.sql` con 21 juegos |
+| `bun run check` | PHP 47 archivos, TypeScript y build correctos; sin advertencia de chunks: inicial 275,07 KB (~88,27 KB gzip), Phaser compartido 1.548,26 KB (~412,65 KB gzip), Three.js + Rapier compartido 4.890,94 KB (~1.806,59 KB gzip), `CircuitoNeon` 25,04 KB y `DianaCosmica` 23,05 KB |
+| `bun run test:api` con `gamehub_test` | **49/49** con catálogo de 22 juegos, rechazo `GAME_NOT_ROOM` para los seis juegos instantáneos y **289/289** pruebas unitarias PHP |
+| `tests/e2e-diana.ts` | Aprobado: catálogo de 22, buscador «diana», categoría Mundo 3D (2), chunk diferido fuera de la portada y cargado al abrir la ruta, canvas WebGL único, clic y Espacio disparan, pausa con temporizador detenido, reinicio, pantalla completa, resultado por tiempo agotado con reloj acelerado, marca local y móvil táctil con botón Lanzar sin overflow |
+| E2E relacionados con el catálogo | `e2e-home-join.ts`, `e2e-delight.ts`, `e2e-interactive.ts` (9 categorías ilustradas), `e2e-arcade.ts`, `e2e-neon.ts` (Mundo 3D, 2 juegos), `e2e-cards.ts`, `e2e-memory.ts`, `e2e-diana.ts`, `e2e-platform.ts` y `e2e-bingo.ts` aprobados con 22 juegos y sin errores de consola |
+| Scroll horizontal móvil | Corregido en `InstantGamePage`: `overflow-x-clip` en el contenedor raíz evita que los blobs decorativos de `main` amplíen el layout; en 390×844 `documentElement.scrollWidth` queda en 390 y las capturas de página completa miden 780 px (390 CSS × 2) |
+| Prueba manual de puntería | Clic central y Espacio derribaron dos dianas consecutivas (100 y 120 puntos con bonus de racha); una ráfaga de 10 tiros registró impactos y precisión sin errores de consola |
+
+## 11. Verificación local de la etapa 16 (Saltarín Estelar)
+
+Con esta etapa se completa la etapa 5 del plan: cartas, memoria 2D, segundo juego 3D y plataformas 2D.
+
+| Comprobación | Resultado |
+|---|---|
+| Catálogo | 22 juegos disponibles (16 de sala + 6 instantáneos); Arcade con 2 juegos (Carrera Nube y Saltarín Estelar); `saltarin-estelar` con `play_mode: instant` y `supports_bot: false` |
+| Juego | Phaser 4.3 con Arcade Physics en chunk compartido; 60 s, plataformas flotantes procedurales de una vía, estrellas coleccionables, 3 puntos por metro de altura máxima, 100 por estrella, coyote time 0,1 s, buffer de salto 0,13 s, salto variable, cámara vertical con parallax, partículas, pausa, reinicio, pantalla completa y marcas locales (máximo 8) |
+| Controles | A/D o ←/→ para moverse; Espacio, ↑, W o botón Saltar (mantener para saltar más alto); pads táctiles Izq./Der./Saltar con captura de puntero, vibración opcional y adaptación a pantalla completa |
+| Migración `20270104_saltarin_estelar.sql` | Aplicada sobre la base de pruebas con 21 juegos (sube a 22 y conserva «Saltarín Estelar» con acentos, categoría Arcade, icono `star` y tema `mint`); después se recreó `gamehub_test` desde `schema.sql` con 22 juegos |
+| `bun run check` | PHP 47 archivos, TypeScript y build correctos; sin advertencia de chunks: inicial 275,04 KB (~88,25 KB gzip), Phaser compartido 1.548,26 KB (~412,65 KB gzip), Three.js + Rapier compartido 4.890,94 KB (~1.806,59 KB gzip), `CarreraNube` 15,96 KB, `SaltarinEstelar` 16,54 KB (~6,04 KB gzip), `DianaCosmica` 23,05 KB y `CircuitoNeon` 25,04 KB |
+| `bun run test:api` con `gamehub_test` | **49/49** con catálogo de 22 juegos, rechazo `GAME_NOT_ROOM` para los seis juegos instantáneos y **289/289** pruebas unitarias PHP |
+| `tests/e2e-platform.ts` | Aprobado: catálogo de 22, buscador «saltarín», categoría Arcade (2), chunk diferido fuera de la portada y cargado al abrir la ruta, canvas único, salto mantenido hasta la primera plataforma con estrella (altura y puntuación > 0), pausa con temporizador detenido, reinicio, pantalla completa, resultado por tiempo agotado con reloj acelerado, marca local y móvil con botón Saltar (pointer táctil mantenido) sin overflow |
+| E2E relacionados con el catálogo | `e2e-home-join.ts`, `e2e-delight.ts`, `e2e-interactive.ts` (9 categorías ilustradas), `e2e-arcade.ts` (Arcade, 2 juegos), `e2e-neon.ts`, `e2e-cards.ts`, `e2e-memory.ts`, `e2e-diana.ts`, `e2e-platform.ts` y `e2e-bingo.ts` aprobados con 22 juegos y sin errores de consola |
+
+## 12. Verificación local de la etapa 17 (retos familiares instantáneos)
+
+| Comprobación | Resultado |
+|---|---|
+| Backend | `ChallengeService` + `ChallengeController` con 5 endpoints `/challenges`; reutiliza `rooms` (`mode = 'challenge'`), `room_players`, `game_sessions` y `game_results`; sin tablas ni migraciones nuevas |
+| Aislamiento | Las rutas normales de `/rooms` filtran `mode <> 'challenge'`; `POST /rooms` sigue rechazando juegos instantáneos con `GAME_NOT_ROOM`; los retos no se exponen en `/rooms/{code}/preview` |
+| Seguridad y reglas | Juego instantáneo obligatorio (`GAME_NOT_INSTANT` en juegos de sala), apodo/avatar validados, apodo único por reto, máximo 8 participantes, pertenencia activa para enviar marcas/cerrar, solo el anfitrión cierra, score entero 0–10.000.000, detalles escalares saneados (máx. 6 claves), mejor marca por participante, empates comparten posición y reto abierto 7 días (clasificación final visible 15 minutos tras cerrar) |
+| Frontend | Botón **Crear reto familiar** en cada juego instantáneo; página `/reto/:code` con invitación, WhatsApp/copiar enlace/copiar código, unión con apodo/avatar, polling cada 2,6 s, clasificación con posiciones/medallas, cierre del anfitrión y estados de reto cerrado/inexistente; `/jugar/:slug?reto=CODIGO` envía la marca al terminar y muestra el resultado del envío; `overflow-x-clip` mantiene el móvil en 390 px sin scroll horizontal |
+| `bun run check` | PHP 47 archivos, TypeScript y build correctos; sin advertencia de chunks: inicial 276,38 KB (~88,74 KB gzip), `ChallengePage` 18,76 KB (~5,64 KB gzip) cargada solo en `/reto/:code`, `InstantGamePage` 24,63 KB (~7,01 KB gzip); Phaser 1.548,26 KB (~412,65 KB gzip) y Three.js + Rapier 4.890,94 KB (~1.806,59 KB gzip) siguen diferidos |
+| `bun run test:api` con `gamehub_test` | **49/49**: 44 pruebas previas + **5 de retos** (`tests/api-challenges.ts`); **289/289** pruebas unitarias PHP; base recreada desde `schema.sql` con 22 juegos |
+| `tests/e2e-challenges.ts` | Aprobado: creación desde Veintiuno Familiar, enlace/código/WhatsApp, unión móvil de InvitadaE2E, envío de marcas de invitada y anfitrión, sincronización por polling, cierre del anfitrión, clasificación final para visitante tardío y código inexistente, sin errores de consola ni overflow móvil |
+| E2E relacionados | `e2e-cards.ts`, `e2e-platform.ts`, `e2e-challenges.ts` y `e2e-home-join.ts` aprobados con los cambios de la etapa 17 sin errores de consola |
+
+## 13. Verificación local de la etapa 18 (calidad continua)
+
+| Comprobación | Resultado |
+|---|---|
+| Auditoría de bundle (`bun run audit:bundle`) | Aprobada: `index-BTCMOJxL.js` 269,9 KB (86,0 KB gzip) + `index-C7Mr6nK8.css` 229,5 KB (27,4 KB gzip) = 499,4 KB (113,4 KB gzip); presupuestos: JS inicial ≤ 110 KB gzip, CSS ≤ 70 KB gzip, total ≤ 180 KB gzip, motores ≤ 6 MB y ausentes de `index.html`; Phaser diferido 1.512 KB (399,2 KB gzip), Three.js + Rapier diferido 4.776 KB (1.743,9 KB gzip) |
+| `bun run check` | PHP 47 archivos, TypeScript, build Vite y auditoría de bundle correctos |
+| `tests/e2e-quality.ts` | Aprobado: FCP/load de portada (332 ms en carga tibia local; 3.072 ms en frío), 22 juegos, sin motores pesados en portada, botones táctiles ≥44 px, pantalla completa y orientación 390×844 → 844×390 con canvas y controles dentro del viewport, tableta 768×1024, móvil 320×568 y `prefers-reduced-motion` |
+| Suite E2E completa (`bun run test:e2e`) | **18 archivos aprobados**: home-join, tictactoe, other-games, new-games, social, modes, bot-change, delight, bingo, interactive, arcade, neon, cards, memory, diana, platform, challenges y quality; sin errores de consola |
+| Ajuste de selectores | Los auxiliares `Jugar ${gameName}` de 6 E2E antiguos usan `exact: true` para evitar colisión entre `Memoria` y `Memoria Galáctica` |
+| CI | `.github/workflows/ci.yml` añade job `e2e` (MySQL 8.4, PHP 8.4, Bun 1.5, API 8000, Vite 5173, Chrome del sistema, `bun run test:e2e`, artefacto de capturas si falla) y `calidad` ejecuta también `audit:bundle` vía `check` |
+| `test:api` / unitarias | **49/49** API y **289/289** unitarias PHP sin cambios de lógica |

@@ -202,7 +202,7 @@ try {
   const host = hostSession.page;
   await host.goto(BASE, { waitUntil: 'networkidle' });
   await host.getByRole('button', { name: 'Jugar Bingo familiar' }).waitFor();
-  check((await host.getByRole('button', { name: /^Jugar / }).count()) === 16, 'el catálogo debe mostrar 16 juegos');
+  check((await host.getByRole('button', { name: /^Jugar / }).count()) === 22, 'el catálogo debe mostrar 22 juegos');
   await host.screenshot({ path: `${SHOTS}/bingo-home-desktop.png` });
   check((await host.locator('#recientes').innerText()).includes('Todavía no tienes juegos recientes'), 'sin historial no se inventan recientes');
 

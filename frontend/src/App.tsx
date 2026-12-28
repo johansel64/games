@@ -8,6 +8,12 @@ const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({
 const JoinPage = lazy(() => import('./pages/JoinPage').then(({ JoinPage }) => ({ default: JoinPage })));
 const RoomPage = lazy(() => import('./pages/RoomPage').then(({ RoomPage }) => ({ default: RoomPage })));
 const BingoTvPage = lazy(() => import('./pages/BingoTvPage').then(({ BingoTvPage }) => ({ default: BingoTvPage })));
+const InstantGamePage = lazy(() =>
+  import('./pages/InstantGamePage').then(({ InstantGamePage }) => ({ default: InstantGamePage })),
+);
+const ChallengePage = lazy(() =>
+  import('./pages/ChallengePage').then(({ ChallengePage }) => ({ default: ChallengePage })),
+);
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -34,6 +40,8 @@ export function App() {
           <Route path="/unirse" element={<JoinPage />} />
           <Route path="/unirse/:code" element={<JoinPage />} />
           <Route path="/sala/:code" element={<RoomPage />} />
+          <Route path="/jugar/:slug" element={<InstantGamePage />} />
+          <Route path="/reto/:code" element={<ChallengePage />} />
           <Route path="/tv/:code" element={<BingoTvPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

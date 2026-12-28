@@ -188,7 +188,13 @@ INSERT INTO games (slug, name, description, category, min_players, max_players, 
   ('ahorcado', 'Ahorcado', 'Descubre la palabra letra por letra antes de quedarte sin intentos.', 'Palabras', 2, 6, 'available', 'puzzle', 'sky', 13),
   ('bingo-familiar', 'Bingo familiar', 'Canta números, marca tu cartón y grita ¡BINGO! en familia.', 'Fiesta y reuniones', 2, 8, 'available', 'ticket', 'grape', 14),
   ('ajedrez', 'Ajedrez', 'Jaque, estrategia y mate: el duelo clásico con reglas completas.', 'Estrategia', 2, 2, 'available', 'crown', 'sun', 15),
-  ('buscaminas', 'Buscaminas', 'Juega en solitario o compite limpiando el campo. Elige entre tres dificultades.', 'Estrategia', 1, 8, 'available', 'bomb', 'mint', 16)
+  ('buscaminas', 'Buscaminas', 'Juega en solitario o compite limpiando el campo. Elige entre tres dificultades.', 'Estrategia', 1, 8, 'available', 'bomb', 'mint', 16),
+  ('carrera-nube', 'Carrera Nube', 'Corre, salta y planea entre cristales: un arcade original para toda la familia.', 'Arcade', 1, 1, 'available', 'rocket', 'sky', 17),
+  ('circuito-neon', 'Circuito Neón 3D', 'Pilota por una autopista de neón, esquiva muros y recoge orbes de energía.', 'Mundo 3D', 1, 1, 'available', 'orbit', 'grape', 18),
+  ('veintiuno-familiar', 'Veintiuno Familiar', 'Pide carta, plántate y desafía a la banca sin pasarte de 21.', 'Familiares', 1, 1, 'available', 'spade', 'rose', 19),
+  ('memoria-galactica', 'Memoria Galáctica', 'Encuentra las 8 parejas espaciales antes de que se acabe el tiempo.', 'Familiares', 1, 1, 'available', 'brain', 'sky', 20),
+  ('diana-cosmica', 'Diana Cósmica 3D', 'Apunta, lanza esferas de luz y derriba las dianas flotantes antes de que acabe el tiempo.', 'Mundo 3D', 1, 1, 'available', 'target', 'grape', 21),
+  ('saltarin-estelar', 'Saltarín Estelar', 'Salta entre plataformas flotantes, recoge estrellas y sube lo más alto que puedas en 60 segundos.', 'Arcade', 1, 1, 'available', 'star', 'mint', 22)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),
   description = VALUES(description),

@@ -54,6 +54,7 @@ $expectedBotGames = [
     'tres-en-raya',
     'cuatro-en-linea',
     'damas',
+    'ajedrez',
     'piedra-papel-tijera',
     'memoria',
     'adivina-quien',

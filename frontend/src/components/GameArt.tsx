@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import clsx from 'clsx';
 import { Bomb, Circle, Crown, Sparkles, Search, X } from 'lucide-react';
 import { getGameTheme } from '../lib/games';
@@ -55,6 +56,12 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
         {slug === 'damas' && <CheckersArt />}
         {slug === 'ajedrez' && <ChessArt />}
         {slug === 'buscaminas' && <MinesweeperArt />}
+        {slug === 'carrera-nube' && <CarreraNubeArt />}
+        {slug === 'circuito-neon' && <CircuitoNeonArt />}
+        {slug === 'veintiuno-familiar' && <VeintiunoArt />}
+        {slug === 'memoria-galactica' && <MemoriaGalacticaArt />}
+        {slug === 'diana-cosmica' && <DianaCosmicaArt />}
+        {slug === 'saltarin-estelar' && <SaltarinEstelarArt />}
         {slug === 'palabras' && <WordsArt />}
         {slug === 'quien-soy' && <WhoAmIArt />}
         {slug === 'charadas' && <CharadasArt />}
@@ -65,6 +72,7 @@ export function GameArt({ slug, theme, compact = false }: GameArtProps) {
           'tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar',
           'dibuja-y-adivina', 'adivina-quien', 'damas', 'palabras',
           'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado', 'bingo-familiar', 'ajedrez', 'buscaminas',
+          'carrera-nube', 'circuito-neon', 'veintiuno-familiar', 'memoria-galactica', 'diana-cosmica', 'saltarin-estelar',
         ].includes(slug) && (
           <Sparkles className="size-16 text-white" />
         )}
@@ -330,6 +338,204 @@ function MinesweeperArt() {
       <span className="absolute -bottom-5 -left-6 grid size-11 -rotate-12 place-items-center rounded-2xl bg-sun text-ink shadow-lg">
         <Bomb className="size-6" aria-hidden />
       </span>
+    </div>
+  );
+}
+
+function CarreraNubeArt() {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const skyId = `cn-sky-${id}`;
+  const trackId = `cn-track-${id}`;
+  return (
+    <div className="relative h-32 w-48">
+      <svg viewBox="0 0 230 150" className="h-full w-full drop-shadow-[0_12px_18px_rgba(23,32,74,0.25)]" aria-hidden>
+        <defs>
+          <linearGradient id={skyId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#17336b" />
+            <stop offset="0.58" stopColor="#4f60c4" />
+            <stop offset="1" stopColor="#f59ac0" />
+          </linearGradient>
+          <linearGradient id={trackId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#19255a" />
+            <stop offset="1" stopColor="#51348d" />
+          </linearGradient>
+        </defs>
+        <rect x="8" y="8" width="214" height="130" rx="28" fill={`url(#${skyId})`} />
+        <circle cx="178" cy="36" r="17" fill="#fef3c7" opacity="0.95" />
+        <circle cx="178" cy="36" r="27" fill="#fef3c7" opacity="0.14" />
+        <circle cx="44" cy="32" r="1.8" fill="#fff" />
+        <circle cx="82" cy="21" r="1.2" fill="#fff" opacity="0.8" />
+        <circle cx="128" cy="34" r="1.4" fill="#fff" opacity="0.75" />
+        <path d="M8 104c25-18 50-18 74-2 25 16 56 11 82-7 18-13 37-15 58-3v46H8z" fill={`url(#${trackId})`} />
+        <path d="M8 104c25-18 50-18 74-2 25 16 56 11 82-7 18-13 37-15 58-3" fill="none" stroke="#22d3ee" strokeWidth="4" strokeLinecap="round" />
+        <path d="M8 138h214" stroke="#f472b6" strokeWidth="2" opacity="0.5" />
+        <path d="M78 89l8-23 8 23z" fill="#fb7185" />
+        <path d="M86 66l4 12-7 8" fill="none" stroke="#fecdd3" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M142 92l7-20 7 20z" fill="#f472b6" />
+        <ellipse cx="115" cy="54" rx="26" ry="20" fill="#67e8f9" />
+        <circle cx="97" cy="58" r="12" fill="#67e8f9" />
+        <circle cx="133" cy="57" r="12" fill="#67e8f9" />
+        <ellipse cx="115" cy="63" rx="19" ry="11" fill="#e0f2fe" />
+        <circle cx="106" cy="51" r="2.8" fill="#0b1230" />
+        <circle cx="123" cy="51" r="2.8" fill="#0b1230" />
+        <circle cx="105" cy="50" r="1" fill="#fff" />
+        <circle cx="122" cy="50" r="1" fill="#fff" />
+        <circle cx="98" cy="58" r="3" fill="#fb7185" opacity="0.65" />
+        <circle cx="132" cy="58" r="3" fill="#fb7185" opacity="0.65" />
+        <path d="M111 59l4 3 4-3" fill="none" stroke="#0b1230" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M166 44l3.2 6.4 7.1 1-5.1 5 1.2 7.1-6.4-3.4-6.4 3.4 1.2-7.1-5.1-5 7.1-1z" fill="#fcd34d" />
+        <circle cx="48" cy="62" r="25" fill="#fff" opacity="0.14" />
+        <circle cx="38" cy="66" r="14" fill="#fff" opacity="0.22" />
+        <circle cx="58" cy="62" r="17" fill="#fff" opacity="0.18" />
+      </svg>
+      <span className="absolute -left-5 -top-4 grid size-10 -rotate-12 place-items-center rounded-2xl bg-sky text-[#06222a] shadow-[0_8px_16px_-8px_rgba(23,32,74,0.45)] ring-4 ring-white/50">
+        <Sparkles className="size-5" aria-hidden />
+      </span>
+    </div>
+  );
+}
+
+function CircuitoNeonArt() {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const roadId = `cn3-road-${id}`;
+  const skyId = `cn3-sky-${id}`;
+  return (
+    <div className="relative h-32 w-48">
+      <svg viewBox="0 0 230 150" className="h-full w-full drop-shadow-[0_12px_18px_rgba(23,20,68,0.3)]" aria-hidden>
+        <defs>
+          <linearGradient id={skyId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#050818" />
+            <stop offset="0.58" stopColor="#1a1452" />
+            <stop offset="1" stopColor="#5b2472" />
+          </linearGradient>
+          <linearGradient id={roadId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#2a1f65" />
+            <stop offset="1" stopColor="#0b1233" />
+          </linearGradient>
+        </defs>
+        <rect x="8" y="8" width="214" height="130" rx="28" fill={`url(#${skyId})`} />
+        <circle cx="132" cy="48" r="26" fill="#f472b6" opacity="0.2" />
+        <circle cx="132" cy="48" r="17" fill="#fb7185" opacity="0.35" />
+        <circle cx="132" cy="48" r="17" fill="none" stroke="#fda4af" strokeWidth="2.5" />
+        <path d="M62 44h28M76 30v28" stroke="#22d3ee" strokeWidth="2" opacity="0.55" strokeLinecap="round" />
+        <path d="M78 138L102 72h26l24 66z" fill={`url(#${roadId})`} />
+        <path d="M78 138L102 72M148 138l-24-66" stroke="#22d3ee" strokeWidth="2.4" opacity="0.9" strokeLinecap="round" />
+        <path d="M102 72l24 66M148 138l-24-66" stroke="#f472b6" strokeWidth="2.2" opacity="0.65" strokeLinecap="round" />
+        <path d="M115 138l13-66M115 138l-13-66" stroke="#a78bfa" strokeWidth="1.4" strokeDasharray="5 6" opacity="0.8" />
+        <rect x="97" y="42" width="8" height="36" rx="2" transform="rotate(-8 101 60)" fill="#fb7185" opacity="0.85" />
+        <rect x="136" y="34" width="8" height="44" rx="2" transform="rotate(7 140 56)" fill="#a855f7" opacity="0.9" />
+        <circle cx="115" cy="103" r="10" fill="#22d3ee" opacity="0.25" />
+        <circle cx="115" cy="103" r="6.5" fill="#67e8f9" />
+        <ellipse cx="115" cy="103" rx="11" ry="4" fill="none" stroke="#f472b6" strokeWidth="2" transform="rotate(-18 115 103)" />
+        <path d="M115 111l-3 10 3-4 3 4z" fill="#22d3ee" opacity="0.6" />
+        <circle cx="164" cy="86" r="4" fill="#fde047" />
+        <circle cx="164" cy="86" r="7" fill="none" stroke="#fef3c7" strokeWidth="1.5" opacity="0.75" />
+        <circle cx="68" cy="72" r="3" fill="#fde047" />
+        <path d="M32 106l18-5m-6-16l12 6m118 11l-14-4" stroke="#a78bfa" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+      </svg>
+      <span className="absolute -left-5 -top-4 grid size-10 -rotate-12 place-items-center rounded-2xl bg-grape text-white shadow-[0_8px_16px_-8px_rgba(23,20,68,0.5)] ring-4 ring-white/50">
+        <Sparkles className="size-5" aria-hidden />
+      </span>
+    </div>
+  );
+}
+
+function VeintiunoArt() {
+  return (
+    <div className="relative h-32 w-44">
+      <div className="absolute left-4 top-4 -rotate-[16deg] rounded-[18px] border-2 border-white/70 bg-white px-3 py-2.5 shadow-[0_18px_26px_-14px_rgba(43,36,64,0.55)]">
+        <p className="font-display text-2xl font-black leading-none text-[#dc2626]">10<span className="ml-0.5 text-base">♥</span></p>
+        <HeartMini className="mx-auto mt-2 size-7 fill-[#f87171] text-[#dc2626]" />
+      </div>
+      <div className="absolute left-1/2 top-1 z-10 -translate-x-1/2 rotate-[2deg] rounded-[18px] border-2 border-white/70 bg-white px-3 py-2.5 shadow-[0_18px_26px_-14px_rgba(43,36,64,0.55)]">
+        <p className="font-display text-2xl font-black leading-none text-[#111827]">A<span className="ml-0.5 text-base">♠</span></p>
+        <p className="mt-1 text-center text-2xl text-[#111827]">♠</p>
+      </div>
+      <div className="absolute right-3 top-5 rotate-[14deg] rounded-[18px] border-2 border-white/70 bg-gradient-to-br from-[#4c1d95] to-[#312e81] p-2 shadow-[0_18px_26px_-14px_rgba(43,36,64,0.65)]">
+        <div className="grid h-[68px] w-[48px] place-items-center rounded-xl border border-white/30 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.35)_1px,transparent_1.4px)] [background-size:8px_8px] text-lg text-white/85">
+          ✦
+        </div>
+      </div>
+      <span className="absolute -bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full bg-sun px-3 py-1 font-display text-[11px] font-black text-[#241604] shadow-lg ring-2 ring-white/70">
+        21
+      </span>
+      <span className="absolute -left-6 top-0 grid size-9 -rotate-12 place-items-center rounded-full bg-coral text-[10px] font-black text-white shadow-lg ring-4 ring-white/55">
+        +10
+      </span>
+    </div>
+  );
+}
+
+function HeartMini({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path d="M12 21s-7.5-4.6-9.4-9.1C1.1 8 3.6 4.6 7.2 5.2c2 .3 3.5 1.7 4.8 3.3 1.3-1.6 2.8-3 4.8-3.3 3.6-.6 6.1 2.8 4.6 6.7C19.5 16.4 12 21 12 21z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function MemoriaGalacticaArt() {
+  const cards = [
+    { icon: '🪐', back: false, rotate: '-rotate-6' },
+    { icon: '✦', back: true, rotate: 'rotate-3' },
+    { icon: '🚀', back: false, rotate: 'rotate-2' },
+    { icon: '★', back: false, rotate: '-rotate-3' },
+  ];
+  return (
+    <div className="relative h-32 w-40">
+      <div className="grid grid-cols-2 gap-2 rounded-[22px] border border-white/55 bg-[radial-gradient(circle_at_top,_#4c1d95,_#11113a_70%)] p-2.5 shadow-[0_18px_28px_-14px_rgba(23,20,68,0.6)]">
+        {cards.map((card, index) => (
+          <span
+            key={index}
+            className={clsx(
+              'grid aspect-[4/5] place-items-center rounded-xl border-2 text-2xl shadow-[0_6px_12px_-6px_rgba(0,0,0,0.5)]',
+              card.rotate,
+              card.back
+                ? 'border-sky/40 bg-gradient-to-br from-[#312e81] to-[#1e1b4b] text-sky'
+                : 'border-white/70 bg-[#f8fafc] text-grape-dark',
+            )}
+          >
+            {card.icon}
+          </span>
+        ))}
+      </div>
+      <span className="absolute -right-5 top-2 rounded-full bg-sun px-2.5 py-1 font-display text-[11px] font-black text-[#241604] shadow-lg ring-2 ring-white/60">
+        8 parejas
+      </span>
+      <Sparkles className="absolute -left-4 bottom-1 size-6 text-white drop-shadow" aria-hidden />
+    </div>
+  );
+}
+
+function DianaCosmicaArt() {
+  return (
+    <div className="relative h-32 w-40">
+      <div className="absolute left-1/2 top-1/2 grid size-24 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[7px] border-white/85 bg-[radial-gradient(circle,_#fb7185_0_26%,#fff7ed_26%_49%,#f59e0b_49%_72%,#7c3aed_72%_100%)] shadow-[0_16px_28px_-14px_rgba(23,20,68,0.65)]">
+        <span className="size-4 rounded-full bg-white shadow" />
+      </div>
+      <span className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border-2 border-white/70 bg-sky text-[14px] font-black text-white shadow-lg">
+        ✦
+      </span>
+      <span className="absolute bottom-1 left-1 size-6 rounded-full border-2 border-white/70 bg-mint shadow-lg" />
+      <span className="absolute bottom-6 right-2 size-4 rounded-full border-2 border-white/70 bg-sun shadow-lg" />
+      <Sparkles className="absolute left-4 top-2 size-5 text-white drop-shadow" aria-hidden />
+    </div>
+  );
+}
+
+function SaltarinEstelarArt() {
+  return (
+    <div className="relative h-32 w-40">
+      <span className="absolute inset-x-3 bottom-4 h-6 rounded-full border-2 border-white/70 bg-gradient-to-r from-sky via-grape to-rose shadow-[0_10px_18px_-10px_rgba(23,20,68,0.6)]" />
+      <span className="absolute inset-x-6 bottom-7 h-2.5 rounded-full bg-white/55 blur-[1px]" />
+      <span className="absolute bottom-9 left-1/2 grid size-16 -translate-x-1/2 rotate-[-6deg] place-items-center rounded-full border-4 border-white/80 bg-sun text-3xl shadow-[0_12px_22px_-10px_rgba(23,20,68,0.65)]">
+        ⭐
+      </span>
+      <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-full border-2 border-white/70 bg-white/90 text-base shadow">
+        ✨
+      </span>
+      <span className="absolute left-3 top-6 size-4 rounded-full bg-white/70 shadow" />
+      <Sparkles className="absolute right-5 bottom-2 size-5 text-white drop-shadow" aria-hidden />
     </div>
   );
 }

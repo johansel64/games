@@ -70,16 +70,16 @@ try {
   {
     const { ctx, page } = await newPage('graphics-home');
     await page.goto(BASE, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: /^Jugar Memoria/ }).waitFor();
+    await page.getByRole('button', { name: 'Jugar Memoria', exact: true }).waitFor();
     const categoryButtons = page.locator('#juegos button[aria-pressed]').filter({ has: page.locator('svg[role="presentation"]') });
-    check((await categoryButtons.count()) === 7, 'las 7 categorías (Todos + 6) usan ilustraciones SVG propias');
-    check((await page.locator('#juegos svg[role="presentation"]').count()) >= 7, 'las ilustraciones de categoría están visibles');
+    check((await categoryButtons.count()) === 9, 'las 9 categorías (Todos + 8) usan ilustraciones SVG propias');
+    check((await page.locator('#juegos svg[role="presentation"]').count()) >= 9, 'las ilustraciones de categoría están visibles');
     await page.locator('#juegos').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/interactive-home-categories.png` });
 
     // Crear sala de Memoria y comprobar el arte del lobby y de la cabecera del juego
-    await page.getByRole('button', { name: /^Jugar Memoria/ }).click();
+    await page.getByRole('button', { name: 'Jugar Memoria', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await page.getByRole('checkbox', { name: /Jugar solo contra la IA/ }).check();
     await dialog.getByRole('radio', { name: /Fácil/ }).click();

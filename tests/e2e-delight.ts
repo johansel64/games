@@ -72,7 +72,7 @@ async function createRoomViaUi(
   solo = false,
 ): Promise<string> {
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: `Jugar ${gameName}` }).click();
+  await page.getByRole('button', { name: `Jugar ${gameName}`, exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
   if (solo) {
@@ -101,14 +101,14 @@ try {
     const host = (await newPage('home-delight')).page;
     await host.goto(BASE, { waitUntil: 'networkidle' });
     await host.getByRole('button', { name: 'Jugar Tres en raya' }).waitFor();
-    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 16, 'el catálogo debe mostrar 16 juegos');
+    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 22, 'el catálogo debe mostrar 22 juegos');
     await host.getByRole('button', { name: /^Con IA/ }).click();
     check((await host.getByRole('button', { name: /^Jugar / }).count()) === 10, 'el filtro Con IA debe mostrar 10 juegos');
     check((await host.getByRole('button', { name: 'Jugar Charadas' }).count()) === 0, 'Charadas no debe aparecer en Con IA');
     check((await host.getByRole('button', { name: 'Jugar Bingo familiar' }).count()) === 0, 'Bingo no debe aparecer en Con IA');
     await host.screenshot({ path: `${SHOTS}/delight-home-ia-filter.png` });
     await host.getByRole('button', { name: /^Con IA/ }).click();
-    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 16, 'quitar el filtro devuelve los 16 juegos');
+    check((await host.getByRole('button', { name: /^Jugar / }).count()) === 22, 'quitar el filtro devuelve los 22 juegos');
     await host.getByRole('button', { name: 'Sorpréndeme' }).click();
     const dialog = host.getByRole('dialog');
     await dialog.getByRole('heading', { name: 'Prepara tu sala' }).waitFor({ timeout: 6000 });

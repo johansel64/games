@@ -44,6 +44,7 @@ if (phpCheck !== null && phpCheck.exitCode === 0) {
 }
 
 run('TypeScript + build de producción (Vite)', [process.execPath, 'run', '--cwd', 'frontend', 'build']);
+run('Auditoría de bundle', [process.execPath, 'run', join(root, 'scripts', 'audit-bundle.ts')]);
 
 if (failures > 0) {
   console.error(`\n✗ Comprobación fallida (${failures} problema(s)).`);

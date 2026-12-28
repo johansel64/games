@@ -67,7 +67,7 @@ async function createRoomViaUi(
   difficulty?: string,
 ): Promise<string> {
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: `Jugar ${gameName}` }).click();
+  await page.getByRole('button', { name: `Jugar ${gameName}`, exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
   if (solo) {

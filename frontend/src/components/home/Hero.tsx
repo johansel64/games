@@ -63,7 +63,7 @@ export function Hero({ onCreate, onJoin }: HeroProps) {
             </li>
             <li className="flex items-center gap-1.5">
               <Sparkles className="size-4 text-grape-dark" aria-hidden />
-              Con IA y Bingo familiar
+              Arcade 2D, IA y Bingo familiar
             </li>
           </ul>
         </div>

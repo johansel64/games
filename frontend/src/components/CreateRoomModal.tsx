@@ -6,6 +6,7 @@ import type { BotDifficulty, Game } from '../types';
 import { api, ApiError } from '../lib/api';
 import { BOT_DIFFICULTIES } from '../lib/bot';
 import { getGameIcon, getGameTheme, playersLabel, isAvailable } from '../lib/games';
+import { isRoomGame } from '../lib/gameModules';
 import { loadProfile, saveProfile } from '../lib/profile';
 import { useToast } from '../contexts/ToastContext';
 import { useSound } from '../contexts/SoundContext';
@@ -48,7 +49,9 @@ export function CreateRoomModal({
   useEffect(() => {
     if (!open) return;
     const profile = loadProfile();
-    const preselected = initialSlug ? (games.find((game) => game.slug === initialSlug && isAvailable(game)) ?? null) : null;
+    const preselected = initialSlug
+      ? (games.find((game) => game.slug === initialSlug && isAvailable(game) && isRoomGame(game)) ?? null)
+      : null;
     setSelected(preselected);
     setStep(preselected ? 'profile' : 'game');
     setNickname(profile.nickname);
@@ -101,7 +104,7 @@ export function CreateRoomModal({
     }
   };
 
-  const availableGames = games.filter(isAvailable);
+  const availableGames = games.filter(isAvailable).filter(isRoomGame);
   const selectedTheme = selected ? getGameTheme(selected.theme) : null;
   const SelectedIcon = selected ? getGameIcon(selected.icon) : Sparkles;
 

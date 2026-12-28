@@ -135,9 +135,9 @@ async function act(code: string, token: string, type: string, payload: Record<st
 console.log(`\nGame Hub · Pruebas de los 4 juegos nuevos y modos contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
-await test('Catálogo de 16 juegos y permisos de modos según el juego', async () => {
+await test('Catálogo de 22 juegos y permisos de modos según el juego', async () => {
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 16, 'cantidad de juegos');
+  eq(games.length, 22, 'cantidad de juegos');
   const available = games.filter((g) => g.status === 'available').map((g) => g.slug);
   eq(
     JSON.stringify(available),
@@ -145,13 +145,51 @@ await test('Catálogo de 16 juegos y permisos de modos según el juego', async (
       'tres-en-raya', 'cuatro-en-linea', 'memoria', 'piedra-papel-tijera', 'trivia-familiar',
       'dibuja-y-adivina', 'adivina-quien', 'damas', 'palabras',
       'quien-soy', 'charadas', 'telefono-descompuesto', 'ahorcado', 'bingo-familiar', 'ajedrez', 'buscaminas',
+      'carrera-nube', 'circuito-neon', 'veintiuno-familiar', 'memoria-galactica', 'diana-cosmica', 'saltarin-estelar',
     ]),
-    '16 juegos disponibles',
+    '22 juegos disponibles',
   );
   assert(games.some((g) => g.slug === 'bingo-familiar' && g.category === 'Fiesta y reuniones'), 'Bingo en Fiesta y reuniones');
 
   const { code, actor: host } = await createRoom('tres-en-raya', 'ModosHost', 'zorro');
   const guest = await joinRoom(code, 'ModosGuest', 'panda');
+
+  expectError(
+    await api('POST', `/rooms/${code}/game`, { token: host.token, body: { game_slug: 'carrera-nube' } }),
+    422,
+    'GAME_NOT_ROOM',
+    'no se cambia una sala a un juego instantáneo',
+  );
+  expectError(
+    await api('POST', `/rooms/${code}/game`, { token: host.token, body: { game_slug: 'circuito-neon' } }),
+    422,
+    'GAME_NOT_ROOM',
+    'no se cambia una sala a un juego 3D instantáneo',
+  );
+  expectError(
+    await api('POST', `/rooms/${code}/game`, { token: host.token, body: { game_slug: 'veintiuno-familiar' } }),
+    422,
+    'GAME_NOT_ROOM',
+    'no se cambia una sala a un juego de cartas instantáneo',
+  );
+  expectError(
+    await api('POST', `/rooms/${code}/game`, { token: host.token, body: { game_slug: 'memoria-galactica' } }),
+    422,
+    'GAME_NOT_ROOM',
+    'no se cambia una sala a un juego de memoria instantáneo',
+  );
+  expectError(
+    await api('POST', `/rooms/${code}/game`, { token: host.token, body: { game_slug: 'diana-cosmica' } }),
+    422,
+    'GAME_NOT_ROOM',
+    'no se cambia una sala a un juego 3D de puntería instantáneo',
+  );
+  expectError(
+    await api('POST', `/rooms/${code}/game`, { token: host.token, body: { game_slug: 'saltarin-estelar' } }),
+    422,
+    'GAME_NOT_ROOM',
+    'no se cambia una sala a un juego de plataformas instantáneo',
+  );
 
   let snap = expectOk(await api('POST', `/rooms/${code}/mode`, { token: host.token, body: { mode: 'tournament' } }), 'modo torneo');
   eq(snap.mode.type, 'tournament', 'tipo torneo');

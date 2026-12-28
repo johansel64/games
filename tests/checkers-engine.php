@@ -118,7 +118,7 @@ $moves = $engine->sanitizeState($state, 1)['legal_moves'];
 $destinations = array_column($moves, 'to');
 sort($destinations);
 check(
-    $destinations === [0, 6, 9, 13, 18, 20, 34, 36, 41, 45, 48, 54, 55, 63],
+    $destinations === [0, 6, 9, 13, 18, 20, 34, 36, 41, 45, 48, 54, 63],
     'la reina se desliza por todas las casillas libres en las cuatro diagonales',
 );
 
@@ -126,7 +126,7 @@ $state['board'][18] = ['p' => 2, 'k' => false];
 $moves = $engine->sanitizeState($state, 1)['legal_moves'];
 $captureTargets = array_column($moves, 'to');
 sort($captureTargets);
-check($captureTargets === [9, 0], 'la reina captura a distancia y puede aterrizar en cualquiera de las casillas libres posteriores');
+check($captureTargets === [0, 9], 'la reina captura a distancia y puede aterrizar en cualquiera de las casillas libres posteriores');
 check(
     count(array_filter($moves, static fn (array $move): bool => $move['captured'] === 18)) === 2,
     'las dos opciones de aterrizaje registran la ficha capturada',

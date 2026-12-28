@@ -32,7 +32,7 @@ check((await page.getByRole('button', { name: 'Jugar Charadas' }).count()) === 1
 check((await page.getByRole('button', { name: 'Jugar Tres en raya' }).count()) === 0, 'Tres en raya no debe estar en Fiesta y reuniones');
 await page.getByRole('button', { name: /^Fiesta y reuniones/ }).click();
 await page.getByRole('button', { name: /^Todos/ }).click();
-check((await page.getByRole('button', { name: /^Jugar / }).count()) === 16, 'Todos debe mostrar 16 juegos');
+check((await page.getByRole('button', { name: /^Jugar / }).count()) === 22, 'Todos debe mostrar 22 juegos');
 
 await page.getByRole('button', { name: 'Crear sala', exact: true }).first().click();
 const dialog = page.getByRole('dialog');

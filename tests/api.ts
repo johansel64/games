@@ -121,13 +121,13 @@ async function state(code: string, token: string, after: number | null = null): 
 console.log(`\nGame Hub · Pruebas de API contra ${API}\n`);
 
 // ---------------------------------------------------------------------------
-await test('Salud y catálogo de juegos (16 disponibles, con Bingo, Ajedrez y Buscaminas)', async () => {
+await test('Salud y catálogo de juegos (22 disponibles, con Bingo, Ajedrez, Buscaminas, Carrera Nube, Circuito Neón 3D, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D y Saltarín Estelar)', async () => {
   const health = expectOk(await api('GET', '/health'), 'health');
   eq(health.status, 'ok', 'health.status');
   eq(health.database, 'ok', 'health.database');
 
   const games: any[] = expectOk(await api('GET', '/games'), 'games').games;
-  eq(games.length, 16, 'cantidad de juegos');
+  eq(games.length, 22, 'cantidad de juegos');
   const available = games.filter((g) => g.status === 'available').map((g) => g.slug);
   eq(
     JSON.stringify(available),
@@ -148,6 +148,12 @@ await test('Salud y catálogo de juegos (16 disponibles, con Bingo, Ajedrez y Bu
       'bingo-familiar',
       'ajedrez',
       'buscaminas',
+      'carrera-nube',
+      'circuito-neon',
+      'veintiuno-familiar',
+      'memoria-galactica',
+      'diana-cosmica',
+      'saltarin-estelar',
     ]),
     'disponibles',
   );
@@ -163,11 +169,30 @@ await test('Salud y catálogo de juegos (16 disponibles, con Bingo, Ajedrez y Bu
     'bingo-familiar': 'Fiesta y reuniones',
     'ajedrez': 'Estrategia',
     'buscaminas': 'Estrategia',
+    'carrera-nube': 'Arcade',
+    'circuito-neon': 'Mundo 3D',
+    'veintiuno-familiar': 'Familiares',
+    'memoria-galactica': 'Familiares',
+    'diana-cosmica': 'Mundo 3D',
+    'saltarin-estelar': 'Arcade',
   };
   for (const [slug, category] of Object.entries(expectedCategories)) {
     eq(games.find((g) => g.slug === slug)?.category, category, `categoría de ${slug}`);
   }
   assert(games.every((g) => Number.isInteger(g.min_players) && Number.isInteger(g.max_players)), 'números como enteros');
+  eq(games.find((g) => g.slug === 'carrera-nube')?.play_mode, 'instant', 'Carrera Nube es un juego instantáneo');
+  eq(games.find((g) => g.slug === 'tres-en-raya')?.play_mode, 'room', 'Tres en raya es un juego de sala');
+  eq(games.find((g) => g.slug === 'carrera-nube')?.supports_bot, false, 'Carrera Nube no usa IA de sala');
+  eq(games.find((g) => g.slug === 'circuito-neon')?.play_mode, 'instant', 'Circuito Neón 3D es un juego instantáneo');
+  eq(games.find((g) => g.slug === 'circuito-neon')?.supports_bot, false, 'Circuito Neón 3D no usa IA de sala');
+  eq(games.find((g) => g.slug === 'veintiuno-familiar')?.play_mode, 'instant', 'Veintiuno Familiar es un juego instantáneo');
+  eq(games.find((g) => g.slug === 'veintiuno-familiar')?.supports_bot, false, 'Veintiuno Familiar no usa IA de sala');
+  eq(games.find((g) => g.slug === 'memoria-galactica')?.play_mode, 'instant', 'Memoria Galáctica es un juego instantáneo');
+  eq(games.find((g) => g.slug === 'memoria-galactica')?.supports_bot, false, 'Memoria Galáctica no usa IA de sala');
+  eq(games.find((g) => g.slug === 'diana-cosmica')?.play_mode, 'instant', 'Diana Cósmica 3D es un juego instantáneo');
+  eq(games.find((g) => g.slug === 'diana-cosmica')?.supports_bot, false, 'Diana Cósmica 3D no usa IA de sala');
+  eq(games.find((g) => g.slug === 'saltarin-estelar')?.play_mode, 'instant', 'Saltarín Estelar es un juego instantáneo');
+  eq(games.find((g) => g.slug === 'saltarin-estelar')?.supports_bot, false, 'Saltarín Estelar no usa IA de sala');
 });
 
 // ---------------------------------------------------------------------------
@@ -175,6 +200,12 @@ await test('Validaciones de creación y autenticación de invitados', async () =
   expectError(await api('POST', '/rooms', { body: { game_slug: 'tres-en-raya', nickname: 'A', avatar: 'zorro' } }), 422, 'VALIDATION_ERROR', 'apodo corto');
   expectError(await api('POST', '/rooms', { body: { game_slug: 'tres-en-raya', nickname: 'Ana', avatar: 'dragon' } }), 422, 'VALIDATION_ERROR', 'avatar inválido');
   expectError(await api('POST', '/rooms', { body: { game_slug: 'no-existe', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_FOUND', 'juego inexistente');
+  expectError(await api('POST', '/rooms', { body: { game_slug: 'carrera-nube', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_ROOM', 'juego instantáneo no crea sala');
+  expectError(await api('POST', '/rooms', { body: { game_slug: 'circuito-neon', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_ROOM', 'juego 3D instantáneo no crea sala');
+  expectError(await api('POST', '/rooms', { body: { game_slug: 'veintiuno-familiar', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_ROOM', 'juego de cartas instantáneo no crea sala');
+  expectError(await api('POST', '/rooms', { body: { game_slug: 'memoria-galactica', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_ROOM', 'juego de memoria instantáneo no crea sala');
+  expectError(await api('POST', '/rooms', { body: { game_slug: 'diana-cosmica', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_ROOM', 'juego 3D de puntería instantáneo no crea sala');
+  expectError(await api('POST', '/rooms', { body: { game_slug: 'saltarin-estelar', nickname: 'Ana', avatar: 'zorro' } }), 422, 'GAME_NOT_ROOM', 'juego de plataformas instantáneo no crea sala');
   expectError(await api('GET', '/rooms/ABC234/state'), 401, 'GUEST_REQUIRED', 'estado sin token');
   expectError(await api('GET', '/rooms/ZZZZZZ/preview'), 404, 'ROOM_NOT_FOUND', 'preview inexistente');
   expectError(await api('GET', '/rooms/abc/preview'), 404, 'ROOM_NOT_FOUND', 'código inválido');

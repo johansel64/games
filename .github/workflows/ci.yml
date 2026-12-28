@@ -71,3 +71,86 @@ jobs:
 
       - name: Ejecutar pruebas de integración de la API
         run: API_URL=http://127.0.0.1:8001/api bun run test:api
+
+  e2e:
+    name: E2E Playwright (catálogo, juegos instantáneos, retos y calidad)
+    runs-on: ubuntu-latest
+    needs: calidad
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: gamehub_test
+          MYSQL_USER: gamehub
+          MYSQL_PASSWORD: gamehub_ci_pass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      GAMEHUB_CONFIG: ${{ github.workspace }}/backend/config/config.test.php
+      SHOTS_DIR: ${{ github.workspace }}/artifacts/shots
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Configurar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, mbstring, openssl
+          coverage: none
+
+      - name: Instalar dependencias
+        run: bun install --frozen-lockfile
+
+      - name: Preparar base de datos de pruebas
+        run: |
+          cp backend/config/config.test.example.php backend/config/config.test.php
+          sed -i "s/'pass' => 'CAMBIAR'/'pass' => 'gamehub_ci_pass'/" backend/config/config.test.php
+          GAMEHUB_CONFIG="$PWD/backend/config/config.test.php" php backend/bin/setup-database.php
+
+      - name: Arrancar API y frontend
+        run: |
+          GAMEHUB_CONFIG="$PWD/backend/config/config.test.php" php -S 127.0.0.1:8000 -t backend/public backend/public/router.php > /tmp/gamehub-php-e2e.log 2>&1 &
+          bun run --cwd frontend dev -- --host 127.0.0.1 --port 5173 > /tmp/gamehub-vite.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/api/health > /dev/null && curl -fsS http://127.0.0.1:5173 > /dev/null; then
+              exit 0
+            fi
+            sleep 0.5
+          done
+          cat /tmp/gamehub-php-e2e.log /tmp/gamehub-vite.log
+          exit 1
+
+      - name: Localizar Chrome del sistema
+        run: |
+          CHROME=$(command -v google-chrome || command -v google-chrome-stable || true)
+          if [ -z "$CHROME" ]; then
+            echo "No se encontró Google Chrome en el runner" >&2
+            exit 1
+          fi
+          echo "CHROME_PATH=$CHROME" >> "$GITHUB_ENV"
+
+      - name: Ejecutar suite E2E completa
+        run: bun run test:e2e
+
+      - name: Guardar capturas si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots
+          path: artifacts/shots
+          if-no-files-found: ignore

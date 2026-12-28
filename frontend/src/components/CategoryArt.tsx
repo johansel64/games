@@ -12,6 +12,8 @@ interface CategoryArtProps {
 const PALETTES: Record<string, { bg: string; accent: string }> = {
   Todos: { bg: 'from-[#2b2150] to-[#172235]', accent: '#c4b5fd' },
   Familiares: { bg: 'from-[#153f38] to-[#142436]', accent: '#6ee7b7' },
+  Arcade: { bg: 'from-[#193c5c] to-[#221d4a]', accent: '#67e8f9' },
+  'Mundo 3D': { bg: 'from-[#2b1c59] to-[#12203d]', accent: '#c4b5fd' },
   'Trivia y conocimiento': { bg: 'from-[#2d2557] to-[#172235]', accent: '#fcd34d' },
   Palabras: { bg: 'from-[#19374a] to-[#142235]', accent: '#67e8f9' },
   Estrategia: { bg: 'from-[#3b2a16] to-[#1d2232]', accent: '#fbbf24' },
@@ -28,6 +30,8 @@ export function CategoryArt({ category, className }: CategoryArtProps) {
     <svg viewBox="0 0 180 92" className={className} role="presentation" aria-hidden focusable="false">
       {category === 'Todos' && <TodosArt />}
       {category === 'Familiares' && <FamiliaresArt />}
+      {category === 'Arcade' && <ArcadeArt />}
+      {category === 'Mundo 3D' && <Mundo3DArt />}
       {category === 'Trivia y conocimiento' && <TriviaArt />}
       {category === 'Palabras' && <PalabrasArt />}
       {category === 'Estrategia' && <EstrategiaArt />}
@@ -69,6 +73,41 @@ function FamiliaresArt() {
       <circle cx="126" cy="46" r="11" fill="#fcd34d" />
       <circle cx="126" cy="46" r="4.5" fill="#1d2232" />
       <path d="M146 28l2.5 5.5L154 36l-5.5 2.5L146 44l-2.5-5.5L138 36l5.5-2.5z" fill="#6ee7b7" />
+    </g>
+  );
+}
+
+function ArcadeArt() {
+  return (
+    <g>
+      <circle cx="145" cy="28" r="24" fill="#22d3ee" opacity="0.18" />
+      <path d="M16 72c28-20 55-20 84-2s58 15 82-7v22H16z" fill="#22d3ee" opacity="0.55" />
+      <path d="M16 76c30-12 58-10 86 2s54 8 78-5v14H16z" fill="#8b5cf6" opacity="0.7" />
+      <circle cx="66" cy="42" r="18" fill="#67e8f9" />
+      <circle cx="59" cy="39" r="2.5" fill="#0b1120" />
+      <circle cx="73" cy="39" r="2.5" fill="#0b1120" />
+      <path d="M62 47c3 3 6 3 9 0" stroke="#0b1120" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <path d="M118 22l3.8 7.7 8.5 1.2-6.1 6 1.4 8.4-7.6-4-7.6 4 1.4-8.4-6.1-6 8.5-1.2z" fill="#fcd34d" />
+      <path d="M130 52l8 16 8-16z" fill="#fb7185" />
+      <path d="M28 26l2.5 5.5L36 34l-5.5 2.5L28 42l-2.5-5.5L20 34l5.5-2.5z" fill="#f9a8d4" />
+      <circle cx="154" cy="58" r="4.5" fill="#fcd34d" />
+    </g>
+  );
+}
+
+function Mundo3DArt() {
+  return (
+    <g>
+      <circle cx="146" cy="24" r="23" fill="#c4b5fd" opacity="0.18" />
+      <path d="M56 20l32 16v31L56 51V20z" fill="#8b5cf6" />
+      <path d="M88 36l32-16v31L88 67V36z" fill="#4c1d95" />
+      <path d="M56 20l32-16 32 16-32 16-32-16z" fill="#a78bfa" />
+      <path d="M56 51v24l32 18V87m0 6l32-18V51" fill="none" stroke="#c4b5fd" strokeWidth="2.6" strokeLinejoin="round" opacity="0.75" />
+      <path d="M118 79l15 8v17l-15-8z" fill="#22d3ee" opacity="0.85" />
+      <circle cx="144" cy="58" r="7" fill="#fde047" />
+      <circle cx="144" cy="58" r="12" fill="none" stroke="#fef3c7" strokeWidth="2" opacity="0.7" />
+      <path d="M26 62l2.6 5.6L34 70l-5.4 2.5L26 78l-2.5-5.5L18 70l5.5-2.4z" fill="#f9a8d4" />
+      <circle cx="154" cy="38" r="3" fill="#67e8f9" />
     </g>
   );
 }
