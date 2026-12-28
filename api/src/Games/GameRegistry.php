@@ -20,6 +20,8 @@ final class GameRegistry
             new TriviaEngine(),
             new MemoryEngine(),
             new CheckersEngine(),
+            new ChessEngine(),
+            new MinesweeperEngine(),
             new GuessWhoEngine(),
             new DrawGuessEngine(),
             new WordChainEngine(),

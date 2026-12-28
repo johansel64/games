@@ -37,6 +37,7 @@ final class GameModes
         'tres-en-raya',
         'cuatro-en-linea',
         'damas',
+        'ajedrez',
         'adivina-quien',
         'piedra-papel-tijera',
     ];
@@ -58,6 +59,7 @@ final class GameModes
         'tres-en-raya',
         'cuatro-en-linea',
         'damas',
+        'ajedrez',
         'piedra-papel-tijera',
         'memoria',
         'adivina-quien',

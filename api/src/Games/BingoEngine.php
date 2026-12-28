@@ -11,27 +11,31 @@ use GameHub\ApiException;
  * - El anfitrión controla el sorteo (manual o automático) y puede pausar la partida.
  * - Cada jugador recibe un cartón 5×5 único (B 1-15, I 16-30, N 31-45, G 46-60, O 61-75) con centro LIBRE.
  * - Cada jugador marca sus números; el servidor valida que el número haya salido y valida los BINGO.
- * - Se juega una ronda por cada modalidad seleccionada (línea horizontal/vertical, diagonal, esquinas o cartón lleno).
+ * - Se juega una ronda por cada patrón seleccionado (línea, X, L, T, cuatro esquinas o cartón lleno).
  * - Al completar una modalidad, el jugador que canta BINGO primero gana esa ronda; el anfitrión avanza a la siguiente.
  */
 final class BingoEngine extends AbstractGame
 {
     public const MODALITIES = [
-        'linea_horizontal' => [
-            'label' => 'Línea horizontal',
-            'description' => 'Completa una fila completa de 5 casillas.',
+        'linea' => [
+            'label' => 'Cualquier línea',
+            'description' => 'Completa una fila, una columna o cualquiera de las dos diagonales.',
         ],
-        'linea_vertical' => [
-            'label' => 'Línea vertical',
-            'description' => 'Completa una columna completa de 5 casillas.',
+        'x' => [
+            'label' => 'X',
+            'description' => 'Completa las dos diagonales: 9 casillas contando el centro libre.',
         ],
-        'diagonal' => [
-            'label' => 'Línea diagonal',
-            'description' => 'Completa una diagonal completa de 5 casillas.',
+        'l' => [
+            'label' => 'L',
+            'description' => 'Completa dos brazos de 5 casillas que se juntan en una esquina.',
+        ],
+        't' => [
+            'label' => 'T',
+            'description' => 'Completa una línea de 5 y otra perpendicular que nace en su centro.',
         ],
         'esquinas' => [
-            'label' => 'Cuatro esquinas',
-            'description' => 'Marca las cuatro esquinas del cartón.',
+            'label' => 'Cuatro esquinas (4)',
+            'description' => 'Marca las cuatro esquinas. Es un patrón ganador propio, no cartón lleno ni X.',
         ],
         'carton_lleno' => [
             'label' => 'Cartón lleno',
@@ -39,7 +43,8 @@ final class BingoEngine extends AbstractGame
         ],
     ];
 
-    public const DEFAULT_MODALITIES = ['linea_horizontal'];
+    public const DEFAULT_MODALITIES = ['linea'];
+    private const LEGACY_MODALITIES = ['linea_horizontal', 'linea_vertical', 'diagonal'];
     public const AUTO_DRAW_MS = 4000;
     public const MIN_NUMBER = 1;
     public const MAX_NUMBER = 75;
@@ -85,7 +90,7 @@ final class BingoEngine extends AbstractGame
 
     public static function isValidModality(mixed $value): bool
     {
-        return is_string($value) && isset(self::MODALITIES[$value]);
+        return is_string($value) && (isset(self::MODALITIES[$value]) || in_array($value, self::LEGACY_MODALITIES, true));
     }
 
     public static function isValidModalitiesList(mixed $value): bool
@@ -110,7 +115,8 @@ final class BingoEngine extends AbstractGame
         if (is_array($value)) {
             foreach ($value as $item) {
                 if (self::isValidModality($item)) {
-                    $picked[(string) $item] = true;
+                    $canonical = in_array($item, self::LEGACY_MODALITIES, true) ? 'linea' : (string) $item;
+                    $picked[$canonical] = true;
                 }
             }
         }
@@ -125,7 +131,8 @@ final class BingoEngine extends AbstractGame
 
     public static function modalityLabel(string $id): string
     {
-        return self::MODALITIES[$id]['label'] ?? $id;
+        $canonical = in_array($id, self::LEGACY_MODALITIES, true) ? 'linea' : $id;
+        return self::MODALITIES[$canonical]['label'] ?? $id;
     }
 
     public function initState(array $playerIds, array $options, int $nowMs): array
@@ -550,7 +557,12 @@ final class BingoEngine extends AbstractGame
             return is_int($value) && isset($drawnSet[$value]);
         };
 
-        if ($modality === 'linea_horizontal') {
+        // Estados guardados por versiones anteriores pueden conservar los IDs legacy.
+        if (in_array($modality, self::LEGACY_MODALITIES, true)) {
+            $modality = 'linea';
+        }
+
+        if ($modality === 'linea') {
             for ($row = 0; $row < 5; $row++) {
                 $ok = true;
                 for ($col = 0; $col < 5; $col++) {
@@ -563,10 +575,6 @@ final class BingoEngine extends AbstractGame
                     return true;
                 }
             }
-            return false;
-        }
-
-        if ($modality === 'linea_vertical') {
             for ($col = 0; $col < 5; $col++) {
                 $ok = true;
                 for ($row = 0; $row < 5; $row++) {
@@ -579,10 +587,6 @@ final class BingoEngine extends AbstractGame
                     return true;
                 }
             }
-            return false;
-        }
-
-        if ($modality === 'diagonal') {
             $main = true;
             $anti = true;
             for ($i = 0; $i < 5; $i++) {
@@ -594,6 +598,51 @@ final class BingoEngine extends AbstractGame
                 }
             }
             return $main || $anti;
+        }
+
+        if ($modality === 'x') {
+            for ($i = 0; $i < 5; $i++) {
+                if (!$marked($i * 5 + $i) || !$marked($i * 5 + (4 - $i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        if ($modality === 'l') {
+            $patterns = [];
+            foreach ([0, 4] as $edge) {
+                foreach ([0, 4] as $cornerRow) {
+                    $pattern = [];
+                    for ($i = 0; $i < 5; $i++) {
+                        $pattern[] = $i * 5 + $edge;
+                        $pattern[] = $cornerRow * 5 + $i;
+                    }
+                    $patterns[] = array_values(array_unique($pattern));
+                }
+            }
+            return $this->hasAnyMarkedPattern($patterns, $marked);
+        }
+
+        if ($modality === 't') {
+            $patterns = [];
+            $patterns[] = array_values(array_unique(array_merge(
+                range(0, 4),
+                array_map(static fn (int $row): int => $row * 5 + 2, range(1, 4)),
+            )));
+            $patterns[] = array_values(array_unique(array_merge(
+                range(20, 24),
+                array_map(static fn (int $row): int => $row * 5 + 2, range(0, 3)),
+            )));
+            $patterns[] = array_values(array_unique(array_merge(
+                [0, 5, 10, 15, 20],
+                array_map(static fn (int $col): int => 10 + $col, range(1, 4)),
+            )));
+            $patterns[] = array_values(array_unique(array_merge(
+                [4, 9, 14, 19, 24],
+                array_map(static fn (int $col): int => 10 + $col, range(0, 3)),
+            )));
+            return $this->hasAnyMarkedPattern($patterns, $marked);
         }
 
         if ($modality === 'esquinas') {
@@ -609,6 +658,27 @@ final class BingoEngine extends AbstractGame
             return true;
         }
 
+        return false;
+    }
+
+    /**
+     * @param list<list<int>> $patterns
+     * @param callable(int): bool $marked
+     */
+    private function hasAnyMarkedPattern(array $patterns, callable $marked): bool
+    {
+        foreach ($patterns as $pattern) {
+            $complete = true;
+            foreach ($pattern as $index) {
+                if (!$marked($index)) {
+                    $complete = false;
+                    break;
+                }
+            }
+            if ($complete) {
+                return true;
+            }
+        }
         return false;
     }
 }

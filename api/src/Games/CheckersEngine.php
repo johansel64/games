@@ -10,7 +10,7 @@ use GameHub\ApiException;
  * Damas clásicas 8×8 para 2 jugadores.
  * - Las piezas normales avanzan y comen en diagonal hacia adelante.
  * - Las capturas son obligatorias; si se puede seguir comiendo con la misma ficha, se debe continuar.
- * - Al llegar a la última fila la ficha se corona (reina) y puede moverse/comer en las cuatro diagonales.
+ * - Al llegar a la última fila la ficha se corona (reina) y puede deslizarse y capturar a distancia en las diagonales.
  * - Gana quien deje al rival sin fichas o sin movimientos legales; tablas tras 80 jugadas sin capturas.
  */
 final class CheckersEngine extends AbstractGame
@@ -425,14 +425,39 @@ final class CheckersEngine extends AbstractGame
         $dir = $this->forwardDirection($state, $playerId);
         $row = intdiv($index, 8);
         $col = $index % 8;
-        $lastRow = $dir === -1 ? 0 : 7;
         $moves = [];
 
-        $directions = $king
-            ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
-            : [[$dir, -1], [$dir, 1]];
+        $directions = $king ? [[-1, -1], [-1, 1], [1, -1], [1, 1]] : [[$dir, -1], [$dir, 1]];
 
         foreach ($directions as [$dr, $dc]) {
+            if ($king) {
+                $capturedIndex = null;
+                for ($distance = 1; ; $distance++) {
+                    $nr = $row + $dr * $distance;
+                    $nc = $col + $dc * $distance;
+                    if (!$this->inside($nr, $nc)) {
+                        break;
+                    }
+                    $targetIndex = $nr * 8 + $nc;
+                    $target = $state['board'][$targetIndex];
+                    if ($target === null) {
+                        $moves[] = [
+                            'from' => $index,
+                            'to' => $targetIndex,
+                            'captured' => $capturedIndex,
+                            'promotes' => false,
+                            'capture' => $capturedIndex !== null,
+                        ];
+                        continue;
+                    }
+                    if ($capturedIndex !== null || $target['p'] === $playerId) {
+                        break;
+                    }
+                    $capturedIndex = $targetIndex;
+                }
+                continue;
+            }
+
             // Movimiento simple
             $nr = $row + $dr;
             $nc = $col + $dc;
@@ -444,7 +469,7 @@ final class CheckersEngine extends AbstractGame
                     'from' => $index,
                     'to' => $nr * 8 + $nc,
                     'captured' => null,
-                    'promotes' => !$king && $nr === $lastRow,
+                    'promotes' => $nr === ($dir === -1 ? 0 : 7),
                     'capture' => false,
                 ];
                 continue;
@@ -461,7 +486,7 @@ final class CheckersEngine extends AbstractGame
                     'from' => $index,
                     'to' => $lr * 8 + $lc,
                     'captured' => $nr * 8 + $nc,
-                    'promotes' => !$king && $lr === $lastRow,
+                    'promotes' => $lr === ($dir === -1 ? 0 : 7),
                     'capture' => true,
                 ];
             }

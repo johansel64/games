@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace GameHub;
 
 use GameHub\Controllers\CatalogController;
+use GameHub\Controllers\ChallengeController;
 use GameHub\Controllers\RoomController;
 use GameHub\Http\Request;
 use GameHub\Http\Router;
+use GameHub\Services\ChallengeService;
 use GameHub\Services\GameService;
 use GameHub\Services\GuestService;
 use GameHub\Services\RoomService;
@@ -28,13 +30,21 @@ final class App
         $games = new GameService($pdo, $registry);
         $limiter = new RateLimiter($pdo, $config->appSecret());
         $rooms = new RoomService($pdo, $config, $guests, $games, $limiter);
+        $challenges = new ChallengeService($pdo, $config, $guests, $games, $limiter);
 
         $catalog = new CatalogController($pdo, $rooms);
         $room = new RoomController($rooms, $guests);
+        $challenge = new ChallengeController($challenges, $guests);
 
         $r = $this->router;
         $r->add('GET', '/health', fn (Request $req): array => $catalog->health());
         $r->add('GET', '/games', fn (Request $req): array => $catalog->games());
+
+        $r->add('POST', '/challenges', fn (Request $req): array => $challenge->create($req));
+        $r->add('GET', '/challenges/{code}', fn (Request $req, array $p): array => $challenge->show($req, $p));
+        $r->add('POST', '/challenges/{code}/join', fn (Request $req, array $p): array => $challenge->join($req, $p));
+        $r->add('POST', '/challenges/{code}/scores', fn (Request $req, array $p): array => $challenge->submitScore($req, $p));
+        $r->add('POST', '/challenges/{code}/close', fn (Request $req, array $p): array => $challenge->close($req, $p));
 
         $r->add('POST', '/rooms', fn (Request $req): array => $room->create($req));
         $r->add('GET', '/rooms/{code}/preview', fn (Request $req, array $p): array => $room->preview($req, $p));
