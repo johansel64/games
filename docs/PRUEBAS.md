@@ -391,3 +391,21 @@ Con esta etapa se completa la etapa 5 del plan: cartas, memoria 2D, segundo jueg
 | Ajuste de selectores | Los auxiliares `Jugar ${gameName}` de 6 E2E antiguos usan `exact: true` para evitar colisión entre `Memoria` y `Memoria Galáctica` |
 | CI | `.github/workflows/ci.yml` añade job `e2e` (MySQL 8.4, PHP 8.4, Bun 1.5, API 8000, Vite 5173, Chrome del sistema, `bun run test:e2e`, artefacto de capturas si falla) y `calidad` ejecuta también `audit:bundle` vía `check` |
 | `test:api` / unitarias | **49/49** API y **289/289** unitarias PHP sin cambios de lógica |
+
+## 14. Despliegue y verificación en producción (etapas 11 a 18)
+
+Publicado el **2026-12-28** en `https://cuddly-ghostwhite-deer-47.hostingersite.com`:
+
+- **Git:** fuente `92d89b5` en `main` (`bc4084f` funcional + build versionado), commit `cb5f511` en `production` (`build: publicar 92d89b5 en Hostinger`) y auto-deploy de Hostinger `01a2bf05-a44c-72bc-aa92-2453e4da6be9` completado.
+- **Migraciones aplicadas en `u690046906_gamehub`:** `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql`. Sin tablas nuevas; catálogo con **22 juegos** (16 de sala + 6 instantáneos) y `bingo-familiar` en `available`.
+
+| Comprobación | Resultado |
+|---|---|
+| `GET /api/health` | `200`, `status: ok`, `database: ok` |
+| `GET /api/games` | `200`, **22 juegos `available`**; los 6 instantáneos (`carrera-nube`, `circuito-neon`, `veintiuno-familiar`, `memoria-galactica`, `diana-cosmica`, `saltarin-estelar`) con `play_mode: instant` y `supports_bot: false`; categorías Arcade (2), Mundo 3D (2) y Familiares (4) |
+| `GET /` | `200`, título correcto y bundle `index-BTCMOJxL.js` + `index-C7Mr6nK8.css`; assets diferidos `phaser.esm-eL7LpAS9.js` y `rapier-BOTBfd2c.js` responden `200` |
+| Rutas SPA | `/`, `/jugar/saltarin-estelar` y `/reto/DHF4M6` sirven la SPA y cargan en Chrome real |
+| Flujo de retos por API (smoke) | `POST /challenges` con `saltarin-estelar` crea reto `DHF4M6` con token de anfitrión; unión de invitada con token propio; marcas 123 (anfitrión) y 234 (invitada); una marca peor (100) no reemplaza la mejor; snapshot público sin `viewer`; cierre solo por anfitrión; vista final con `ProdSmokeGuest` 1.º (234) y `ProdSmokeHost` 2.º (123) |
+| Smoke UI público (Chrome/Playwright) | Portada con 22 botones «Jugar», sin peticiones a Phaser/Rapier; `/jugar/saltarin-estelar` con canvas, controles táctiles (izquierda/derecha/saltar), pantalla completa, botón «Crear reto familiar» y chunk de Phaser cargado en diferido; `/reto/DHF4M6` mostró la clasificación final; **sin errores de consola** |
+| Limpieza de datos de prueba | Eliminados la sala `DHF4M6` (id 363), sus 2 invitados de prueba y las entradas de `rate_limits`; quedaron `rooms=0`, `room_players=0`, `game_sessions=0`, `game_results=0`, `game_moves=0`, `rate_limits=0`, `games=22` y los 8 invitados históricos previos intactos |
+| Alcance de la verificación | La suite E2E completa (18 archivos) se ejecutó en local con la API y MySQL de pruebas; en producción se ejecutaron los smokes HTTP, API de retos y UI descritos. El job `e2e` de GitHub Actions queda añadido para ejecutar la suite completa en cada push |

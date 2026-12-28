@@ -8,7 +8,7 @@ Elige un juego, crea una sala privada, comparte el enlace por WhatsApp y jueguen
 **Sitio publicado:** https://cuddly-ghostwhite-deer-47.hostingersite.com  
 **Repositorio:** https://github.com/johansel64/games (`main` = código fuente, `production` = build desplegado automáticamente en Hostinger).
 
-**Nota de las etapas 11 a 18:** la plataforma modular, el catálogo con Carrera Nube, Circuito Neón 3D, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D y Saltarín Estelar, los controles táctiles profesionales, la pantalla completa, los **retos familiares instantáneos** y la calidad continua (auditoría de bundle, E2E de orientación/dispositivos y CI E2E) están implementados y verificados en local, pero **todavía no se han desplegado a producción**. Las migraciones pendientes son `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql`. Los retos instantáneos no añaden migraciones ni tablas: reutilizan `rooms`, `room_players`, `game_sessions` y `game_results`.
+**Estado de las etapas 11 a 18 (publicadas):** la plataforma modular, el catálogo con Carrera Nube, Circuito Neón 3D, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D y Saltarín Estelar, los controles táctiles profesionales, la pantalla completa, los **retos familiares instantáneos** y la calidad continua (auditoría de bundle, E2E de orientación/dispositivos y CI E2E) están implementados, verificados y **publicados en producción el 2026-12-28** (fuente `92d89b5` en `main`, build `cb5f511` en `production`, bundle `index-BTCMOJxL.js` y CSS `index-C7Mr6nK8.css`). Las migraciones `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql` ya están aplicadas en `u690046906_gamehub` (22 juegos disponibles). Los retos instantáneos no añaden migraciones ni tablas: reutilizan `rooms`, `room_players`, `game_sessions` y `game_results`. Ver la verificación en [docs/PRUEBAS.md](docs/PRUEBAS.md).
 
 ---
 
@@ -331,7 +331,7 @@ git push origin main
 bun run deploy:git
 ```
 
-`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build, las pruebas de API (incluida la suite de Bingo) y las comprobaciones unitarias de los motores.
+`deploy:git` crea un commit con el árbol de `hostinger/public_html` sobre la rama `production` y la empuja a GitHub; el push dispara el despliegue automático de Hostinger. El workflow `.github/workflows/ci.yml` ejecuta en cada push/PR a `main` la sintaxis PHP, TypeScript, el build, la auditoría de bundle, las pruebas de API (incluida la suite de Bingo y los retos) y las comprobaciones unitarias de los motores, además de la suite E2E completa de Playwright en el job `e2e`.
 
 > **Antes de publicar en Hostinger:** aplica la migración `20261227_bingo_categorias.sql` solo si has confirmado que la política vigente de Hostinger permite Bingo familiar recreativo. Si no lo permite, deja la fila `bingo-familiar` en `coming_soon` (el catálogo, el lobby y la API dejan de ofrecerlo sin tocar código) o publica esta versión en un alojamiento autorizado. Detalles en [docs/DESPLIEGUE-HOSTINGER.md](docs/DESPLIEGUE-HOSTINGER.md).
 

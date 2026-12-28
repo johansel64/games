@@ -14,7 +14,8 @@ Game Hub está publicado como **sitio estático + API PHP + MySQL** en un subdom
 | Base de datos | `u690046906_gamehub` (asignada al sitio) |
 | Configuración | `/home/u690046906/domains/cuddly-ghostwhite-deer-47.hostingersite.com/gamehub-config.php` (fuera de `public_html`, no versionada) |
 | SSL / HTTPS | Activo, con redirección HTTPS |
-| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: build de `8f85f34`, commit `4ac826b` en `production`) |
+| Auto-deploy | Activado en Hostinger para `johansel64/games`, rama `production` (último despliegue verificado: 2026-12-28, fuente `92d89b5` en `main`, build `cb5f511` en `production`, deploy `01a2bf05-a44c-72bc-aa92-2453e4da6be9` completado) |
+| Etapas 11 a 18 (juegos instantáneos, controles/pantalla completa, retos y calidad continua) | **Publicadas** el 2026-12-28 desde `main` (`92d89b5`, build `cb5f511` en `production`): bundle `index-BTCMOJxL.js` + CSS `index-C7Mr6nK8.css`; 22 juegos disponibles (16 de sala + 6 instantáneos); 6 migraciones de catálogo aplicadas en `u690046906_gamehub`; `/api/challenges/...` y `/reto/CODIGO` verificados en producción y datos de prueba limpiados |
 | Etapa 8 (rediseño + Bingo) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `438c378`, build `af5076c`; actualización de ayuda visual opcional: fuente `a274bea`, build `5473734` en `production`, bundle `index-B6FC5yCb.js`). Catálogo migrado a 14 juegos; revisa la sección 9 sobre la política de Bingo |
 | Etapa 9 (chat interactivo, IA más asequible, Memoria y resultados) | **Publicada** el 2026-12-27 desde la rama `redesign-ui-bingo` (commit fuente `0f1ec50`, build `c3ad21e` en `production`, bundle `index-ClfGDX-t.js` y CSS `index-DMWzZkd1.css`). Sin cambios SQL ni tablas nuevas; catálogo con 14 juegos `available` (incluido Bingo, con la misma salvedad de la sección 9) |
 | Revisión posterior a etapa 9 (Memoria en vivo y piezas ilustradas) | **Publicada y sincronizada** el 2026-12-27: carga local de `hostinger/public_html` (52 archivos; bundle `index-PrOpRxFB.js`, CSS `index-DmitLi5W.css`), fuente publicada en `redesign-ui-bingo` (`8f85f34`) y build de producción en `production` (`4ac826b`) mediante `bun run deploy:git`. Hostinger confirmó el auto-deploy completado. Sin cambios SQL |
@@ -69,13 +70,13 @@ Después del `deploy:git`:
 
 > Las etapas de IA (con niveles de dificultad), cambio de juego y diseño/jugabilidad no necesitan migración: la primera reutiliza `rooms.settings` (`bot_player_id` y `bot_difficulty`) y la etapa de diseño es solo frontend (atajos, ayuda, sonidos de turno y catálogo). El catálogo marca `supports_bot` desde el código.
 >
-> **Etapas 11 a 18 (plataforma modular, Carrera Nube, Circuito Neón 3D, controles/pantalla completa, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D, Saltarín Estelar, retos familiares instantáneos y calidad continua):** pendientes de publicar. Antes de desplegar hay que aplicar `backend/database/migrations/20261230_carrera_nube.sql`, `backend/database/migrations/20261231_circuito_neon.sql`, `backend/database/migrations/20270101_veintiuno_familiar.sql`, `backend/database/migrations/20270102_memoria_galactica.sql`, `backend/database/migrations/20270103_diana_cosmica.sql` y `backend/database/migrations/20270104_saltarin_estelar.sql` (solo insertan/actualizan filas en `games`; no crean tablas). El modo `instant` se deriva del registro de motores PHP y no requiere columnas nuevas. Los chunks de Phaser 4 (compartido por Carrera Nube, Memoria Galáctica y Saltarín Estelar), de Three.js + Rapier (compartido por Circuito Neón 3D y Diana Cósmica 3D) y de los juegos React se sirven desde `assets/` como cualquier otro archivo estático de Vite; no hace falta Node, Bun, WebGL en servidor ni WASM aparte en Hostinger porque Rapier viaja inline en su chunk diferido. La Fullscreen API es del navegador y no requiere configuración del hosting.
+> **Etapas 11 a 18 (plataforma modular, Carrera Nube, Circuito Neón 3D, controles/pantalla completa, Veintiuno Familiar, Memoria Galáctica, Diana Cósmica 3D, Saltarín Estelar, retos familiares instantáneos y calidad continua):** **publicadas el 2026-12-28** (fuente `92d89b5`, build `cb5f511` en `production`). Las migraciones `backend/database/migrations/20261230_carrera_nube.sql`, `backend/database/migrations/20261231_circuito_neon.sql`, `backend/database/migrations/20270101_veintiuno_familiar.sql`, `backend/database/migrations/20270102_memoria_galactica.sql`, `backend/database/migrations/20270103_diana_cosmica.sql` y `backend/database/migrations/20270104_saltarin_estelar.sql` ya están aplicadas en `u690046906_gamehub` (solo insertan/actualizan filas en `games`; no crean tablas); en otras instalaciones existentes hay que aplicarlas antes de desplegar. El modo `instant` se deriva del registro de motores PHP y no requiere columnas nuevas. Los chunks de Phaser 4 (compartido por Carrera Nube, Memoria Galáctica y Saltarín Estelar), de Three.js + Rapier (compartido por Circuito Neón 3D y Diana Cósmica 3D) y de los juegos React se sirven desde `assets/` como cualquier otro archivo estático de Vite; no hace falta Node, Bun, WebGL en servidor ni WASM aparte en Hostinger porque Rapier viaja inline en su chunk diferido. La Fullscreen API es del navegador y no requiere configuración del hosting.
 >
 > **Etapa 17 (retos familiares instantáneos):** no requiere migración ni tablas nuevas. Reutiliza `rooms` (`mode = 'challenge'`), `room_players`, `game_sessions` y `game_results` ya existentes; la ruta SPA `/reto/CODIGO` la sirve el mismo `index.html` mediante la regla catch-all de React Router. Los retos usan polling normal contra `/api/challenges/...` y no necesitan WebSockets, cron ni configuración adicional en Hostinger.
 
 La etapa 8 (rediseño oscuro + Bingo familiar) **tampoco crea tablas nuevas**: Bingo reutiliza `game_sessions.state` (JSON), `game_moves`, `game_results` y `rooms.settings.bingo_modalities`. Solo necesita la migración de datos `backend/database/migrations/20261227_bingo_categorias.sql`, que inserta/actualiza la fila `bingo-familiar` en `games` y aplica las seis categorías nuevas al catálogo. Si la política vigente de Hostinger no permite Bingo, aplica la migración y después ejecuta `UPDATE games SET status = 'coming_soon' WHERE slug = 'bingo-familiar';` (ver sección 9); el resto del rediseño y los 13 juegos previos funcionan igual.
 
-El despliegue Git solo reemplaza archivos. Importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo (ya incluye los 22 juegos actuales y las nuevas categorías para instalaciones nuevas), pero **no añade columnas nuevas ni filas de catálogo a bases existentes**: para la etapa de modos hay que aplicar `backend/database/migrations/20261224_modes.sql` (`rooms.mode`, `rooms.mode_config`, `rooms.settings`, `room_players.team`) si aún no está; para instalaciones existentes aplica las migraciones de catálogo pendientes en orden: `20261227_bingo_categorias.sql`, `20261228_ajedrez_buscaminas.sql`, `20261229_buscaminas_solo_dificultad.sql`, `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql`. En una instalación nueva basta con `schema.sql`.
+El despliegue Git solo reemplaza archivos. Importa los cambios SQL manualmente en `u690046906_gamehub` desde phpMyAdmin (o por SSH). `backend/database/schema.sql` es idempotente en su creación de tablas y carga inicial del catálogo (ya incluye los 22 juegos actuales y las nuevas categorías para instalaciones nuevas), pero **no añade columnas nuevas ni filas de catálogo a bases existentes**: para la etapa de modos hay que aplicar `backend/database/migrations/20261224_modes.sql` (`rooms.mode`, `rooms.mode_config`, `rooms.settings`, `room_players.team`) si aún no está; para instalaciones existentes aplica las migraciones de catálogo en orden: `20261227_bingo_categorias.sql`, `20261228_ajedrez_buscaminas.sql`, `20261229_buscaminas_solo_dificultad.sql`, `20261230_carrera_nube.sql`, `20261231_circuito_neon.sql`, `20270101_veintiuno_familiar.sql`, `20270102_memoria_galactica.sql`, `20270103_diana_cosmica.sql` y `20270104_saltarin_estelar.sql`. En una instalación nueva basta con `schema.sql`.
 
 ---
 
@@ -115,7 +116,7 @@ La API envía además `Cache-Control: no-store`, `X-Content-Type-Options`, `Refe
 ### Base de datos
 - Base y usuario: `u690046906_gamehub`.
 - Host para PHP en Hostinger: `localhost` (el `srv1280.hstgr.io` que muestra hPanel es solo para conexiones externas).
-- Esquema importado: 10 tablas y 14 juegos en el catálogo publicado (incluidas las columnas de modos en `rooms` y `room_players.team`). La etapa 9 no añade tablas ni migraciones.
+- Esquema importado: 10 tablas y 22 juegos en el catálogo publicado (incluidas las columnas de modos en `rooms` y `room_players.team`). Las etapas 9 a 18 no añaden tablas ni columnas: los retos reutilizan `rooms` (`mode = 'challenge'`), `room_players`, `game_sessions` y `game_results`.
 - Se puede importar `backend/database/schema.sql` desde phpMyAdmin; en bases existentes, aplicar `backend/database/migrations/20261224_modes.sql` y `backend/database/migrations/20261227_bingo_categorias.sql` (con la salvedad de la sección 9 para Bingo).
 
 ### `gamehub-config.php`
@@ -165,9 +166,10 @@ Orden de búsqueda de la configuración en la API:
 | Comprobación | Resultado esperado |
 |---|---|
 | `GET https://cuddly-ghostwhite-deer-47.hostingersite.com/api/health` | `200` con `{"ok":true,...,"status":"ok","database":"ok"}` |
-| `GET https://.../api/games` | `200` con 14 juegos (13 previos + `bingo-familiar`) si se publica Bingo; o 14 con `bingo-familiar` en `coming_soon` si se bloquea por política |
-| `GET https://.../` | `200` con el título “Game Hub · Juegos para compartir en familia” y el rediseño oscuro |
-| `GET https://.../sala/CODIGO` y `/tv/CODIGO` | `200` (los sirve `index.html` para React Router) |
+| `GET https://.../api/games` | `200` con 22 juegos `available` y `play_mode` `room` (16) o `instant` (6) |
+| `GET https://.../` | `200` con el título “Game Hub · Juegos para compartir en familia”, el rediseño oscuro y `index-BTCMOJxL.js` + `index-C7Mr6nK8.css` |
+| `GET https://.../sala/CODIGO`, `/tv/CODIGO`, `/jugar/slug`, `/reto/CODIGO` | `200` (los sirve `index.html` para React Router) |
+| `GET https://.../api/challenges/CODIGO` | `200` con el reto o `404 CHALLENGE_NOT_FOUND` si no existe (los datos de prueba se limpian tras verificar) |
 | `GET https://.../api/rooms/CODIGO/tv` | `200` con datos públicos de Bingo sin token y sin cartones (404/410 si la sala no existe o está cerrada) |
 | `GET https://.../gamehub-config.php` | `200` pero devuelve la SPA (`<!doctype html>`), **no** el PHP de configuración |
 | `GET https://.../.git/config` | `403` |
@@ -178,7 +180,7 @@ Prueba manual recomendada:
 2. Crear una sala desde el celular y compartir el enlace por WhatsApp.
 3. Entrar desde otro dispositivo con el enlace y con el código manual.
 4. Jugar una partida completa, pedir revancha y volver a la sala.
-5. Probar los 14 juegos (incluidos Bingo familiar si está habilitado), los modos por equipos, torneo y liga, el modo solo contra la IA con sus niveles Fácil/Normal/Difícil, el cambio de juego sin perder la sala, el modal “Cómo jugar”, el filtro “Con IA”, “Sorpréndeme” y los atajos de teclado.
+5. Probar los 22 juegos (16 de sala y 6 instantáneos), los modos por equipos, torneo y liga, el modo solo contra la IA con sus niveles Fácil/Normal/Difícil, el cambio de juego sin perder la sala, el modal “Cómo jugar”, el filtro “Con IA”, “Sorpréndeme” y los atajos de teclado. En los juegos instantáneos, probar controles táctiles, pantalla completa, récord local y **Crear reto familiar** (`/reto/CODIGO`).
 6. Si Bingo está habilitado: crear una sala de Bingo entre dos dispositivos, configurar modalidades en el lobby, sacar números, pausar/reanudar, marcar el cartón, cantar BINGO, avanzar de ronda, abrir `/tv/CODIGO` en otra pantalla y comprobar el modo pantalla completa.
 
 ---
@@ -246,6 +248,7 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 - La **etapa 9** también está publicada sin migración SQL (fuente `0f1ec50`, build `c3ad21e`, bundle `index-ClfGDX-t.js`): `/api/games` devuelve 14 juegos, `/api/health` responde `ok` y las suites E2E de Home, Tres en raya, Cuatro en línea/Piedra/Trivia/Memoria, Adivina quién/Dibuja y adivina/Palabras encadenadas, ¿Quién soy?/modos y Memoria contra la IA con registro visible pasaron contra la URL pública. Datos de prueba limpiados al terminar (`rooms`, `guest_players` y `rate_limits` en 0).
 - El Modo TV consulta `GET /api/rooms/{code}/tv` cada ~1,1 s sin token; no expone cartones ni datos privados. No añade WebSockets, cron ni servicios de pago.
 - No se incluyen apuestas, pagos, premios, rankings globales ni chat libre.
+- **Etapas 11 a 18 (2026-12-28):** publicadas con `bingo-familiar` aún en `available`, 22 juegos y las seis migraciones de catálogo aplicadas. La verificación posterior comprobó `/api/health`, `/api/games`, los assets, la portada, `/jugar/saltarin-estelar`, el flujo completo de retos por API (`POST /challenges`, join, scores, close), `/reto/CODIGO` en navegador y la limpieza de datos de prueba (ver `docs/PRUEBAS.md`, sección 14).
 
 ---
 
@@ -262,7 +265,7 @@ Para subida manual: subir el contenido de `deploy/hostinger/public_html/` a `pub
 | `git push` falla por credenciales | Sesión de Git caducada | Vuelve a autenticarte con Git Credential Manager / `gh auth login` o usa un token de GitHub. |
 | Error de conexión a base de datos | Host incorrecto o usuario sin permisos | Usa `localhost`; confirma que la base `u690046906_gamehub` está asignada al sitio. |
 | “Tu sesión de invitado no es válida” | `localStorage` borrado o base recreada | Vuelve a entrar desde el enlace de invitación. |
-| No carga el catálogo | Esquema no importado o base incorrecta | Verifica que `games` tenga 13 o 14 filas según hayas aplicado la migración de la etapa 8 y que `db.name` sea `u690046906_gamehub`. |
+| No carga el catálogo o faltan juegos nuevos | Esquema no importado, migraciones de catálogo sin aplicar o base incorrecta | Verifica que `db.name` sea `u690046906_gamehub` y que `games` tenga las 22 filas esperadas (aplica las migraciones de catálogo pendientes en orden). |
 | Error SQL por columna `mode`, `mode_config`, `settings` o `team` desconocida | Falta la migración de modos en una base existente | Aplica `backend/database/migrations/20261224_modes.sql` y recarga. |
 | Bingo no aparece o aparece “Próximamente” | Se aplicó `coming_soon` por la política de Hostinger o falta la migración de catálogo | Es el comportamiento esperado si Bingo está bloqueado; para habilitarlo, aplica `20261227_bingo_categorias.sql` y pon `status = 'available'` solo si la política lo permite. |
 | “No se encontró tu cartón” en Bingo | El jugador entró con otro token o la sala se reinició | Vuelve a entrar con el mismo enlace/dispositivo; el servidor entrega el cartón según la identidad del invitado. |
@@ -276,7 +279,8 @@ Para revisar errores PHP: **hPanel → Avanzado → Registros de errores**. La A
 - [x] Sitio creado en Hostinger con subdominio gratuito.
 - [x] SSL activo y redirección HTTPS.
 - [x] Base de datos `u690046906_gamehub` creada y asignada al sitio.
-- [x] Esquema importado (10 tablas, 13 juegos en la etapa publicada) y migración de modos aplicada en la base existente.
+- [x] Esquema importado (10 tablas) y migración de modos aplicada en la base existente.
+- [x] Etapas 11 a 18: aplicar las seis migraciones de catálogo (`20261230` a `20270104`), desplegar el build (`92d89b5` → `cb5f511`), verificar `/api/health`, `/api/games` (22 juegos), assets, `/jugar/...`, `/reto/...` y el flujo de retos; limpiar datos de prueba (salas, invitados de prueba y rate limits).
 - [x] Etapa 8: aplicar `20261227_bingo_categorias.sql`, decidir si Bingo queda `available` o `coming_soon` según la política vigente y desplegar el nuevo build (publicado con Bingo `available` a petición expresa; salvedad vigente en la sección 9).
 - [x] Etapa 9: desplegar el build con chat interactivo, IA más asequible, registro de Memoria, resultados con tablero final y gráficos propios; verificar `/api/games` (14 juegos), bundle y E2E contra la URL pública; limpiar datos de prueba.
 - [x] `gamehub-config.php` creado fuera de `public_html`, con `debug => false`.
