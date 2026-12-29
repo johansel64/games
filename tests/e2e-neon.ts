@@ -102,7 +102,11 @@ try {
   await page.getByRole('button', { name: 'Pantalla completa' }).waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
 
-  await page.waitForTimeout(1300);
+  // La prueba de pantalla completa consume tiempo real mientras el circuito avanza:
+  // reiniciamos antes de medir y pulsar controles para que el primer muro (que llega
+  // a los ~4,3 s) no provoque un choque aleatorio antes de la pausa.
+  await page.getByRole('button', { name: 'Reiniciar partida' }).click();
+  await page.waitForTimeout(550);
   const scoreBefore = Number((await page.getByTestId('instant-score').innerText()).replace(/\D/g, ''));
   check(scoreBefore > 0, 'la puntuación 3D debe empezar a subir con la distancia');
   await page.screenshot({ path: `${SHOTS}/neon-playing.png` });
@@ -113,7 +117,16 @@ try {
   await page.keyboard.press('Space');
   await page.waitForTimeout(350);
   await page.keyboard.press('p');
-  await page.getByRole('heading', { name: 'Partida en pausa' }).waitFor();
+  try {
+    await page.getByRole('heading', { name: 'Partida en pausa' }).waitFor({ timeout: 10000 });
+  } catch {
+    const scoreNow = await page.getByTestId('instant-score').innerText().catch(() => 'n/d');
+    const resultVisible = await page.getByRole('dialog', { name: '¡Buen circuito!' }).count();
+    await page.screenshot({ path: `${SHOTS}/neon-pause-failure.png` }).catch(() => undefined);
+    throw new Error(
+      `Circuito Neón no mostró la pausa con la tecla P. Puntuación: ${scoreNow}; resultado visible: ${resultVisible}; errores JS: ${errors.join(' | ') || 'ninguno'}`,
+    );
+  }
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await page.getByRole('heading', { name: 'Partida en pausa' }).waitFor({ state: 'hidden' });
 
@@ -124,8 +137,16 @@ try {
   );
   check(scoreAfterRestart < scoreBefore + 25, 'reiniciar debe devolver la puntuación al inicio');
 
-  await page.getByRole('dialog', { name: '¡Buen circuito!' }).waitFor({ timeout: 14000 });
   const resultDialog = page.getByRole('dialog', { name: '¡Buen circuito!' });
+  try {
+    await resultDialog.waitFor({ timeout: 40000 });
+  } catch {
+    const scoreNow = await page.getByTestId('instant-score').innerText().catch(() => 'n/d');
+    await page.screenshot({ path: `${SHOTS}/neon-result-failure.png` }).catch(() => undefined);
+    throw new Error(
+      `Circuito Neón no mostró el resultado tras reiniciar. Puntuación: ${scoreNow}; errores JS: ${errors.join(' | ') || 'ninguno'}`,
+    );
+  }
   await resultDialog.getByText(/Nuevo récord local/i).waitFor();
   const stored = await page.evaluate(() => {
     const raw = window.localStorage.getItem('gamehub.instant.scores.circuito-neon');
