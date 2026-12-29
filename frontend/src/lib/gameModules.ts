@@ -108,7 +108,7 @@ const GAME_MODULES: Record<string, GameModuleMetadata> = {
     instructions: [
       'Tienes 45 segundos para derribar todas las dianas espaciales que puedas.',
       'Apunta moviendo el ratón o deslizando el dedo; también puedes afinar con las flechas o WASD.',
-      'Lanza esferas de luz con el botón Lanzar, con Espacio o haciendo clic en el escenario.',
+      'Lanza esferas de luz con el botón Lanzar, con Espacio, haciendo clic en el escenario o tocando una diana.',
       'Cada diana suma 100 puntos y los aciertos consecutivos añaden +20 de racha (hasta +100). Un fallo reinicia la racha.',
     ],
   },

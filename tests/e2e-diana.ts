@@ -198,10 +198,27 @@ try {
   const mobileBox = await mobileCanvas.boundingBox();
   check(Boolean(mobileBox && mobileBox.width > 200 && mobileBox.height > 120), 'el canvas debe verse en móvil');
   await mobile.touchscreen.tap(mobileBox!.x + mobileBox!.width * 0.5, mobileBox!.y + mobileBox!.height * 0.45);
-  await mobile.waitForTimeout(150);
-  await mobile.getByRole('button', { name: 'Lanzar esfera' }).tap();
-  await mobile.waitForTimeout(500);
-  check(/1 tiro/.test(await detailText(mobile)), 'el botón táctil Lanzar debe disparar en móvil');
+  await mobile.waitForFunction(() => {
+    const element = document.querySelector('[data-testid="instant-score"] + p');
+    return /1 tiro/.test(element?.textContent ?? '');
+  });
+  let buttonFired = false;
+  for (let attempt = 0; attempt < 5 && !buttonFired; attempt++) {
+    await mobile.getByRole('button', { name: 'Lanzar esfera' }).tap();
+    buttonFired = await mobile
+      .waitForFunction(
+        () => {
+          const element = document.querySelector('[data-testid="instant-score"] + p');
+          return /2 tiros/.test(element?.textContent ?? '');
+        },
+        undefined,
+        { timeout: 700 },
+      )
+      .then(() => true)
+      .catch(() => false);
+  }
+  check(buttonFired, 'tocar la diana y el botón Lanzar deben disparar en móvil');
+  check(/2 tiros/.test(await detailText(mobile)), 'el botón Lanzar debe registrar el segundo tiro en móvil');
   await mobile.screenshot({ path: `${SHOTS}/diana-mobile.png`, fullPage: true });
   await mctx.close();
 } finally {

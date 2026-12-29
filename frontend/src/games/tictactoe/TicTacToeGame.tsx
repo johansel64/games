@@ -30,19 +30,26 @@ export function TicTacToeGame({ snapshot, onAction }: GameComponentProps) {
   const [lastMove, setLastMove] = useState<number | null>(null);
   const previousBoard = useRef<Array<number | null> | null>(null);
 
+  const viewerId = snapshot.viewer.player_id;
+
   useEffect(() => {
     if (!state) return;
     const previous = previousBoard.current;
     if (state.board.every((cell) => cell === null)) {
       setLastMove(null);
     } else if (previous) {
-      const changed = state.board.findIndex((cell, index) => cell !== null && cell !== previous[index]);
-      if (changed >= 0) setLastMove(changed);
+      // Si el snapshot trae mi jugada y la respuesta del bot a la vez, la
+      // prioridad es mi ficha recién colocada (no la del bot).
+      const changed: number[] = [];
+      state.board.forEach((cell, index) => {
+        if (cell !== null && cell !== previous[index]) changed.push(index);
+      });
+      const mine = changed.find((index) => state.board[index] === viewerId);
+      if (mine !== undefined) setLastMove(mine);
+      else if (changed.length > 0) setLastMove(changed[0]);
     }
     previousBoard.current = state.board;
-  }, [state]);
-
-  const viewerId = snapshot.viewer.player_id;
+  }, [state, viewerId]);
   const finished = Boolean(state && state.phase === 'finished');
   const isMyTurn = Boolean(state && !finished && state.turn_player_id === viewerId);
 

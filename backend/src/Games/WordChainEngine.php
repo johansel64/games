@@ -276,6 +276,7 @@ final class WordChainEngine extends AbstractGame
         if (!in_array($leftPlayerId, $ids, true)) {
             return $state;
         }
+        $nextAfterLeaver = $this->nextAliveAfter($state, $leftPlayerId);
         $remaining = $this->withoutPlayer($ids, $leftPlayerId);
         $state['player_ids'] = $remaining;
         unset($state['lives'][$leftPlayerId], $state['scores'][$leftPlayerId]);
@@ -299,8 +300,10 @@ final class WordChainEngine extends AbstractGame
         }
         $current = (int) $state['turn_player_id'];
         if ($current === $leftPlayerId || ($state['lives'][$current] ?? 0) <= 0) {
-            $next = $this->nextAliveAfter($state, $leftPlayerId);
-            $state['turn_player_id'] = $next ?? $alive[0];
+            $next = $nextAfterLeaver !== null && in_array($nextAfterLeaver, $alive, true)
+                ? $nextAfterLeaver
+                : $alive[0];
+            $state['turn_player_id'] = $next;
             $state['deadline_at'] = $nowMs + (int) $state['turn_ms'];
         }
         return $state;

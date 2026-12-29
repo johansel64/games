@@ -141,26 +141,38 @@ export function ConnectFourGame({ snapshot, onAction }: GameComponentProps) {
 
       <div className="relative mx-auto mt-4 w-full max-w-[480px]">
         <div className="rounded-[32px] bg-gradient-to-b from-[#5877FA] to-[#3F5AD9] p-2.5 shadow-[0_10px_0_0_#2D43B3] ring-4 ring-white/45 sm:p-3.5">
-          <div className="mb-2 grid grid-cols-7 gap-1.5 sm:gap-2.5" aria-hidden>
-            {Array.from({ length: COLS }, (_, col) => (
-              <div key={col} className="flex flex-col items-center gap-1">
-                <Kbd
-                  className={clsx(
-                    'hidden sm:inline-grid',
-                    isMyTurn && landingRows[col] !== null ? 'text-ink' : 'opacity-45',
-                  )}
+          <div className="mb-2 grid grid-cols-7 gap-1.5 sm:gap-2.5">
+            {Array.from({ length: COLS }, (_, col) => {
+              const canPlay = isMyTurn && pendingColumn === null && landingRows[col] !== null;
+              return (
+                <button
+                  key={col}
+                  type="button"
+                  onClick={() => void dropInColumn(col)}
+                  disabled={!canPlay}
+                  aria-label={`Soltar ficha en columna ${col + 1} desde la cabecera`}
+                  title={`Soltar en columna ${col + 1}`}
+                  className="flex flex-col items-center gap-1 rounded-2xl py-1 transition enabled:cursor-pointer enabled:hover:bg-white/15 disabled:cursor-default"
                 >
-                  {col + 1}
-                </Kbd>
-                <ChevronDown
-                  className={clsx(
-                    'size-5 transition sm:size-6',
-                    isMyTurn && landingRows[col] !== null ? 'text-white' : 'text-white/25',
-                  )}
-                  strokeWidth={3}
-                />
-              </div>
-            ))}
+                  <Kbd
+                    className={clsx(
+                      'pointer-events-none hidden sm:inline-grid',
+                      canPlay ? 'text-ink' : 'opacity-45',
+                    )}
+                  >
+                    {col + 1}
+                  </Kbd>
+                  <ChevronDown
+                    className={clsx(
+                      'pointer-events-none size-5 transition sm:size-6',
+                      canPlay ? 'text-white' : 'text-white/25',
+                    )}
+                    strokeWidth={3}
+                    aria-hidden
+                  />
+                </button>
+              );
+            })}
           </div>
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5" role="grid" aria-label="Tablero de cuatro en línea">
             {state.board.map((cell, index) => {

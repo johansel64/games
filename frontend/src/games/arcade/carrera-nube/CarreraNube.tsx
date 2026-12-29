@@ -133,6 +133,66 @@ export function CarreraNube({ paused, fullscreen = false, restartToken, onProgre
     gameRef.current?.registry.set('glide-held', active);
   };
 
+  const controls = (
+    <>
+      <button
+        type="button"
+        disabled={paused}
+        aria-label="Mantener para planear"
+        aria-keyshortcuts="ArrowDown Shift"
+        title="Mantener para planear (↓ / Shift)"
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse' && event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setGlide(true);
+        }}
+        onPointerUp={() => setGlide(false)}
+        onPointerCancel={() => setGlide(false)}
+        onLostPointerCapture={() => setGlide(false)}
+        onKeyDown={(event) => {
+          if (event.key === ' ' || event.key === 'Enter') {
+            event.preventDefault();
+            setGlide(true);
+          }
+        }}
+        onKeyUp={(event) => {
+          if (event.key === ' ' || event.key === 'Enter') setGlide(false);
+        }}
+        className={clsx(
+          'pointer-events-auto flex size-14 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 backdrop-blur-md transition-all duration-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:size-16',
+          glideActive
+            ? 'border-sky/80 bg-sky/25 text-sky shadow-[0_0_0_5px_rgba(34,211,238,0.16)]'
+            : 'border-white/25 bg-[#0b1226]/65 text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)]',
+        )}
+      >
+        <Feather className="size-5" strokeWidth={2.4} aria-hidden />
+        <span className="text-[9px] font-extrabold uppercase tracking-wide">Planear</span>
+      </button>
+      <button
+        type="button"
+        disabled={paused}
+        aria-label="Saltar"
+        aria-keyshortcuts="Space ArrowUp"
+        title="Saltar (Espacio / ↑)"
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse' && event.button !== 0) return;
+          event.preventDefault();
+          requestJump();
+        }}
+        onClick={(event) => {
+          if (event.detail === 0) requestJump();
+        }}
+        className="pointer-events-auto flex size-16 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-sky/70 bg-gradient-to-br from-sky to-[#38bdf8] text-[#04202b] shadow-[0_8px_0_0_#0e7490,0_14px_26px_-10px_rgba(14,116,144,0.9)] transition-all duration-100 hover:brightness-105 active:translate-y-1 active:scale-95 active:shadow-[0_4px_0_0_#0e7490] disabled:cursor-not-allowed disabled:opacity-40 sm:size-20"
+      >
+        <ArrowUp className="size-6" strokeWidth={3} aria-hidden />
+        <span className="text-[10px] font-black uppercase tracking-wide">Saltar</span>
+      </button>
+    </>
+  );
+
   return (
     <div className={clsx('w-full', fullscreen && 'flex h-full min-h-0 flex-col')}>
       <div
@@ -143,75 +203,21 @@ export function CarreraNube({ paused, fullscreen = false, restartToken, onProgre
       >
         <div ref={containerRef} className="absolute inset-0 [&>canvas]:!block" />
 
-        <div
-          className={clsx(
-            'pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-end gap-3 px-3',
-            fullscreen ? 'px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6' : 'pb-3',
-          )}
-        >
-          <button
-            type="button"
-            disabled={paused}
-            aria-label="Mantener para planear"
-            aria-keyshortcuts="ArrowDown Shift"
-            title="Mantener para planear (↓ / Shift)"
-            onContextMenu={(event) => event.preventDefault()}
-            onPointerDown={(event) => {
-              if (event.pointerType === 'mouse' && event.button !== 0) return;
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setGlide(true);
-            }}
-            onPointerUp={() => setGlide(false)}
-            onPointerCancel={() => setGlide(false)}
-            onLostPointerCapture={() => setGlide(false)}
-            onKeyDown={(event) => {
-              if (event.key === ' ' || event.key === 'Enter') {
-                event.preventDefault();
-                setGlide(true);
-              }
-            }}
-            onKeyUp={(event) => {
-              if (event.key === ' ' || event.key === 'Enter') setGlide(false);
-            }}
-            className={clsx(
-              'pointer-events-auto flex size-14 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 backdrop-blur-md transition-all duration-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:size-16',
-              glideActive
-                ? 'border-sky/80 bg-sky/25 text-sky shadow-[0_0_0_5px_rgba(34,211,238,0.16)]'
-                : 'border-white/25 bg-[#0b1226]/65 text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)]',
-            )}
-          >
-            <Feather className="size-5" strokeWidth={2.4} aria-hidden />
-            <span className="text-[9px] font-extrabold uppercase tracking-wide">Planear</span>
-          </button>
-          <button
-            type="button"
-            disabled={paused}
-            aria-label="Saltar"
-            aria-keyshortcuts="Space ArrowUp"
-            title="Saltar (Espacio / ↑)"
-            onContextMenu={(event) => event.preventDefault()}
-            onPointerDown={(event) => {
-              if (event.pointerType === 'mouse' && event.button !== 0) return;
-              event.preventDefault();
-              requestJump();
-            }}
-            onClick={(event) => {
-              if (event.detail === 0) requestJump();
-            }}
-            className="pointer-events-auto flex size-16 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-sky/70 bg-gradient-to-br from-sky to-[#38bdf8] text-[#04202b] shadow-[0_8px_0_0_#0e7490,0_14px_26px_-10px_rgba(14,116,144,0.9)] transition-all duration-100 hover:brightness-105 active:translate-y-1 active:scale-95 active:shadow-[0_4px_0_0_#0e7490] disabled:cursor-not-allowed disabled:opacity-40 sm:size-20"
-          >
-            <ArrowUp className="size-6" strokeWidth={3} aria-hidden />
-            <span className="text-[10px] font-black uppercase tracking-wide">Saltar</span>
-          </button>
-        </div>
+        {fullscreen && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-end gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+            {controls}
+          </div>
+        )}
       </div>
       {!fullscreen && (
-        <p className="mt-3 text-xs font-semibold leading-relaxed text-muted">
-          <span className="font-extrabold text-ink">Salta</span> con Espacio, ↑ o el botón; pulsa dos veces para un
-          salto extra. Mantén <span className="font-extrabold text-ink">Planear</span> con ↓, Shift o el botón para caer
-          despacio.
-        </p>
+        <>
+          <div className="mt-3 flex items-center justify-end gap-3">{controls}</div>
+          <p className="mt-3 text-xs font-semibold leading-relaxed text-muted">
+            <span className="font-extrabold text-ink">Salta</span> con Espacio, ↑ o el botón; pulsa dos veces para un
+            salto extra. Mantén <span className="font-extrabold text-ink">Planear</span> con ↓, Shift o el botón para caer
+            despacio.
+          </p>
+        </>
       )}
     </div>
   );

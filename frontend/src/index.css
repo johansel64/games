@@ -197,6 +197,15 @@
 /* Tema oscuro: compatibilidad con superficies y textos heredados             */
 /* -------------------------------------------------------------------------- */
 
+/* Veintiuno en pantalla completa con poca altura (móvil en horizontal): la barra
+   superior va en las esquinas, así que la mesa puede empezar casi arriba y las
+   acciones caben sin desplazamiento. */
+@media (max-height: 540px) {
+  .veintiuno-fullscreen {
+    padding-top: 0.4rem !important;
+  }
+}
+
 .bg-white {
   background-color: var(--color-surface) !important;
 }

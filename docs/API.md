@@ -222,7 +222,7 @@ Límite de reacciones: una cada 700 ms por jugador (`429 SLOW_DOWN`).
 }
 ```
 
-- `client_move_id`: 8–64 caracteres `[A-Za-z0-9_-]`. Si ya se procesó en la sesión actual (o en la última sesión finalizada), la API responde `ok` con el snapshot actual sin volver a aplicar la acción (idempotencia).
+- `client_move_id`: 8–64 caracteres `[A-Za-z0-9_-]`. Si ya se procesó en cualquier sesión de la sala (incluida una revancha, reinicio o el siguiente juego de una liga), la API responde `ok` con el snapshot actual sin volver a aplicar la acción (idempotencia).
 - **Jugador IA**: si la sala tiene `bot_player_id` y el motor soporta IA, tras procesar una acción humana (y en cada `GET /state`) el servidor ejecuta automáticamente las acciones del bot (`botAction` con la dificultad de `settings.bot_difficulty`) y las persiste como jugadas `bot_<tipo>`. Si el bot conserva el turno, encadena varias acciones en la misma petición (aciertos de Ahorcado, parejas de Memoria, capturas múltiples de Damas, pregunta + decisión de Adivina quién). El cliente no envía acciones por la IA.
 - `type` y `payload` según el juego:
 

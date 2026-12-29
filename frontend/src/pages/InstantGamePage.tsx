@@ -66,6 +66,7 @@ export function InstantGamePage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [profile, setProfile] = useState<LocalProfile>(() => loadProfile());
   const [profileOpen, setProfileOpen] = useState(false);
+  const pauseForProfileRef = useRef(false);
   const [runToken, setRunToken] = useState(0);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState<InstantGameProgress>({ score: 0 });
@@ -178,8 +179,15 @@ export function InstantGamePage() {
   useEffect(() => {
     if (!validGame || result) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) return;
-      if (event.key.toLowerCase() === 'p') {
+      if (event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+      }
+      if (profileOpen) return;
+      const key = event.key.toLowerCase();
+      if (key === 'p') {
         event.preventDefault();
         setPaused((value) => !value);
       } else if (event.key === 'Escape') {
@@ -189,12 +197,14 @@ export function InstantGamePage() {
           return;
         }
         if (document.fullscreenElement) return;
-        setPaused(true);
+        // Fuera de pantalla completa, Esc pausa o reanuda igual que P.
+        event.preventDefault();
+        setPaused((value) => !value);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [validGame, result, pseudoFullscreen]);
+  }, [validGame, result, pseudoFullscreen, profileOpen]);
 
   useEffect(() => {
     if (!validGame || result) return;
@@ -322,7 +332,66 @@ export function InstantGamePage() {
     setPseudoFullscreen(true);
   }, [play, pseudoFullscreen]);
 
+  const openProfile = useCallback(() => {
+    pauseForProfileRef.current = !result && !paused;
+    if (pauseForProfileRef.current) setPaused(true);
+    setProfileOpen(true);
+  }, [paused, result]);
+
+  const closeProfile = useCallback(() => {
+    setProfileOpen(false);
+    if (pauseForProfileRef.current) {
+      pauseForProfileRef.current = false;
+      setPaused(false);
+    }
+  }, []);
+
   const bestScore = scores[0]?.score ?? 0;
+
+  const scoreHud = (
+    <div className="rounded-[18px] border border-white/10 bg-[#080e22]/80 px-3.5 py-2 shadow-card backdrop-blur-md">
+      <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-white/55">Puntuación</p>
+      <p className="font-display text-2xl font-bold leading-none text-white" data-testid="instant-score">
+        {progress.score}
+      </p>
+      {progress.detail && <p className="mt-1 text-[10px] font-bold text-white/60">{progress.detail}</p>}
+    </div>
+  );
+
+  const actionButtons = !result ? (
+    <div className="pointer-events-auto flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => {
+          play('click');
+          setPaused((value) => !value);
+        }}
+        aria-label={paused ? 'Continuar partida' : 'Pausar partida'}
+        title={paused ? 'Continuar (P)' : 'Pausar (P)'}
+        className="grid size-10 place-items-center rounded-2xl border border-white/15 bg-[#080e22]/80 text-ink backdrop-blur-md transition hover:border-sky/60 hover:bg-[#0d1734]"
+      >
+        {paused ? <Play className="size-4 fill-current" aria-hidden /> : <Pause className="size-4 fill-current" aria-hidden />}
+      </button>
+      <button
+        type="button"
+        onClick={handleRestart}
+        aria-label="Reiniciar partida"
+        title="Reiniciar partida"
+        className="grid size-10 place-items-center rounded-2xl border border-white/15 bg-[#080e22]/80 text-ink backdrop-blur-md transition hover:border-sky/60 hover:bg-[#0d1734]"
+      >
+        <RotateCcw className="size-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={() => void toggleFullscreen()}
+        aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+        title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+        className="grid size-10 place-items-center rounded-2xl border border-white/15 bg-[#080e22]/80 text-ink backdrop-blur-md transition hover:border-sky/60 hover:bg-[#0d1734]"
+      >
+        {isFullscreen ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
+      </button>
+    </div>
+  ) : null;
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-cream">
@@ -345,7 +414,7 @@ export function InstantGamePage() {
             </span>
             <button
               type="button"
-              onClick={() => setProfileOpen(true)}
+              onClick={openProfile}
               aria-label="Editar perfil de jugador"
               title="Tu perfil"
               className="inline-flex items-center gap-2 rounded-full border-2 border-white/10 bg-white/[0.05] p-1 text-sm font-extrabold text-ink transition hover:border-sky/50 hover:bg-white/[0.08]"
@@ -503,6 +572,13 @@ export function InstantGamePage() {
                 )}
                 aria-label={`Partida de ${game.name}`}
               >
+                {!isFullscreen && (
+                  <div className="mb-2.5 flex items-start justify-between gap-2">
+                    {scoreHud}
+                    {actionButtons}
+                  </div>
+                )}
+
                 <div className={clsx('relative', isFullscreen && 'flex min-h-0 flex-1 flex-col')}>
                   <GameComponent
                     profile={profile}
@@ -513,71 +589,12 @@ export function InstantGamePage() {
                     onFinish={handleFinish}
                   />
 
-                  <div
-                    className={clsx(
-                      'pointer-events-none absolute z-10 flex items-start justify-between gap-2',
-                      isFullscreen
-                        ? 'inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] sm:inset-x-5'
-                        : 'inset-x-3 top-3',
-                    )}
-                  >
-                    <div className="rounded-[18px] border border-white/10 bg-[#080e22]/80 px-3.5 py-2 shadow-card backdrop-blur-md">
-                      <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-white/55">
-                        Puntuación
-                      </p>
-                      <p
-                        className="font-display text-2xl font-bold leading-none text-white"
-                        data-testid="instant-score"
-                      >
-                        {progress.score}
-                      </p>
-                      {progress.detail && (
-                        <p className="mt-1 text-[10px] font-bold text-white/60">{progress.detail}</p>
-                      )}
+                  {isFullscreen && (
+                    <div className="pointer-events-none absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-start justify-between gap-2 sm:inset-x-5">
+                      {scoreHud}
+                      {actionButtons}
                     </div>
-                    {!result && (
-                      <div className="pointer-events-auto flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            play('click');
-                            setPaused((value) => !value);
-                          }}
-                          aria-label={paused ? 'Continuar partida' : 'Pausar partida'}
-                          title={paused ? 'Continuar (P)' : 'Pausar (P)'}
-                          className="grid size-10 place-items-center rounded-2xl border border-white/15 bg-[#080e22]/80 text-ink backdrop-blur-md transition hover:border-sky/60 hover:bg-[#0d1734]"
-                        >
-                          {paused ? (
-                            <Play className="size-4 fill-current" aria-hidden />
-                          ) : (
-                            <Pause className="size-4 fill-current" aria-hidden />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleRestart}
-                          aria-label="Reiniciar partida"
-                          title="Reiniciar partida"
-                          className="grid size-10 place-items-center rounded-2xl border border-white/15 bg-[#080e22]/80 text-ink backdrop-blur-md transition hover:border-sky/60 hover:bg-[#0d1734]"
-                        >
-                          <RotateCcw className="size-4" aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void toggleFullscreen()}
-                          aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                          title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                          className="grid size-10 place-items-center rounded-2xl border border-white/15 bg-[#080e22]/80 text-ink backdrop-blur-md transition hover:border-sky/60 hover:bg-[#0d1734]"
-                        >
-                          {isFullscreen ? (
-                            <Minimize2 className="size-4" aria-hidden />
-                          ) : (
-                            <Maximize2 className="size-4" aria-hidden />
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  )}
 
                   {paused && !result && (
                     <div className="absolute inset-0 z-20 grid place-items-center bg-[#060a18]/75 p-4 backdrop-blur-sm">
@@ -787,7 +804,7 @@ export function InstantGamePage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setProfileOpen(true)}
+                      onClick={openProfile}
                       className="btn btn-white btn-sm shrink-0 px-3 py-1.5 text-xs"
                     >
                       <UserRound className="size-3.5" aria-hidden />
@@ -846,7 +863,7 @@ export function InstantGamePage() {
       <ProfileModal
         open={profileOpen}
         recentGames={[]}
-        onClose={() => setProfileOpen(false)}
+        onClose={closeProfile}
         onSaved={(next) => setProfile(next)}
         onPlayGame={() => undefined}
       />

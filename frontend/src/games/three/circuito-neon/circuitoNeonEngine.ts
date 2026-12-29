@@ -589,7 +589,12 @@ class CircuitoNeonEngine implements CircuitoGame {
     const height = Math.max(1, this.host.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 700 ? 1.5 : 2));
     this.renderer.setSize(width, height);
-    this.camera.aspect = width / height;
+    const aspect = width / height;
+    // En pantallas verticales (p. ej. pantalla completa en un móvil) ampliamos
+    // el FOV vertical lo justo para que sigan viéndose los tres carriles.
+    const neededFov = THREE.MathUtils.radToDeg(2 * Math.atan(0.46 / Math.max(0.1, aspect)));
+    this.camera.fov = Math.min(88, Math.max(58, neededFov));
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
 
@@ -677,26 +682,35 @@ class CircuitoNeonEngine implements CircuitoGame {
   }
 
   private spawnObstacleRow(): void {
+    const lanes: number[] = [];
     if (!this.firstRowDone) {
       this.firstRowDone = true;
       this.addObstacle(1, 'low', SPAWN_Z);
+      lanes.push(1);
       this.lastSafeLane = this.rng() < 0.5 ? 0 : 2;
-      return;
-    }
-    if (this.rng() < 0.5) {
+    } else if (this.rng() < 0.5) {
       const lane = Math.floor(this.rng() * 3);
       const kind = this.rng() < 0.55 ? 'low' : 'tall';
       this.addObstacle(lane, kind, SPAWN_Z);
+      lanes.push(lane);
       const free = [0, 1, 2].filter((item) => item !== lane);
       this.lastSafeLane = free[Math.floor(this.rng() * free.length)];
-      return;
+    } else {
+      const safe = Math.floor(this.rng() * 3);
+      for (let lane = 0; lane < 3; lane++) {
+        if (lane === safe) continue;
+        this.addObstacle(lane, this.rng() < 0.55 ? 'low' : 'tall', SPAWN_Z);
+        lanes.push(lane);
+      }
+      this.lastSafeLane = safe;
     }
-    const safe = Math.floor(this.rng() * 3);
-    for (let lane = 0; lane < 3; lane++) {
-      if (lane === safe) continue;
-      this.addObstacle(lane, this.rng() < 0.5 ? 'low' : 'tall', SPAWN_Z);
+    // Si una línea de orbes quedó justo en el carril/z de esta fila de muros,
+    // se retira para no dejar coleccionables incrustados en un muro alto.
+    for (const orb of [...this.orbs]) {
+      if (lanes.includes(orb.lane) && Math.abs(orb.z - SPAWN_Z) < 1.25) {
+        this.removeOrb(orb);
+      }
     }
-    this.lastSafeLane = safe;
   }
 
   private spawnOrbLine(): void {

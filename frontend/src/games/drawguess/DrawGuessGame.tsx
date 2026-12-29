@@ -240,8 +240,17 @@ function DrawGuessBoard({
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!drawingRef.current || !canDraw) return;
     event.preventDefault();
-    const points = draftRef.current;
-    if (points.length >= 230) return;
+    let points = draftRef.current;
+    if (points.length >= 250) {
+      // El servidor admite hasta 250 puntos por trazo: al alcanzarlos, cerramos
+      // ese trazo y continuamos el gesto en uno nuevo sin congelar la línea.
+      const lastPoint = points[points.length - 1];
+      pendingRef.current.push({ color: colorRef.current, size: sizeRef.current, points });
+      setPendingLen(pendingRef.current.length);
+      void flushQueue();
+      draftRef.current = [lastPoint];
+      points = draftRef.current;
+    }
     const [x, y] = pointFromEvent(event);
     const last = points[points.length - 1];
     if (last && Math.abs(last[0] - x) + Math.abs(last[1] - y) < 4) return;

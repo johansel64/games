@@ -33,7 +33,9 @@ export class RunnerScene extends Phaser.Scene {
   private nearHills!: Phaser.GameObjects.TileSprite;
   private cloudLayer!: Phaser.GameObjects.TileSprite;
   private groundStrip!: Phaser.GameObjects.TileSprite;
-  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private keyDown = false;
+  private keyShift = false;
+  private jumpQueued = false;
 
   private speed = START_SPEED;
   private distance = 0;
@@ -64,6 +66,9 @@ export class RunnerScene extends Phaser.Scene {
     this.nextStarDistance = 520;
     this.progressTimer = 0;
     this.glideTrailTimer = 0;
+    this.keyDown = false;
+    this.keyShift = false;
+    this.jumpQueued = false;
     this.paused = false;
     this.finished = false;
 
@@ -93,15 +98,15 @@ export class RunnerScene extends Phaser.Scene {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const onFloor = body.blocked.down;
     const glideHeld = this.game.registry.get('glide-held') === true;
-    const keyboard = this.input.keyboard;
-    const cursors = this.cursors;
 
     if (this.game.registry.get('jump-requested') === true) {
       this.game.registry.set('jump-requested', false);
       this.tryJump();
     }
-    if (keyboard && cursors && Phaser.Input.Keyboard.JustDown(cursors.space)) this.tryJump();
-    if (keyboard && cursors && Phaser.Input.Keyboard.JustDown(cursors.up)) this.tryJump();
+    if (this.jumpQueued) {
+      this.jumpQueued = false;
+      this.tryJump();
+    }
 
     if (onFloor && !this.wasOnFloor) {
       this.jumps = 0;
@@ -109,7 +114,7 @@ export class RunnerScene extends Phaser.Scene {
     }
     this.wasOnFloor = onFloor;
 
-    if (!onFloor && (glideHeld || cursors?.down.isDown === true) && body.velocity.y > GLIDE_FALL_SPEED) {
+    if (!onFloor && (glideHeld || this.keyDown || this.keyShift) && body.velocity.y > GLIDE_FALL_SPEED) {
       body.setVelocityY(GLIDE_FALL_SPEED);
       this.player.setRotation(0.07);
       this.glideTrailTimer += delta;
@@ -182,6 +187,9 @@ export class RunnerScene extends Phaser.Scene {
     if (this.finished || value === this.paused) return;
     this.paused = value;
     if (value) {
+      this.keyDown = false;
+      this.keyShift = false;
+      this.jumpQueued = false;
       this.physics.pause();
       this.tweens.pauseAll();
     } else {
@@ -211,10 +219,46 @@ export class RunnerScene extends Phaser.Scene {
   }
 
   private buildInput(): void {
-    const keyboard = this.input.keyboard;
-    if (!keyboard) return;
-    this.cursors = keyboard.createCursorKeys();
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onWindowBlur);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('keydown', this.onKeyDown);
+      window.removeEventListener('keyup', this.onKeyUp);
+      window.removeEventListener('blur', this.onWindowBlur);
+    });
   }
+
+  private onKeyDown = (event: KeyboardEvent): void => {
+    if (this.finished || this.paused || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      target.closest('input, textarea, select, button, a, [contenteditable="true"], [role="dialog"]')
+    ) {
+      return;
+    }
+    if (event.code === 'Space' || event.code === 'ArrowUp' || event.code === 'KeyW') {
+      event.preventDefault();
+      if (!event.repeat) this.jumpQueued = true;
+    } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+      event.preventDefault();
+      this.keyDown = true;
+    } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+      this.keyShift = true;
+    }
+  };
+
+  private onKeyUp = (event: KeyboardEvent): void => {
+    if (event.code === 'ArrowDown' || event.code === 'KeyS') this.keyDown = false;
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') this.keyShift = false;
+  };
+
+  private onWindowBlur = (): void => {
+    this.keyDown = false;
+    this.keyShift = false;
+    this.jumpQueued = false;
+  };
 
   private buildBackdrop(): void {
     const sky = this.add.graphics().setDepth(-30);
@@ -325,6 +369,15 @@ export class RunnerScene extends Phaser.Scene {
     body.setAllowGravity(false);
     body.setImmovable(true);
     body.setSize(kind === 'pillar' ? 34 : 44, kind === 'pillar' ? 88 : 42, true);
+    if (kind === 'pillar') {
+      // Una estrella incrustada en un pilar sería imposible de recoger sin chocar.
+      for (const child of [...this.starsGroup.getChildren()]) {
+        const star = child as Phaser.Physics.Arcade.Sprite;
+        if (star.active && Math.abs(star.x - (W + 70)) < 58 && star.y > GROUND_Y - 88 - 22) {
+          star.destroy();
+        }
+      }
+    }
   }
 
   private spawnStars(): void {
@@ -349,6 +402,18 @@ export class RunnerScene extends Phaser.Scene {
   }
 
   private createStar(x: number, y: number): void {
+    // No crear una estrella dentro de un pilar que ya viene en camino.
+    for (const child of this.obstacles.getChildren()) {
+      const obstacle = child as Phaser.Physics.Arcade.Sprite;
+      if (
+        obstacle.active &&
+        obstacle.texture.key === 'pillar' &&
+        Math.abs(obstacle.x - x) < 70 &&
+        y + 25 > GROUND_Y - 88
+      ) {
+        return;
+      }
+    }
     const star = this.starsGroup.create(x, y, 'star') as Phaser.Physics.Arcade.Sprite;
     star.setDepth(11);
     star.setVelocityX(-this.speed);

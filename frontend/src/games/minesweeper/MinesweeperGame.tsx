@@ -85,10 +85,11 @@ export function MinesweeperGame({ snapshot, onAction }: GameComponentProps) {
 
   const perform = async (type: 'reveal' | 'flag', index: number) => {
     if (!active || pending !== null || revealed.has(index)) return;
-    if (type === 'reveal' && flags.has(index)) return;
+    // En modo revelar, tocar una casilla con bandera la desmarca en vez de ignorar el toque.
+    const actionType = type === 'reveal' && flags.has(index) ? 'flag' : type;
     setPending(index);
-    const result = await onAction(type, { index });
-    if (result) play(type === 'flag' ? 'click' : 'move');
+    const result = await onAction(actionType, { index });
+    if (result) play(actionType === 'flag' ? 'click' : 'move');
     setPending(null);
   };
 
@@ -167,7 +168,12 @@ export function MinesweeperGame({ snapshot, onAction }: GameComponentProps) {
             className="grid gap-1"
             style={{
               gridTemplateColumns: `repeat(${boardWidth}, minmax(0, 1fr))`,
-              minWidth: boardWidth > 20 ? `${boardWidth * 23}px` : undefined,
+              minWidth:
+                boardWidth > 20
+                  ? `${boardWidth * 23}px`
+                  : boardWidth > 9
+                    ? `${boardWidth * 28}px`
+                    : undefined,
             }}
             role="grid"
             aria-label={`Tablero de Buscaminas ${boardWidth} por ${boardHeight}`}

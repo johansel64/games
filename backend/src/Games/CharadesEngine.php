@@ -325,6 +325,12 @@ final class CharadesEngine extends AbstractGame
             $state['round_reason'] = null;
             $state['phase'] = 'choosing';
             $state['deadline_at'] = $nowMs + (int) $state['choose_ms'];
+        } elseif ($wasActor && $state['phase'] === 'reveal') {
+            // beginNextRound avanza desde actor_player_id: fijar como actor al
+            // predecesor del siguiente jugador para que la próxima ronda le toque a él.
+            $desired = in_array($nextAfter, $remaining, true) ? $nextAfter : $remaining[0];
+            $position = array_search($desired, $remaining, true);
+            $state['actor_player_id'] = $remaining[(($position === false ? 0 : $position) - 1 + count($remaining)) % count($remaining)];
         }
         return $state;
     }

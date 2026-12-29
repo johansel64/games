@@ -185,7 +185,7 @@ Optimizaciones:
 ### Idempotencia y concurrencia
 
 - Cada acción de juego envía `client_move_id` (UUID generado en el cliente).
-- `UNIQUE(session_id, client_move_id)` en `game_moves` garantiza que un reintento no duplique la jugada. Si la jugada ya existe, la API responde con el estado actual sin error.
+- `UNIQUE(session_id, client_move_id)` en `game_moves` impide duplicados dentro de una sesión; además, `GameService::handleAction` busca el `client_move_id` en cualquier sesión de la sala para que un reintento tardío no se aplique a una revancha, reinicio o siguiente juego de liga. Si la jugada ya existe, la API responde con el estado actual sin error.
 - Todas las mutaciones bloquean primero la fila de `rooms` (`SELECT … FOR UPDATE`) y después la sesión o jugador necesarios. Esto serializa acciones por sala y evita condiciones de carrera entre turnos, expulsiones, salidas y avance de tiempos.
 - La secuencia `move_seq` se calcula dentro de la misma transacción.
 - `game_sessions.version` se incrementa en cada cambio de estado.

@@ -144,7 +144,7 @@ function HangmanBoard({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-extrabold text-ink">{player.nickname}</p>
                 <p className="text-[10px] font-bold text-muted">
-                  {isTurn ? '🎯 Tu turno' : player.is_you ? 'Tú' : 'Espera'}
+                  {isTurn ? (player.is_you ? '🎯 Tu turno' : '🎯 Su turno') : player.is_you ? 'Tú' : 'Espera'}
                 </p>
               </div>
               <span key={score} className="animate-pop-in font-display text-lg font-bold leading-none text-sky-dark">

@@ -130,17 +130,24 @@ function WhoAmIBoard({
   const [guessPending, setGuessPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [markPending, setMarkPending] = useState(false);
-  const markPendingRef = useRef(false);
+  const markQueueRef = useRef<number[] | null>(null);
+  const markSendingRef = useRef(false);
+  const lastConfirmedMarksRef = useRef<number[]>(state.eliminated ?? []);
+  const marksRef = useRef<number[]>(state.eliminated ?? []);
   const [marks, setMarks] = useState<number[]>(state.eliminated ?? []);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (markPendingRef.current) return;
-    setMarks((previous) => (sameIds(previous, state.eliminated ?? []) ? previous : state.eliminated ?? []));
+    const server = state.eliminated ?? [];
+    lastConfirmedMarksRef.current = server;
+    if (markSendingRef.current || markQueueRef.current !== null) return;
+    marksRef.current = server;
+    setMarks((previous) => (sameIds(previous, server) ? previous : server));
   }, [state.eliminated]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    const container = chatScrollRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
   }, [state.chat.length, state.chat.filter((event) => event.type === 'question' && event.answer !== null).length]);
 
   useEffect(() => {
@@ -191,22 +198,46 @@ function WhoAmIBoard({
     if (result) play('click');
   };
 
-  const applyMarks = async (next: number[]) => {
-    if (markPendingRef.current || finished) return;
-    const previous = marks;
-    markPendingRef.current = true;
+  // Tachado optimista con cola: varios toques seguidos se consolidan y el
+  // tablero no se bloquea esperando la respuesta del servidor.
+  const flushMarks = async () => {
+    if (markSendingRef.current) return;
+    markSendingRef.current = true;
     setMarkPending(true);
-    setMarks(next);
-    const result = await onAction('set_eliminated', { ids: next });
-    if (!result) setMarks(previous);
-    markPendingRef.current = false;
+    while (markQueueRef.current !== null) {
+      const desired = markQueueRef.current;
+      markQueueRef.current = null;
+      const ok = await onAction('set_eliminated', { ids: desired });
+      if (!ok) {
+        markQueueRef.current = null;
+        marksRef.current = lastConfirmedMarksRef.current;
+        setMarks(lastConfirmedMarksRef.current);
+        break;
+      }
+      lastConfirmedMarksRef.current = desired;
+    }
+    markSendingRef.current = false;
     setMarkPending(false);
+    if (markQueueRef.current === null) {
+      const confirmed = lastConfirmedMarksRef.current;
+      marksRef.current = confirmed;
+      setMarks((previous) => (sameIds(previous, confirmed) ? previous : confirmed));
+    }
+  };
+
+  const queueMarks = (next: number[]) => {
+    if (finished) return;
+    marksRef.current = next;
+    setMarks(next);
+    markQueueRef.current = next;
+    void flushMarks();
   };
 
   const toggleMark = (id: number) => {
-    if (markPendingRef.current || finished) return;
-    const next = marks.includes(id) ? marks.filter((value) => value !== id) : [...marks, id];
-    void applyMarks(next);
+    if (finished) return;
+    const current = marksRef.current;
+    const next = current.includes(id) ? current.filter((value) => value !== id) : [...current, id];
+    queueMarks(next);
   };
 
   const confirmAccuse = async () => {
@@ -413,7 +444,7 @@ function WhoAmIBoard({
             </p>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: '440px' }}>
+          <div ref={chatScrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: '440px' }}>
             {state.chat.length === 0 && (
               <div className="flex h-full min-h-[230px] flex-col items-center justify-center text-center">
                 <div className="flex -space-x-2" aria-hidden>
@@ -533,7 +564,6 @@ function WhoAmIBoard({
                 </div>
               );
             })}
-            <div ref={chatEndRef} />
           </div>
 
           <div className="border-t border-white/[0.07] bg-[#121726] p-3.5 sm:p-4">
@@ -618,8 +648,8 @@ function WhoAmIBoard({
               </span>
               <button
                 type="button"
-                onClick={() => void applyMarks([])}
-                disabled={finished || markPending || marks.length === 0}
+                onClick={() => queueMarks([])}
+                disabled={finished || marks.length === 0}
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-muted transition hover:text-ink disabled:opacity-40"
               >
                 <RotateCcw className="size-3" aria-hidden />
@@ -646,7 +676,7 @@ function WhoAmIBoard({
                   <button
                     type="button"
                     onClick={() => toggleMark(character.id)}
-                    disabled={finished || markPending}
+                    disabled={finished}
                     aria-pressed={eliminated}
                     aria-label={`${eliminated ? 'Quitar descartado de' : 'Descartar a'} ${character.name}`}
                     className="group relative block w-full rounded-2xl pb-1 disabled:cursor-default"
@@ -666,8 +696,9 @@ function WhoAmIBoard({
                       </span>
                     )}
                     <span
+                      title={character.name}
                       className={clsx(
-                        'mt-1.5 block truncate text-center text-[11px] font-extrabold leading-tight text-ink',
+                        'mt-1.5 line-clamp-2 block min-h-[2.1em] text-center text-[11px] font-extrabold leading-tight text-ink',
                         eliminated && 'line-through',
                       )}
                     >

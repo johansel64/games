@@ -81,13 +81,8 @@ function handValue(cards: Card[]): { total: number; soft: boolean } {
     total -= 10;
     aces--;
   }
-  if (total > 21) return { total, soft: false };
-  // Hay un as contado como 11 si el total original menos las reducciones lo permite.
-  let softTotal = cards.reduce((sum, card) => sum + card.value, 0);
-  let softAces = cards.filter((card) => card.rank === 'A').length;
-  let soft = false;
-  if (softAces > 0 && softTotal <= 21) soft = true;
-  return { total, soft };
+  // Queda blanda si todavía hay un as valiendo 11 (p. ej. A+A+9 = 21 blanda).
+  return { total, soft: total <= 21 && aces > 0 };
 }
 
 function isNatural(cards: Card[]): boolean {
@@ -98,7 +93,7 @@ function resolveStand(state: SessionState, natural = false): SessionState {
   let deck = state.deck;
   let dealer = [...state.dealer];
   const playerTotal = handValue(state.player).total;
-  const dealerNatural = natural && isNatural(dealer);
+  const dealerNatural = isNatural(dealer);
 
   if (!natural) {
     while (handValue(dealer).total < 17) {
@@ -117,6 +112,10 @@ function resolveStand(state: SessionState, natural = false): SessionState {
   } else if (natural) {
     outcome = 'blackjack';
     delta = BET * 3;
+  } else if (dealerNatural) {
+    // La banca con blackjack natural gana incluso a un 21 normal de 3+ cartas.
+    outcome = 'loss';
+    delta = -BET;
   } else if (dealerTotal > 21 || playerTotal > dealerTotal) {
     outcome = 'win';
     delta = BET * 2;
@@ -192,7 +191,11 @@ function suitGlyph(suit: Suit): string {
 }
 
 function PlayingCard({ card, hidden = false, large = false }: { card: Card; hidden?: boolean; large?: boolean }) {
-  const size = large ? 'w-[68px] sm:w-24 lg:w-28' : 'w-14 sm:w-[76px] lg:w-20';
+  // En pantalla completa la altura manda: las cartas se adaptan a viewports bajos
+  // (móvil en horizontal) para que las acciones sigan siendo visibles.
+  const size = large
+    ? 'w-[clamp(54px,11vh,68px)] sm:w-[clamp(58px,16vh,96px)] lg:w-[clamp(64px,18vh,112px)]'
+    : 'w-14 sm:w-[76px] lg:w-20';
   if (hidden) {
     return (
       <div
@@ -216,8 +219,10 @@ function PlayingCard({ card, hidden = false, large = false }: { card: Card; hidd
       role="img"
       aria-label={label}
       className={clsx(
-        'relative aspect-[2/3] shrink-0 animate-pop-in overflow-hidden rounded-[13px] border border-black/10 bg-white p-1.5 shadow-[0_12px_24px_-12px_rgba(0,0,0,0.75)] sm:p-2',
-        red ? 'text-[#dc2626]' : 'text-[#111827]',
+        // No usamos bg-white: el tema oscuro lo sobrescribe a superficie oscura y
+        // las cartas dejaban de parecer naipes (y las picas/tréboles no se leían).
+        'playing-card relative aspect-[2/3] shrink-0 animate-pop-in overflow-hidden rounded-[13px] border border-black/15 bg-[#fbf7ee] p-1.5 text-[#111827] shadow-[0_12px_24px_-12px_rgba(0,0,0,0.75)] sm:p-2',
+        red && 'text-[#c81e2b]',
         size,
       )}
     >
@@ -237,7 +242,7 @@ function PlayingCard({ card, hidden = false, large = false }: { card: Card; hidd
   );
 }
 
-export function Veintiuno({ fullscreen = false, restartToken, onProgress, onFinish }: InstantGameProps) {
+export function Veintiuno({ paused = false, fullscreen = false, restartToken, onProgress, onFinish }: InstantGameProps) {
   const [state, setState] = useState<SessionState>(() => startSession());
   const initialToken = useRef(restartToken);
   const finishedRef = useRef(false);
@@ -256,7 +261,9 @@ export function Veintiuno({ fullscreen = false, restartToken, onProgress, onFini
   }, [restartToken]);
 
   useEffect(() => {
-    const detail = `${state.handsPlayed} ${state.handsPlayed === 1 ? 'mano' : 'manos'} · ${state.wins} ganadas`;
+    const detail = `${state.handsPlayed} ${state.handsPlayed === 1 ? 'mano' : 'manos'} · ${state.wins} ${
+      state.wins === 1 ? 'ganada' : 'ganadas'
+    }`;
     callbacksRef.current.onProgress({ score: state.bankroll, detail });
   }, [state.bankroll, state.handsPlayed, state.wins]);
 
@@ -279,12 +286,12 @@ export function Veintiuno({ fullscreen = false, restartToken, onProgress, onFini
   );
 
   useEffect(() => {
-    if (state.bankroll <= 0 && state.phase === 'round_over') {
+    if (!paused && state.bankroll <= 0 && state.phase === 'round_over') {
       const timer = window.setTimeout(() => finishSession('¡Te quedaste sin fichas!'), 700);
       return () => window.clearTimeout(timer);
     }
     return undefined;
-  }, [state.bankroll, state.phase, finishSession]);
+  }, [paused, state.bankroll, state.phase, finishSession]);
 
   const hit = useCallback(() => {
     if (state.phase !== 'player' || state.bankroll <= 0) return;
@@ -343,10 +350,10 @@ export function Veintiuno({ fullscreen = false, restartToken, onProgress, onFini
     <div className={clsx('w-full', fullscreen && 'flex h-full min-h-0 flex-col')}>
       <div
         className={clsx(
-          'relative flex w-full flex-col overflow-hidden border border-emerald-200/10 bg-[radial-gradient(ellipse_at_center,_#155e52_0%,_#0b3532_55%,_#071c20_100%)] shadow-[inset_0_0_80px_rgba(0,0,0,0.35)]',
+          'relative flex w-full flex-col border border-emerald-200/10 bg-[radial-gradient(ellipse_at_center,_#155e52_0%,_#0b3532_55%,_#071c20_100%)] shadow-[inset_0_0_80px_rgba(0,0,0,0.35)]',
           fullscreen
-            ? 'min-h-0 flex-1 justify-evenly rounded-none p-4 pt-16 sm:p-6 sm:pt-20'
-            : 'min-h-[450px] justify-between rounded-[22px] p-4 pt-20 sm:min-h-[540px] sm:p-6 sm:pt-20',
+            ? 'veintiuno-fullscreen min-h-0 flex-1 justify-evenly overflow-y-auto rounded-none p-4 pt-14 sm:p-6 sm:pt-16'
+            : 'min-h-[450px] justify-between overflow-hidden rounded-[22px] p-4 pt-20 sm:min-h-[540px] sm:p-6 sm:pt-20',
         )}
       >
         <div
@@ -374,7 +381,12 @@ export function Veintiuno({ fullscreen = false, restartToken, onProgress, onFini
               {state.dealerHidden ? ' + ?' : dealerBust ? ' · se pasó' : ''}
             </span>
           </div>
-          <div className="flex min-h-[92px] flex-wrap items-center justify-center gap-1.5 sm:min-h-[120px] sm:gap-2">
+          <div
+            className={clsx(
+              'flex flex-wrap items-center justify-center gap-1.5 sm:gap-2',
+              !fullscreen && 'min-h-[92px] sm:min-h-[120px]',
+            )}
+          >
             {state.dealer.map((card, index) => (
               <PlayingCard key={card.id} card={card} hidden={state.dealerHidden && index === 1} large={fullscreen} />
             ))}
@@ -412,7 +424,12 @@ export function Veintiuno({ fullscreen = false, restartToken, onProgress, onFini
         </div>
 
         <section className="relative flex flex-col items-center gap-2" aria-label="Tu mano">
-          <div className="flex min-h-[92px] flex-wrap items-center justify-center gap-1.5 sm:min-h-[120px] sm:gap-2">
+          <div
+            className={clsx(
+              'flex flex-wrap items-center justify-center gap-1.5 sm:gap-2',
+              !fullscreen && 'min-h-[92px] sm:min-h-[120px]',
+            )}
+          >
             {state.player.map((card) => (
               <PlayingCard key={card.id} card={card} large={fullscreen} />
             ))}
@@ -437,7 +454,12 @@ export function Veintiuno({ fullscreen = false, restartToken, onProgress, onFini
           </div>
         </section>
 
-        <div className="relative mt-4 flex min-h-[48px] flex-wrap items-center justify-center gap-2.5">
+        <div
+          className={clsx(
+            'relative flex min-h-[48px] flex-wrap items-center justify-center gap-2.5',
+            fullscreen ? 'mt-2' : 'mt-4',
+          )}
+        >
           {state.phase === 'player' ? (
             <>
               <button type="button" onClick={hit} className="btn btn-primary btn-md min-w-[142px]">

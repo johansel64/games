@@ -42,6 +42,7 @@ export function SaltarinEstelar({
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const pausedRef = useRef(paused);
+  const endedRef = useRef(false);
   const callbacksRef = useRef({ onProgress, onFinish });
   const jumpKeyTimeoutRef = useRef<number | null>(null);
   const { play } = useSound();
@@ -93,6 +94,7 @@ export function SaltarinEstelar({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isEditableTarget(event.target)) return;
+      if (pausedRef.current || endedRef.current) return;
       const registry = gameRef.current?.registry;
       if (!registry) return;
       const active = !pausedRef.current;
@@ -150,11 +152,15 @@ export function SaltarinEstelar({
     setLeftActive(false);
     setRightActive(false);
     setJumpActive(false);
+    endedRef.current = false;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scene = new SaltarinScene({
       onProgress: (progress) => callbacksRef.current.onProgress(progress),
-      onFinish: (result) => callbacksRef.current.onFinish(result),
+      onFinish: (result) => {
+        endedRef.current = true;
+        callbacksRef.current.onFinish(result);
+      },
       reducedMotion,
       onJump: () => playRef.current('move'),
       onStar: () => playRef.current('match'),
@@ -247,6 +253,89 @@ export function SaltarinEstelar({
         : 'border-white/25 bg-[#0b1226]/65 text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] hover:border-sky/60',
     );
 
+  const controls = (
+    <>
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          disabled={paused}
+          aria-label="Mover a la izquierda"
+          aria-keyshortcuts="ArrowLeft KeyA"
+          title="Mover a la izquierda (A / ←)"
+          onContextMenu={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            event.preventDefault();
+            capturePointer(event);
+            setMove('left', true);
+          }}
+          onPointerUp={() => setMove('left', false)}
+          onPointerCancel={() => setMove('left', false)}
+          onLostPointerCapture={() => setMove('left', false)}
+          className={controlClass(leftActive)}
+        >
+          <ArrowLeft className="size-5" strokeWidth={2.8} aria-hidden />
+          <span className="text-[9px] font-extrabold uppercase tracking-wide">Izq.</span>
+        </button>
+        <button
+          type="button"
+          disabled={paused}
+          aria-label="Mover a la derecha"
+          aria-keyshortcuts="ArrowRight KeyD"
+          title="Mover a la derecha (D / →)"
+          onContextMenu={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            event.preventDefault();
+            capturePointer(event);
+            setMove('right', true);
+          }}
+          onPointerUp={() => setMove('right', false)}
+          onPointerCancel={() => setMove('right', false)}
+          onLostPointerCapture={() => setMove('right', false)}
+          className={controlClass(rightActive)}
+        >
+          <ArrowRight className="size-5" strokeWidth={2.8} aria-hidden />
+          <span className="text-[9px] font-extrabold uppercase tracking-wide">Der.</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        disabled={paused}
+        aria-label="Saltar"
+        aria-keyshortcuts="Space ArrowUp"
+        title="Saltar (Espacio / ↑)"
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse' && event.button !== 0) return;
+          event.preventDefault();
+          capturePointer(event);
+          setJump(true);
+        }}
+        onPointerUp={() => setJump(false)}
+        onPointerCancel={() => setJump(false)}
+        onLostPointerCapture={() => setJump(false)}
+        onClick={(event) => {
+          if (event.detail !== 0) return;
+          setJump(true);
+          if (jumpKeyTimeoutRef.current) window.clearTimeout(jumpKeyTimeoutRef.current);
+          jumpKeyTimeoutRef.current = window.setTimeout(() => {
+            jumpKeyTimeoutRef.current = null;
+            setJump(false);
+          }, 170);
+        }}
+        className={clsx(
+          'pointer-events-auto flex size-16 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-sun/70 bg-gradient-to-br from-[#fde047] via-[#fbbf24] to-[#fb923c] text-[#3b1b05] shadow-[0_8px_0_0_#b45309,0_14px_26px_-10px_rgba(180,83,9,0.9)] transition-all duration-100 hover:brightness-105 active:translate-y-1 active:scale-95 active:shadow-[0_4px_0_0_#b45309] disabled:cursor-not-allowed disabled:opacity-40 sm:size-20',
+          jumpActive && 'translate-y-1 scale-95 shadow-[0_4px_0_0_#b45309]',
+        )}
+      >
+        <ArrowUp className="size-6" strokeWidth={3} aria-hidden />
+        <span className="text-[10px] font-black uppercase tracking-wide">Saltar</span>
+      </button>
+    </>
+  );
+
   return (
     <div className={clsx('w-full', fullscreen && 'flex h-full min-h-0 flex-col')}>
       <div
@@ -257,100 +346,23 @@ export function SaltarinEstelar({
       >
         <div ref={containerRef} className="absolute inset-0 [&>canvas]:!block" />
 
-        <div
-          className={clsx(
-            'pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 px-3',
-            fullscreen ? 'px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6' : 'pb-3',
-          )}
-        >
-          <div className="flex items-end gap-2.5">
-            <button
-              type="button"
-              disabled={paused}
-              aria-label="Mover a la izquierda"
-              aria-keyshortcuts="ArrowLeft KeyA"
-              title="Mover a la izquierda (A / ←)"
-              onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => {
-                if (event.pointerType === 'mouse' && event.button !== 0) return;
-                event.preventDefault();
-                capturePointer(event);
-                setMove('left', true);
-              }}
-              onPointerUp={() => setMove('left', false)}
-              onPointerCancel={() => setMove('left', false)}
-              onLostPointerCapture={() => setMove('left', false)}
-              className={controlClass(leftActive)}
-            >
-              <ArrowLeft className="size-5" strokeWidth={2.8} aria-hidden />
-              <span className="text-[9px] font-extrabold uppercase tracking-wide">Izq.</span>
-            </button>
-            <button
-              type="button"
-              disabled={paused}
-              aria-label="Mover a la derecha"
-              aria-keyshortcuts="ArrowRight KeyD"
-              title="Mover a la derecha (D / →)"
-              onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => {
-                if (event.pointerType === 'mouse' && event.button !== 0) return;
-                event.preventDefault();
-                capturePointer(event);
-                setMove('right', true);
-              }}
-              onPointerUp={() => setMove('right', false)}
-              onPointerCancel={() => setMove('right', false)}
-              onLostPointerCapture={() => setMove('right', false)}
-              className={controlClass(rightActive)}
-            >
-              <ArrowRight className="size-5" strokeWidth={2.8} aria-hidden />
-              <span className="text-[9px] font-extrabold uppercase tracking-wide">Der.</span>
-            </button>
+        {fullscreen && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+            {controls}
           </div>
-
-          <button
-            type="button"
-            disabled={paused}
-            aria-label="Saltar"
-            aria-keyshortcuts="Space ArrowUp"
-            title="Saltar (Espacio / ↑)"
-            onContextMenu={(event) => event.preventDefault()}
-            onPointerDown={(event) => {
-              if (event.pointerType === 'mouse' && event.button !== 0) return;
-              event.preventDefault();
-              capturePointer(event);
-              setJump(true);
-            }}
-            onPointerUp={() => setJump(false)}
-            onPointerCancel={() => setJump(false)}
-            onLostPointerCapture={() => setJump(false)}
-            onClick={(event) => {
-              if (event.detail !== 0) return;
-              setJump(true);
-              if (jumpKeyTimeoutRef.current) window.clearTimeout(jumpKeyTimeoutRef.current);
-              jumpKeyTimeoutRef.current = window.setTimeout(() => {
-                jumpKeyTimeoutRef.current = null;
-                setJump(false);
-              }, 170);
-            }}
-            className={clsx(
-              'pointer-events-auto flex size-16 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-sun/70 bg-gradient-to-br from-[#fde047] via-[#fbbf24] to-[#fb923c] text-[#3b1b05] shadow-[0_8px_0_0_#b45309,0_14px_26px_-10px_rgba(180,83,9,0.9)] transition-all duration-100 hover:brightness-105 active:translate-y-1 active:scale-95 active:shadow-[0_4px_0_0_#b45309] disabled:cursor-not-allowed disabled:opacity-40 sm:size-20',
-              jumpActive && 'translate-y-1 scale-95 shadow-[0_4px_0_0_#b45309]',
-            )}
-          >
-            <ArrowUp className="size-6" strokeWidth={3} aria-hidden />
-            <span className="text-[10px] font-black uppercase tracking-wide">Saltar</span>
-          </button>
-        </div>
+        )}
       </div>
 
       {!fullscreen && (
-        <p className="mt-3 text-xs font-semibold leading-relaxed text-muted">
-          <span className="font-extrabold text-ink">Muévete</span> con A/D o ←/→ y{' '}
-          <span className="font-extrabold text-ink">salta</span> con Espacio, ↑ o el botón Saltar. Mantén pulsado para
-          saltar más alto; las plataformas se atraviesan desde abajo. Cada estrella suma 100 puntos y cada metro de
-          altura, 3.
-        </p>
+        <>
+          <div className="mt-3 flex items-center justify-between gap-3">{controls}</div>
+          <p className="mt-3 text-xs font-semibold leading-relaxed text-muted">
+            <span className="font-extrabold text-ink">Muévete</span> con A/D o ←/→ y{' '}
+            <span className="font-extrabold text-ink">salta</span> con Espacio, ↑ o el botón Saltar. Mantén pulsado para
+            saltar más alto; las plataformas se atraviesan desde abajo. Cada estrella suma 100 puntos y cada metro de
+            altura, 3.
+          </p>
+        </>
       )}
       <span className="sr-only">
         Saltarín Estelar listo. Muévete y salta para subir por las plataformas y recoger estrellas.

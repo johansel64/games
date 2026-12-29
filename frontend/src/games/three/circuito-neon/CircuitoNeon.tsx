@@ -39,6 +39,7 @@ export function CircuitoNeon({
   const gameRef = useRef<CircuitoGame | null>(null);
   const controlsRef = useRef<CircuitoControls>({ left: false, right: false, jumpPressed: false });
   const pausedRef = useRef(paused);
+  const endedRef = useRef(false);
   const callbacksRef = useRef({ onProgress, onFinish });
   const { play } = useSound();
   const playRef = useRef(play);
@@ -65,7 +66,8 @@ export function CircuitoNeon({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) return;
+      if (isEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (pausedRef.current || endedRef.current) return;
       const controls = controlsRef.current;
       if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         if (!pausedRef.current) controls.left = true;
@@ -106,6 +108,7 @@ export function CircuitoNeon({
     controlsRef.current.left = false;
     controlsRef.current.right = false;
     controlsRef.current.jumpPressed = false;
+    endedRef.current = false;
     setReady(false);
     setError(null);
 
@@ -118,7 +121,10 @@ export function CircuitoNeon({
       pausedRef,
       callbacks: {
         onProgress: (progress) => callbacksRef.current.onProgress(progress),
-        onFinish: (result) => callbacksRef.current.onFinish(result),
+        onFinish: (result) => {
+          endedRef.current = true;
+          callbacksRef.current.onFinish(result);
+        },
         onJump: () => playRef.current('move'),
         onOrb: () => playRef.current('match'),
         onHit: () => playRef.current('lose'),
@@ -171,6 +177,76 @@ export function CircuitoNeon({
     controlsRef.current.jumpPressed = true;
   };
 
+  const controls = (
+    <>
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          disabled={!canControl}
+          aria-label="Mover a la izquierda"
+          aria-keyshortcuts="ArrowLeft KeyA"
+          title="Mover a la izquierda (A / ←)"
+          onContextMenu={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pressMove('left', true);
+          }}
+          onPointerUp={() => pressMove('left', false)}
+          onPointerCancel={() => pressMove('left', false)}
+          onLostPointerCapture={() => pressMove('left', false)}
+          className="pointer-events-auto flex size-14 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-white/25 bg-[#0b1226]/65 text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] backdrop-blur-md transition-all duration-100 hover:border-sky/60 active:scale-95 active:border-sky active:bg-sky/25 disabled:cursor-not-allowed disabled:opacity-40 sm:size-16"
+        >
+          <ArrowLeft className="size-5" strokeWidth={2.8} aria-hidden />
+          <span className="text-[9px] font-extrabold uppercase tracking-wide">Izq.</span>
+        </button>
+        <button
+          type="button"
+          disabled={!canControl}
+          aria-label="Mover a la derecha"
+          aria-keyshortcuts="ArrowRight KeyD"
+          title="Mover a la derecha (D / →)"
+          onContextMenu={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pressMove('right', true);
+          }}
+          onPointerUp={() => pressMove('right', false)}
+          onPointerCancel={() => pressMove('right', false)}
+          onLostPointerCapture={() => pressMove('right', false)}
+          className="pointer-events-auto flex size-14 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-white/25 bg-[#0b1226]/65 text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] backdrop-blur-md transition-all duration-100 hover:border-sky/60 active:scale-95 active:border-sky active:bg-sky/25 disabled:cursor-not-allowed disabled:opacity-40 sm:size-16"
+        >
+          <ArrowRight className="size-5" strokeWidth={2.8} aria-hidden />
+          <span className="text-[9px] font-extrabold uppercase tracking-wide">Der.</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        disabled={!canControl}
+        aria-label="Saltar"
+        aria-keyshortcuts="Space ArrowUp"
+        title="Saltar (Espacio / ↑)"
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse' && event.button !== 0) return;
+          event.preventDefault();
+          requestJump();
+        }}
+        onClick={(event) => {
+          if (event.detail === 0) requestJump();
+        }}
+        className="pointer-events-auto flex size-16 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-sky/70 bg-gradient-to-br from-sky to-[#38bdf8] text-[#04202b] shadow-[0_8px_0_0_#0e7490,0_14px_26px_-10px_rgba(14,116,144,0.9)] transition-all duration-100 hover:brightness-105 active:translate-y-1 active:scale-95 active:shadow-[0_4px_0_0_#0e7490] disabled:cursor-not-allowed disabled:opacity-40 sm:size-20"
+      >
+        <ArrowUp className="size-6" strokeWidth={3} aria-hidden />
+        <span className="text-[10px] font-black uppercase tracking-wide">Saltar</span>
+      </button>
+    </>
+  );
+
   return (
     <div className={clsx('w-full', fullscreen && 'flex h-full min-h-0 flex-col')}>
       <div
@@ -200,86 +276,22 @@ export function CircuitoNeon({
           </div>
         )}
 
-        <div
-          className={clsx(
-            'pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 px-3',
-            fullscreen ? 'px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6' : 'pb-3',
-          )}
-        >
-          <div className="flex items-end gap-2.5">
-            <button
-              type="button"
-              disabled={!canControl}
-              aria-label="Mover a la izquierda"
-              aria-keyshortcuts="ArrowLeft KeyA"
-              title="Mover a la izquierda (A / ←)"
-              onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => {
-                if (event.pointerType === 'mouse' && event.button !== 0) return;
-                event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                pressMove('left', true);
-              }}
-              onPointerUp={() => pressMove('left', false)}
-              onPointerCancel={() => pressMove('left', false)}
-              onLostPointerCapture={() => pressMove('left', false)}
-              className="pointer-events-auto flex size-14 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-white/25 bg-[#0b1226]/65 text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] backdrop-blur-md transition-all duration-100 hover:border-sky/60 active:scale-95 active:border-sky active:bg-sky/25 disabled:cursor-not-allowed disabled:opacity-40 sm:size-16"
-            >
-              <ArrowLeft className="size-5" strokeWidth={2.8} aria-hidden />
-              <span className="text-[9px] font-extrabold uppercase tracking-wide">Izq.</span>
-            </button>
-            <button
-              type="button"
-              disabled={!canControl}
-              aria-label="Mover a la derecha"
-              aria-keyshortcuts="ArrowRight KeyD"
-              title="Mover a la derecha (D / →)"
-              onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => {
-                if (event.pointerType === 'mouse' && event.button !== 0) return;
-                event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                pressMove('right', true);
-              }}
-              onPointerUp={() => pressMove('right', false)}
-              onPointerCancel={() => pressMove('right', false)}
-              onLostPointerCapture={() => pressMove('right', false)}
-              className="pointer-events-auto flex size-14 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-white/25 bg-[#0b1226]/65 text-white shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] backdrop-blur-md transition-all duration-100 hover:border-sky/60 active:scale-95 active:border-sky active:bg-sky/25 disabled:cursor-not-allowed disabled:opacity-40 sm:size-16"
-            >
-              <ArrowRight className="size-5" strokeWidth={2.8} aria-hidden />
-              <span className="text-[9px] font-extrabold uppercase tracking-wide">Der.</span>
-            </button>
+        {fullscreen && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+            {controls}
           </div>
-
-          <button
-            type="button"
-            disabled={!canControl}
-            aria-label="Saltar"
-            aria-keyshortcuts="Space ArrowUp"
-            title="Saltar (Espacio / ↑)"
-            onContextMenu={(event) => event.preventDefault()}
-            onPointerDown={(event) => {
-              if (event.pointerType === 'mouse' && event.button !== 0) return;
-              event.preventDefault();
-              requestJump();
-            }}
-            onClick={(event) => {
-              if (event.detail === 0) requestJump();
-            }}
-            className="pointer-events-auto flex size-16 touch-none select-none flex-col items-center justify-center gap-0.5 rounded-full border-2 border-sky/70 bg-gradient-to-br from-sky to-[#38bdf8] text-[#04202b] shadow-[0_8px_0_0_#0e7490,0_14px_26px_-10px_rgba(14,116,144,0.9)] transition-all duration-100 hover:brightness-105 active:translate-y-1 active:scale-95 active:shadow-[0_4px_0_0_#0e7490] disabled:cursor-not-allowed disabled:opacity-40 sm:size-20"
-          >
-            <ArrowUp className="size-6" strokeWidth={3} aria-hidden />
-            <span className="text-[10px] font-black uppercase tracking-wide">Saltar</span>
-          </button>
-        </div>
+        )}
       </div>
 
       {!fullscreen && (
-        <p className="mt-3 text-xs font-semibold leading-relaxed text-muted">
-          <span className="font-extrabold text-ink">Muévete</span> con A/D o ←/→ y{' '}
-          <span className="font-extrabold text-ink">salta</span> con Espacio o ↑. Esquiva los muros altos y recoge
-          los orbes dorados.
-        </p>
+        <>
+          <div className="mt-3 flex items-center justify-between gap-3">{controls}</div>
+          <p className="mt-3 text-xs font-semibold leading-relaxed text-muted">
+            <span className="font-extrabold text-ink">Muévete</span> con A/D o ←/→ y{' '}
+            <span className="font-extrabold text-ink">salta</span> con Espacio o ↑. Esquiva los muros altos y recoge
+            los orbes dorados.
+          </p>
+        </>
       )}
       {ready && !error && <span className="sr-only">Circuito 3D listo. Usa los controles para esquivar obstáculos.</span>}
     </div>

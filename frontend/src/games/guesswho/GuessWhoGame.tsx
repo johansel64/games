@@ -103,15 +103,21 @@ function GuessWhoBoard({
   const [answerPending, setAnswerPending] = useState<boolean | null>(null);
   const [passPending, setPassPending] = useState(false);
   const [markPending, setMarkPending] = useState(false);
-  const markPendingRef = useRef(false);
+  const markQueueRef = useRef<number[] | null>(null);
+  const markSendingRef = useRef(false);
+  const lastConfirmedMarksRef = useRef<number[]>(state.eliminated ?? []);
+  const marksRef = useRef<number[]>(state.eliminated ?? []);
   const [marks, setMarks] = useState<number[]>(state.eliminated ?? []);
   const [guessTarget, setGuessTarget] = useState<GuessCharacter | null>(null);
   const [guessPending, setGuessPending] = useState(false);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (markPendingRef.current) return;
-    setMarks((previous) => (sameIds(previous, state.eliminated ?? []) ? previous : state.eliminated ?? []));
+    const server = state.eliminated ?? [];
+    lastConfirmedMarksRef.current = server;
+    if (markSendingRef.current || markQueueRef.current !== null) return;
+    marksRef.current = server;
+    setMarks((previous) => (sameIds(previous, server) ? previous : server));
   }, [state.eliminated]);
 
   const pending = state.pending_question;
@@ -128,7 +134,8 @@ function GuessWhoBoard({
   const chatItems = useMemo(() => history.filter((event) => event.type !== 'pass'), [history]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    const container = chatScrollRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
   }, [history.length, pending?.id, state.phase]);
 
   if (opponent === null || opponentId === null) return null;
@@ -164,22 +171,46 @@ function GuessWhoBoard({
     setPassPending(false);
   };
 
-  const applyMarks = async (next: number[]) => {
-    if (markPendingRef.current || finished) return;
-    const previous = marks;
-    markPendingRef.current = true;
+  // Los tachados se aplican de forma optimista y se encolan: tocar varias cartas
+  // seguidas ya no se pierde mientras la petición anterior está en vuelo.
+  const flushMarks = async () => {
+    if (markSendingRef.current) return;
+    markSendingRef.current = true;
     setMarkPending(true);
-    setMarks(next);
-    const result = await onAction('set_eliminated', { ids: next });
-    if (!result) setMarks(previous);
-    markPendingRef.current = false;
+    while (markQueueRef.current !== null) {
+      const desired = markQueueRef.current;
+      markQueueRef.current = null;
+      const ok = await onAction('set_eliminated', { ids: desired });
+      if (!ok) {
+        markQueueRef.current = null;
+        marksRef.current = lastConfirmedMarksRef.current;
+        setMarks(lastConfirmedMarksRef.current);
+        break;
+      }
+      lastConfirmedMarksRef.current = desired;
+    }
+    markSendingRef.current = false;
     setMarkPending(false);
+    if (markQueueRef.current === null) {
+      const confirmed = lastConfirmedMarksRef.current;
+      marksRef.current = confirmed;
+      setMarks((previous) => (sameIds(previous, confirmed) ? previous : confirmed));
+    }
+  };
+
+  const queueMarks = (next: number[]) => {
+    if (finished) return;
+    marksRef.current = next;
+    setMarks(next);
+    markQueueRef.current = next;
+    void flushMarks();
   };
 
   const toggleMark = (id: number) => {
-    if (markPendingRef.current || finished) return;
-    const next = marks.includes(id) ? marks.filter((value) => value !== id) : [...marks, id];
-    void applyMarks(next);
+    if (finished) return;
+    const current = marksRef.current;
+    const next = current.includes(id) ? current.filter((value) => value !== id) : [...current, id];
+    queueMarks(next);
   };
 
   const confirmGuess = async () => {
@@ -263,7 +294,7 @@ function GuessWhoBoard({
             </div>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: '380px' }}>
+          <div ref={chatScrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5" style={{ maxHeight: '380px' }}>
             {chatItems.length === 0 && !pending && (
               <div className="flex h-full min-h-[230px] flex-col items-center justify-center text-center">
                 <div className="flex -space-x-2" aria-hidden>
@@ -395,7 +426,6 @@ function GuessWhoBoard({
                 </div>
               </div>
             )}
-            <div ref={chatEndRef} />
           </div>
 
           {/* Controles de turno */}
@@ -497,7 +527,9 @@ function GuessWhoBoard({
               <p className="flex items-center justify-center gap-2 text-center text-xs font-bold text-muted">
                 <Spinner className="size-4 text-sky-dark" />
                 {state.phase === 'answering' && pending
-                  ? `${opponent.nickname} está esperando tu respuesta…`
+                  ? pendingMine
+                    ? `Esperando la respuesta de ${opponent.nickname}…`
+                    : `${opponent.nickname} está esperando tu respuesta…`
                   : `${opponent.nickname} está pensando su pregunta. Puedes ir tachando personajes.`}
               </p>
             )}
@@ -517,8 +549,8 @@ function GuessWhoBoard({
             </div>
             <button
               type="button"
-              onClick={() => void applyMarks([])}
-              disabled={finished || markPending || marks.length === 0}
+              onClick={() => queueMarks([])}
+              disabled={finished || marks.length === 0}
               className="btn btn-ghost btn-sm shrink-0 text-[11px] text-muted"
             >
               <RotateCcw className="size-3.5" aria-hidden />
@@ -549,7 +581,7 @@ function GuessWhoBoard({
                   <button
                     type="button"
                     onClick={() => toggleMark(character.id)}
-                    disabled={finished || markPending}
+                    disabled={finished}
                     aria-pressed={eliminated}
                     aria-label={`${eliminated ? 'Quitar tachado de' : 'Tachar a'} ${character.name}. ${characterAttributes(character)}`}
                     className="group relative block w-full rounded-2xl disabled:cursor-default"

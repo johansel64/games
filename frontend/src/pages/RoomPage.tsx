@@ -615,7 +615,11 @@ function RoomSession({ code }: { code: string }) {
               </div>
             )}
 
-            <div className={clsx(isTournamentSpectator && 'pointer-events-none select-none opacity-75')} aria-disabled={isTournamentSpectator}>
+            <div
+              className={clsx(isTournamentSpectator && 'pointer-events-none select-none opacity-75')}
+              aria-disabled={isTournamentSpectator}
+              inert={isTournamentSpectator}
+            >
               <GameStage
                 snapshot={snapshot}
                 clockOffset={clockOffset}

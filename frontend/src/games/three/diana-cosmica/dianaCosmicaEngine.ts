@@ -175,6 +175,7 @@ class DianaCosmicaEngine implements DianaGame {
   private disposed = false;
   private rafId = 0;
   private lastFrame = 0;
+  private touchStart: { pointerId: number; x: number; y: number; time: number; dragged: boolean } | null = null;
 
   constructor(options: CreateOptions) {
     this.host = options.host;
@@ -197,7 +198,7 @@ class DianaCosmicaEngine implements DianaGame {
     this.renderer.domElement.style.touchAction = 'none';
     this.renderer.domElement.setAttribute(
       'aria-label',
-      'Diana Cósmica 3D: mueve el puntero o desliza el dedo para apuntar y pulsa Lanzar para derribar las dianas espaciales.',
+      'Diana Cósmica 3D: toca una diana para lanzar, desliza el dedo para apuntar o pulsa Lanzar para derribar las dianas espaciales.',
     );
     this.host.appendChild(this.renderer.domElement);
 
@@ -227,6 +228,8 @@ class DianaCosmicaEngine implements DianaGame {
 
     this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.onPointerCancel);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
     this.lastFrame = performance.now();
@@ -919,6 +922,12 @@ class DianaCosmicaEngine implements DianaGame {
   private onPointerMove = (event: PointerEvent): void => {
     if (this.disposed || this.pausedRef.current || this.finished) return;
     this.setAimFromClient(event.clientX, event.clientY);
+    const start = this.touchStart;
+    if (event.pointerType === 'touch' && start && start.pointerId === event.pointerId) {
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 14) {
+        start.dragged = true;
+      }
+    }
   };
 
   private onPointerDown = (event: PointerEvent): void => {
@@ -926,10 +935,35 @@ class DianaCosmicaEngine implements DianaGame {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     this.setAimFromClient(event.clientX, event.clientY);
     if (this.pausedRef.current || this.finished) return;
-    if (event.pointerType !== 'touch') {
+    if (event.pointerType === 'touch') {
+      // En táctil, un toque rápido dispara; arrastrar solo apunta.
+      this.touchStart = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        time: performance.now(),
+        dragged: false,
+      };
+    } else {
       this.controls.firePressed = true;
     }
     event.preventDefault();
+  };
+
+  private onPointerUp = (event: PointerEvent): void => {
+    if (event.pointerType !== 'touch') return;
+    const start = this.touchStart;
+    if (!start || start.pointerId !== event.pointerId) return;
+    this.touchStart = null;
+    const quickTap = !start.dragged && performance.now() - start.time < 450;
+    if (quickTap && !this.pausedRef.current && !this.finished && !this.disposed) {
+      this.setAimFromClient(event.clientX, event.clientY);
+      this.controls.firePressed = true;
+    }
+  };
+
+  private onPointerCancel = (event: PointerEvent): void => {
+    if (this.touchStart?.pointerId === event.pointerId) this.touchStart = null;
   };
 
   dispose(): void {
@@ -940,6 +974,9 @@ class DianaCosmicaEngine implements DianaGame {
     this.resizeObserver = null;
     this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.onPointerCancel);
+    this.touchStart = null;
 
     try {
       this.world.free();

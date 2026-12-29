@@ -313,6 +313,12 @@ final class DrawGuessEngine extends AbstractGame
             $state['round_reason'] = null;
             $state['phase'] = 'choosing';
             $state['deadline_at'] = $nowMs + (int) $state['choose_ms'];
+        } elseif ($wasDrawer && $state['phase'] === 'reveal') {
+            // Igual que en Charadas: beginNextRound avanza desde drawer_player_id;
+            // fijar al predecesor del siguiente evita repetir jugador y saltarse a otro.
+            $desired = in_array($nextAfter, $remaining, true) ? $nextAfter : $remaining[0];
+            $position = array_search($desired, $remaining, true);
+            $state['drawer_player_id'] = $remaining[(($position === false ? 0 : $position) - 1 + count($remaining)) % count($remaining)];
         }
         return $state;
     }

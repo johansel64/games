@@ -48,6 +48,7 @@ export class SaltarinScene extends Phaser.Scene {
   private progressTimer = 0;
   private coyoteTimer = 0;
   private jumpBuffer = 0;
+  private jumpRiseGuard = 0;
   private wasOnFloor = true;
 
   private lastPlatformX = PLAYER_START_X;
@@ -68,6 +69,7 @@ export class SaltarinScene extends Phaser.Scene {
     this.progressTimer = 0;
     this.coyoteTimer = 0;
     this.jumpBuffer = 0;
+    this.jumpRiseGuard = 0;
     this.wasOnFloor = true;
     this.lastPlatformX = PLAYER_START_X;
 
@@ -95,6 +97,7 @@ export class SaltarinScene extends Phaser.Scene {
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const registry = this.game.registry;
     const onFloor = body.blocked.down || body.touching.down;
+    this.jumpRiseGuard = Math.max(0, this.jumpRiseGuard - dt);
 
     const left = registry.get(SALTARIN_KEYS.left) === true;
     const right = registry.get(SALTARIN_KEYS.right) === true;
@@ -117,13 +120,16 @@ export class SaltarinScene extends Phaser.Scene {
       body.setVelocityY(JUMP_VELOCITY);
       this.jumpBuffer = 0;
       this.coyoteTimer = 0;
+      // Evita que un salto "en buffer" (pulsado y soltado antes de aterrizar)
+      // se recorte en el mismo instante en que nace y quede en un salto enano.
+      this.jumpRiseGuard = 0.09;
       this.squash(0.86, 1.15);
       this.sparkEmitter.explode(6, this.player.x, this.player.y + 20);
       this.callbacks.onJump();
     }
 
     const jumpHeld = registry.get(SALTARIN_KEYS.jumpHeld) === true;
-    if (!jumpHeld && body.velocity.y < SHORT_JUMP_CUT) {
+    if (this.jumpRiseGuard <= 0 && !jumpHeld && body.velocity.y < SHORT_JUMP_CUT) {
       body.setVelocityY(SHORT_JUMP_CUT);
     }
 
