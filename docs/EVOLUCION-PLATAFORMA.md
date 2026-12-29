@@ -81,7 +81,7 @@ Fecha de análisis: 2026-12-30. Esta etapa amplía el proyecto existente sin ree
 | 6. Multijugador instantáneo | **Retos asíncronos** completados: crear/compartir reto, unirse hasta 8 participantes, enviar mejor marca, clasificación por polling y cierre del anfitrión usando `rooms`/`game_results` sin WebSockets ni tablas nuevas | Completada |
 | 7. Calidad continua | **Completada**: auditoría de bundle con presupuestos (`audit:bundle`/`check`), E2E de rendimiento, orientación, dispositivos y movimiento reducido, suite E2E completa y job `e2e` en GitHub Actions | Completada |
 
-**Publicación:** las etapas 1 a 7 (18 etapas del proyecto) se publicaron en producción el 2026-12-28: fuente `92d89b5` en `main`, build `cb5f511` en `production`, auto-deploy de Hostinger completado, seis migraciones de catálogo aplicadas en `u690046906_gamehub` (`22` juegos disponibles) y verificación HTTP, API de retos y UI pública sin errores. El detalle está en `docs/PRUEBAS.md` (sección 14) y `docs/DESPLIEGUE-HOSTINGER.md`.
+**Publicación:** las etapas 1 a 7 (18 etapas del proyecto) se publicaron en producción el 2026-12-28: fuente `61f844f` en `main`, build `ee8264c` en `production` (bundle `index-CNlAH48S.js` + CSS `index-C7Mr6nK8.css`), auto-deploy de Hostinger completado, seis migraciones de catálogo aplicadas en `u690046906_gamehub` (`22` juegos disponibles) y verificación HTTP, API de retos y UI pública sin errores. El detalle está en `docs/PRUEBAS.md` (sección 14) y `docs/DESPLIEGUE-HOSTINGER.md`.
 
 ## 4. Criterios para las siguientes etapas
 
