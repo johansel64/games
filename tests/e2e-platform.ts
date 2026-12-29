@@ -103,10 +103,28 @@ try {
   await page.waitForTimeout(400);
   check(/^0 m · 0 estrellas/.test(await detailText(page)), 'debe empezar a 0 m y sin estrellas');
 
-  // Salto mantenido hasta la primera plataforma (con estrella encima).
+  // Salto mantenido hasta la primera plataforma (con estrella encima). En CI
+  // lentos 420 ms reales pueden ser menos tiempo simulado: mantenemos pulsado
+  // hasta recoger la estrella para no depender de la tasa de fotogramas.
   await page.keyboard.down('Space');
-  await page.waitForTimeout(420);
-  await page.keyboard.up('Space');
+  try {
+    await page.waitForFunction(
+      () => {
+        const element = document.querySelector('[data-testid="instant-score"] + p');
+        return /1 estrella/.test(element?.textContent ?? '');
+      },
+      undefined,
+      { timeout: 15000 },
+    );
+  } catch {
+    const detailNow = await detailText(page).catch(() => 'n/d');
+    await page.screenshot({ path: `${SHOTS}/platform-jump-failure.png` }).catch(() => undefined);
+    throw new Error(
+      `Saltarín Estelar no recogió la estrella de la primera plataforma. Detalle: ${detailNow}; errores JS: ${errors.join(' | ') || 'ninguno'}`,
+    );
+  } finally {
+    await page.keyboard.up('Space');
+  }
   await page.waitForFunction(() => {
     const element = document.querySelector('[data-testid="instant-score"] + p');
     const text = element?.textContent ?? '';
