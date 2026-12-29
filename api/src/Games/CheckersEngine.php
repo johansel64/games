@@ -161,23 +161,25 @@ final class CheckersEngine extends AbstractGame
         }
         $state['forced_piece_index'] = null;
 
-        // Tablas por jugadas sin captura.
-        if ((int) $state['ply_without_capture'] >= self::DRAW_PLIES) {
-            $state['phase'] = 'finished';
-            $state['is_draw'] = true;
-            $state['draw_reason'] = 'sin_capturas';
-            $state['turn_player_id'] = null;
-            return $state;
-        }
-
         /** @var list<int> $ids */
         $ids = $state['player_ids'];
         $opponent = $this->withoutPlayer($ids, $playerId)[0] ?? $playerId;
         $opponentMoves = $this->allMovesForPlayer($state, $opponent, null);
         if ($opponentMoves['captures'] === [] && $opponentMoves['simple'] === []) {
+            // Si el rival se queda sin movimientos, gana quien bloqueó, aunque
+            // la jugada número 80 sin captura coincida con este mismo movimiento.
             $state['phase'] = 'finished';
             $state['winner_player_id'] = $playerId;
             $state['is_draw'] = false;
+            $state['turn_player_id'] = null;
+            return $state;
+        }
+
+        // Tablas por jugadas sin captura.
+        if ((int) $state['ply_without_capture'] >= self::DRAW_PLIES) {
+            $state['phase'] = 'finished';
+            $state['is_draw'] = true;
+            $state['draw_reason'] = 'sin_capturas';
             $state['turn_player_id'] = null;
             return $state;
         }

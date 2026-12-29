@@ -169,13 +169,19 @@ final class GameService
 
             $latest = $this->latestSessionRow((int) $room['id'], true);
 
-            // Idempotencia: si esta jugada ya se procesó (incluso si terminó la partida), no se repite.
-            if ($latest !== null) {
-                $stmt = $this->pdo->prepare('SELECT id FROM game_moves WHERE session_id = ? AND client_move_id = ? LIMIT 1');
-                $stmt->execute([(int) $latest['id'], $clientMoveId]);
-                if ($stmt->fetchColumn() !== false) {
-                    return ['duplicate' => true, 'finished' => $latest['status'] === 'finished'];
-                }
+            // Idempotencia: si esta jugada ya se procesó en cualquier sesión de la sala
+            // (incluida una revancha, reinicio o siguiente juego de liga), no se repite.
+            $stmt = $this->pdo->prepare(
+                'SELECT s.status
+                 FROM game_moves m
+                 JOIN game_sessions s ON s.id = m.session_id
+                 WHERE s.room_id = ? AND m.client_move_id = ?
+                 ORDER BY m.id DESC LIMIT 1'
+            );
+            $stmt->execute([(int) $room['id'], $clientMoveId]);
+            $duplicateStatus = $stmt->fetchColumn();
+            if ($duplicateStatus !== false) {
+                return ['duplicate' => true, 'finished' => $duplicateStatus === 'finished'];
             }
 
             if ($room['status'] !== 'playing' || $latest === null || $latest['status'] !== 'active') {
@@ -221,7 +227,7 @@ final class GameService
             return;
         }
 
-        Database::transaction($this->pdo, function () use ($code, $engine): void {
+        Database::transaction($this->pdo, function () use ($code): void {
             $room = $this->lockRoom($code);
             if ($room['status'] !== 'playing' || $this->isExpired($room)) {
                 return;
@@ -230,6 +236,10 @@ final class GameService
             if ($session === null) {
                 return;
             }
+            // Recalcular el motor con la sesión bloqueada: en liga pudo cambiar el juego
+            // entre la lectura previa sin lock y esta transacción.
+            $game = $this->gameById((int) $session['game_id']);
+            $engine = $this->engine((string) $game['slug']);
             $state = $this->decodeState((string) $session['state']);
             $now = Clock::nowMs();
             $loops = 0;
@@ -432,6 +442,14 @@ final class GameService
             'UPDATE game_sessions SET state = ?, version = version + 1, updated_at = NOW() WHERE id = ?'
         );
         $stmt->execute([$jsonState, (int) $session['id']]);
+        // Renovar el TTL de la sala con actividad para que las partidas largas
+        // (ajedrez, damas, bingo, torneos) no expiren a mitad de juego.
+        $stmt = $this->pdo->prepare(
+            'UPDATE rooms
+             SET expires_at = ?, version = version + 1, updated_at = NOW()
+             WHERE id = ? AND status = \'playing\''
+        );
+        $stmt->execute([Clock::sqlAfter(Constants::GAME_TTL_SECONDS), $roomId]);
     }
 
     /**
@@ -691,11 +709,9 @@ final class GameService
         } elseif ($p2Active && !$p1Active) {
             $winner = $p2;
         } elseif ($p1Active && $p2Active && $p1 !== null && $p2 !== null) {
-            // Empate: se repite el mismo partido con una sesión nueva.
-            $matchPlayers = array_values(array_filter(
-                $activePlayers,
-                static fn (array $p): bool => in_array((int) $p['id'], [$p1, $p2], true)
-            ));
+            // Empate: se repite el mismo partido con una sesión nueva, conservando
+            // el orden p1/p2 para que no se invierta quién juega primero.
+            $matchPlayers = [$activeSet[$p1], $activeSet[$p2]];
             $game = $this->gameById((int) $room['game_id']);
             $newSessionId = $this->createSession($room, $game, $matchPlayers, []);
             $matches[$current]['session_id'] = $newSessionId;
@@ -717,7 +733,8 @@ final class GameService
             $stmt->execute([$this->encodeJson($config), Clock::sqlAfter(Constants::GAME_TTL_SECONDS), (int) $room['id']]);
             return;
         } else {
-            $winner = $p1 ?? $p2;
+            // Ningún jugador de la llave sigue activo: no coronar a un ausente.
+            $winner = null;
         }
 
         $loser = null;
@@ -812,7 +829,8 @@ final class GameService
             } elseif ($p2Active && !$p1Active) {
                 $winner = $p2;
             } else {
-                $winner = $p1 ?? $p2;
+                // Ambos ausentes (o llave incompleta): resolver sin ganador fantasma.
+                $winner = null;
             }
             $matches[$current]['winner'] = $winner;
             $matches[$current]['walkover'] = true;
