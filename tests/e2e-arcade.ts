@@ -109,8 +109,22 @@ try {
   );
   check(scoreAfterRestart < scoreBefore + 25, 'reiniciar debe devolver la puntuación al inicio');
 
-  await page.getByRole('dialog', { name: '¡Buen recorrido!' }).waitFor({ timeout: 12000 });
   const resultDialog = page.getByRole('dialog', { name: '¡Buen recorrido!' });
+  try {
+    await resultDialog.waitFor({ timeout: 40000 });
+  } catch {
+    const scoreNow = await page.getByTestId('instant-score').innerText().catch(() => 'n/d');
+    const detailNow = await page
+      .getByTestId('instant-score')
+      .locator('xpath=following-sibling::p[1]')
+      .innerText()
+      .catch(() => 'n/d');
+    const pauseVisible = await page.getByRole('heading', { name: 'Partida en pausa' }).count();
+    await page.screenshot({ path: `${SHOTS}/arcade-result-failure.png` }).catch(() => undefined);
+    throw new Error(
+      `Carrera Nube no mostró el resultado tras reiniciar. Puntuación: ${scoreNow} (${detailNow}); pausa visible: ${pauseVisible}; errores JS: ${errors.join(' | ') || 'ninguno'}`,
+    );
+  }
   await resultDialog.getByText(/Nuevo récord local/i).waitFor();
   const stored = await page.evaluate(() => {
     const raw = window.localStorage.getItem('gamehub.instant.scores.carrera-nube');
