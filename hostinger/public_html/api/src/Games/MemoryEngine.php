@@ -216,6 +216,13 @@ final class MemoryEngine extends AbstractGame
         if ($state['phase'] === 'playing' && (int) $state['turn_player_id'] === $leftPlayerId) {
             $state['flipped'] = [];
             $state['turn_player_id'] = $nextAfterLeaver;
+        } elseif ($state['phase'] === 'resolve' && (int) $state['turn_player_id'] === $leftPlayerId) {
+            // El jugador que falló salió durante la pausa de resolución: cerrar
+            // la pausa y pasar el turno a quien iba después de él, no a ids[0].
+            $state['phase'] = 'playing';
+            $state['flipped'] = [];
+            $state['resolve_at'] = null;
+            $state['turn_player_id'] = $nextAfterLeaver;
         }
         return $state;
     }

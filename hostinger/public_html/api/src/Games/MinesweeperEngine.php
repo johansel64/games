@@ -316,7 +316,8 @@ final class MinesweeperEngine extends AbstractGame
                 $rows[] = [
                     'player_id' => $id,
                     'score' => 0,
-                    'position' => 2,
+                    // En solitario, pisar la única mina no convierte al jugador en «2.º».
+                    'position' => count($ids) === 1 ? 1 : 2,
                     'outcome' => 'loss',
                     'details' => [
                         'reason' => ($state['players'][(string) $id]['status'] ?? '') === 'lost' ? 'mina' : 'competidor',
