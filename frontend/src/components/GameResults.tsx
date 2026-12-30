@@ -72,6 +72,7 @@ function resultSubline(slug: string, result: GameResult): string {
   }
   if (result.outcome === 'win') return '¡Ganó la partida!';
   if (result.outcome === 'draw') return 'Empate';
+  if (slug === 'buscaminas' && result.details?.reason === 'mina') return 'Pisaste una mina';
   return 'Buen intento';
 }
 
@@ -99,10 +100,11 @@ export function GameResults({
   const firedRef = useRef(false);
 
   const top = results.filter((result) => result.position === 1);
+  const winners = results.filter((result) => result.position === 1 && result.outcome === 'win');
   const viewer = results.find((result) => result.is_you);
   const viewerPlayer = snapshot.players.find((player) => player.is_you);
   const viewerId = snapshot.viewer.player_id;
-  const uniqueWinner = top.length === 1 ? top[0] : null;
+  const uniqueWinner = winners.length === 1 ? winners[0] : null;
   const forfeit = uniqueWinner?.details?.reason === 'abandono';
 
   // Ganadores de modos especiales.
@@ -135,12 +137,9 @@ export function GameResults({
   useEffect(() => {
     if (firedRef.current) return;
     firedRef.current = true;
-    fireConfetti();
-    if (isLeagueIntermediate) {
-      play('win');
-    } else {
-      play(viewerWon || viewerDraw ? 'win' : 'lose');
-    }
+    const celebrate = isLeagueIntermediate || viewerWon || viewerDraw;
+    if (celebrate) fireConfetti();
+    play(celebrate ? 'win' : 'lose');
     // Solo al montar el panel de resultados de esta partida.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -227,6 +226,16 @@ export function GameResults({
       headline = '¡Empate en el primer lugar!';
       subline = `Comparten la cima: ${names.join(', ')}.`;
     }
+  } else if (viewer?.outcome === 'loss') {
+    // Juegos en solitario (p. ej. Buscaminas): el único jugador puede quedar
+    // en posición 1 del ranking y aun así haber perdido. Nunca es una victoria.
+    badgeLabel = 'Fin de la partida';
+    headline = '¡Ups! Esta vez perdiste';
+    subline =
+      game.slug === 'buscaminas' && viewer.details?.reason === 'mina'
+        ? 'Pisaste una mina. ¡La revancha es tuya!'
+        : 'No fue tu mejor partida, pero puedes intentarlo de nuevo.';
+    trophyEmoji = '💥';
   }
 
   const isHost = snapshot.viewer.is_host;
@@ -356,7 +365,8 @@ export function GameResults({
         ) : (
           <ol className="mt-5 space-y-2.5" aria-label="Clasificación final">
             {results.map((result, index) => {
-              const isTop = result.position === 1;
+              const firstButLost = result.position === 1 && result.outcome === 'loss';
+              const isTop = result.position === 1 && !firstButLost;
               const points = scoreText(game.slug, result.score);
               const player = snapshot.players.find((item) => item.id === result.player_id);
               const teamBadge =
@@ -379,9 +389,9 @@ export function GameResults({
                       'grid size-9 shrink-0 place-items-center rounded-full font-display text-base font-bold shadow-sm',
                       isTop ? 'bg-white text-ink' : 'bg-cream text-muted',
                     )}
-                    aria-label={`Posición ${result.position}`}
+                    aria-label={firstButLost ? 'Derrota' : `Posición ${result.position}`}
                   >
-                    {medal(result.position)}
+                    {firstButLost ? '✕' : medal(result.position)}
                   </span>
                   <Avatar avatar={result.avatar} size="sm" className="shrink-0" />
                   <div className="min-w-0 flex-1">
@@ -424,7 +434,7 @@ export function GameResults({
                             : 'bg-white/[0.06] text-muted',
                       )}
                     >
-                      {result.outcome === 'win' ? 'Ganó' : result.outcome === 'draw' ? 'Empate' : 'Participó'}
+                      {result.outcome === 'win' ? 'Ganó' : result.outcome === 'draw' ? 'Empate' : 'Perdió'}
                     </span>
                   )}
                 </li>
